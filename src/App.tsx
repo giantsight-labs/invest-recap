@@ -1,4 +1,6 @@
-import { type FormEvent, useRef, useState } from 'react'
+import { type FormEvent, useMemo, useRef, useState } from 'react'
+import { isToss, parseToss } from './toss.ts'
+import { verify } from './verify.ts'
 import type { WorkerRequest, WorkerResponse } from './worker.ts'
 
 type Item = { id: number; name: string; bytes: Uint8Array; result?: WorkerResponse }
@@ -12,6 +14,66 @@ function format(r: WorkerResponse): string {
   if (r.kind === 'xls') return r.rows.map((row) => row.join(' | ')).join('\n')
   if (r.kind === 'error') return `오류: ${r.message}`
   return '비밀번호가 필요합니다.'
+}
+
+const STATUS = { PASS: '통과', FAIL: '오차', SKIP: '제외' }
+const usd = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 })
+
+function Result({ name, result }: { name: string; result: WorkerResponse }) {
+  // 파싱은 가벼워서 메인 스레드에서 한다. 토스 양식이 아니면 추출 텍스트를 그대로 보여 준다.
+  const parsed = useMemo(
+    () => (result.kind === 'pdf' && isToss(result.pages) ? parseToss(result.pages, name) : null),
+    [name, result],
+  )
+  if (!parsed) return <pre>{format(result)}</pre>
+
+  const rows = parsed.trades.map((t) => ({ t, v: verify(t) }))
+  const count = (status: keyof typeof STATUS) => rows.filter((r) => r.v.status === status).length
+  return (
+    <>
+      <p>
+        토스증권 달러 거래내역 {rows.length}건 · 통과 {count('PASS')} · 오차 {count('FAIL')} · 제외 {count('SKIP')} ·
+        미해석 {parsed.unparsed.length}
+      </p>
+      <div className="scroll">
+        <table>
+          <thead>
+            <tr>
+              {['거래일자', '구분', '종목명', '종목코드', '수량', '단가', '거래대금', '수수료', '제세금', '정산금액', '환율', '검산'].map(
+                (h) => (
+                  <th key={h}>{h}</th>
+                ),
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ t, v }) => (
+              <tr key={t.id}>
+                <td>{t.tradeDate}</td>
+                <td>{t.side}</td>
+                <td>{t.name}</td>
+                <td>{t.ticker}</td>
+                <td>{t.qty}</td>
+                <td>{usd(t.price)}</td>
+                <td>{usd(t.grossAmount)}</td>
+                <td>{usd(t.fee)}</td>
+                <td>{usd(t.tax)}</td>
+                <td>{usd(t.netAmount)}</td>
+                <td>{t.fxRate}</td>
+                <td>{v.status === 'FAIL' ? `오차 ${v.diff}` : STATUS[v.status]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {parsed.unparsed.length > 0 && (
+        <>
+          <p role="alert">읽지 못한 거래 {parsed.unparsed.length}건 (값을 추측하지 않고 원문 그대로 보여 줍니다)</p>
+          <pre>{parsed.unparsed.map((u) => `p${u.page}  ${u.lines.join(' | ')}`).join('\n')}</pre>
+        </>
+      )}
+    </>
+  )
 }
 
 export default function App() {
@@ -104,7 +166,7 @@ export default function App() {
       {items.map((it) => (
         <section key={it.id}>
           <h2>{it.name}</h2>
-          <pre>{it.result ? format(it.result) : '처리 중…'}</pre>
+          {it.result ? <Result name={it.name} result={it.result} /> : <pre>처리 중…</pre>}
         </section>
       ))}
     </main>

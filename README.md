@@ -2,14 +2,14 @@
 
 한국 증권사 거래내역서(토스증권, 키움증권)를 브라우저 안에서만 파싱·검산해 통합 엑셀/CSV로 내보내는 웹 앱입니다. 서버가 없고, 파일은 어디로도 전송되지 않습니다.
 
-현재 단계: 프로젝트 세팅과 추출 스파이크. 파일을 넣으면 MuPDF WASM(Worker)이 뽑은 좌표 포함 텍스트를 그대로 보여 줍니다.
+현재 단계: 토스증권 달러 거래내역서(주식거래) 파서. 이 양식의 PDF를 넣으면 거래 표와 검산 결과(통과/오차/제외/미해석 건수)를 보여 주고, 그 외 파일은 MuPDF WASM(Worker)이 뽑은 좌표 포함 텍스트를 그대로 보여 줍니다.
 
 ## 명령
 
 ```sh
 npm install
 npm run dev       # 개발 서버
-npm test          # 검산·추출 테스트 (Node 22.18 이상)
+npm test          # 검산·추출·토스 파서 테스트 (Node 22.18 이상)
 npm run build && npm run preview   # vercel.json과 같은 CSP 헤더로 로컬 확인
 npm run sample    # public/sample.pdf 재생성 (가상 데이터, 비밀번호 900101)
 ```
