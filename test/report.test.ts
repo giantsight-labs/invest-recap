@@ -206,7 +206,7 @@ test('20 오래 든 매수분은 손실 대응 근거에 적는다', () => {
   ]
   const r = buildReport([trades])!
   assert.equal(r.metrics.openMedian, (334 + 0) / 2)
-  assert.match(r.axes.find((a) => a.axis === '손실 대응')!.basis, /팔지 않은 매수분은 중앙값 167일째/)
+  assert.match(r.axes.find((a) => a.axis === '손실 대응')!.basis, /아직 안 판 주식은 보통 167일째/)
 })
 
 test('15 거래 없음', () => {

@@ -44,7 +44,7 @@ export function reportRows(r: Report): Sheet {
     ['매도 거래 수', c.sells],
     ['보유일을 계산한 매도 수', c.analyzed],
     ...c.excluded.map((e) => ['분석 제외 종목', e.name, e.reason]),
-    ...r.axes.map((a) => [a.axis, a.label ?? '표본 부족', a.basis]),
+    ...r.axes.map((a) => [a.axis, a.label ?? '판단 보류', a.basis]),
     ...x.realized.flatMap((p) => [
       [`실현손익 (${p.currency})`, p.pnl],
       [`실현 원가 (${p.currency})`, p.cost],

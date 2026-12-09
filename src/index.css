@@ -67,24 +67,39 @@ summary {
   font-weight: normal;
 }
 
-.axes {
+.cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 8px;
   padding: 0;
   list-style: none;
 }
 
-.axes li {
+.cards li {
   display: flex;
   flex-direction: column;
+  gap: 2px;
   padding: 12px;
   border: 1px solid GrayText;
   border-radius: 8px;
 }
 
-.axes strong {
-  font-size: 20px;
+.cards strong {
+  font-size: 22px;
+}
+
+.cards small,
+.muted {
+  color: GrayText;
+  font-size: 13px;
+}
+
+.report .up {
+  color: #e53935;
+}
+
+.report .down {
+  color: #1e88e5;
 }
 
 meter {
