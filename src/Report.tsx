@@ -4,6 +4,11 @@ const DASH = '—'
 const days = (n?: number) => (n === undefined ? DASH : `${Math.round(n)}일`)
 const pct = (n?: number) => (n === undefined ? DASH : `${n.toFixed(1)}%`) // 이미 % 단위인 값
 const ratio = (n?: number) => (n === undefined ? DASH : `${(n * 100).toFixed(1)}%`) // 0~1 비율
+const signed = (n?: number) => (n === undefined ? DASH : `${n > 0 ? '+' : ''}${n.toFixed(1)}%`)
+const money = (n: number, currency: string, sign = false) =>
+  n.toLocaleString('ko-KR', { style: 'currency', currency, signDisplay: sign ? 'exceptZero' : 'auto' })
+const profit = (pnl: number, cost: number, currency: string) =>
+  `${money(pnl, currency, true)} (${signed(cost ? (pnl / cost) * 100 : undefined)})`
 
 export default function Report({ report, unparsed }: { report: R; unparsed: number }) {
   const { coverage: c, metrics: x, axes } = report
@@ -23,16 +28,42 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
     ['월 평균 매매', `${x.perMonth.toFixed(1)}회`],
     ['매수 · 매도 결정', `${x.buys}회 · ${x.sells}회 (매매일 ${x.tradingDays}일)`],
     ['보유일 중앙값', days(x.holdMedian)],
-    ['보유일 분포', `${d1}일 이하 ${x.holdBuckets[0]}건 · ${d2}일 이하 ${x.holdBuckets[1]}건 · 그 이상 ${x.holdBuckets[2]}건`],
+    ['보유 중 매수분 경과일 중앙값', days(x.openMedian)],
     ['매수 금액 중 보유 중 비율', ratio(x.heldRatio)],
     ['손절 · 익절 · 본전', `${x.cuts}건 · ${x.wins}건 · ${x.flats}건`],
     ['평균 손절률 · 익절률', `${pct(x.avgCutPct)} · ${pct(x.avgWinPct)}`],
     ['손절 보유일 ÷ 익절 보유일', x.waitRatio === undefined ? DASH : `${x.waitRatio.toFixed(2)}배`],
     ['추가 매수 중 평균 단가보다 싸게 산 비율', ratio(x.addDownRatio)],
-    ['전량 매도 후 재매수', `${x.reentries}회`],
+    [
+      '전량 매도 후 재매수',
+      x.reentries ? `${x.reentries}회 · 중앙값 ${days(x.reentryGap)} 뒤 · 매도 단가 대비 ${signed(x.reentryDiffPct)}` : '0회',
+    ],
     ['매매 종목 수', `${x.tickers}개`],
     ['매수 금액 상위 3종목 비중', ratio(x.top3Share)],
   ]
+
+  const priced = x.cuts + x.wins + x.flats
+  const foreign = x.realized.some((r) => r.currency !== 'KRW')
+  const results: [string, string][] = [
+    ...x.realized.map((r): [string, string] => [`실현손익 (${r.currency})`, profit(r.pnl, r.cost, r.currency)]),
+    ...(foreign && x.realizedKrw
+      ? ([
+          ['실현손익 (원화 기준)', profit(x.realizedKrw.pnl, x.realizedKrw.cost, 'KRW')],
+          ['그중 환율 변동분', money(x.realizedKrw.fx, 'KRW', true)],
+        ] as [string, string][])
+      : []),
+    ...x.fees.map((f): [string, string] => [
+      `수수료 · 제세금 (${f.currency})`,
+      `${money(f.fee, f.currency)} · ${money(f.tax, f.currency)}`,
+    ]),
+    ['비용 ÷ 거래대금', `${(x.feeRatio * 100).toFixed(2)}%`],
+    ...(x.buyFx !== undefined
+      ? ([['매수 · 매도 평균 환율', `${x.buyFx.toFixed(1)} · ${x.sellFx?.toFixed(1) ?? DASH}`]] as [string, string][])
+      : []),
+  ]
+  // 번 종목 3개와 잃은 종목 3개. 6개 이하면 전부 보여 준다.
+  const stocks = x.byStock.length > 6 ? [...x.byStock.slice(0, 3), ...x.byStock.slice(-3)] : x.byStock
+  const holdLabels = [`${d1}일 이하`, `${d2}일 이하`, '그 이상']
 
   return (
     <section className="report">
@@ -58,6 +89,70 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
           </li>
         ))}
       </ul>
+
+      <h3>성과</h3>
+      <p>
+        실현손익은 원가를 아는 매도 {priced}건만 합친 값입니다. 보유 중인 주식의 평가손익은 포함하지 않습니다.
+      </p>
+      <table>
+        <tbody>
+          {results.map(([k, v]) => (
+            <tr key={k}>
+              <th scope="row">{k}</th>
+              <td>{v}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {stocks.length > 0 && (
+        <>
+          <h3>종목별 실현손익</h3>
+          <table>
+            <thead>
+              <tr>
+                {['종목', '매도', '실현손익 (원화 기준)'].map((h) => (
+                  <th key={h} scope="col">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {stocks.map((s) => (
+                <tr key={s.name}>
+                  <th scope="row">{s.name}</th>
+                  <td>{s.closes}건</td>
+                  <td>{money(s.pnlKrw, 'KRW', true)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+
+      <h3>보유 기간별 성과</h3>
+      <table>
+        <thead>
+          <tr>
+            {['보유 기간', '매도', '승률', '수익률'].map((h) => (
+              <th key={h} scope="col">
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {holdLabels.map((label, i) => (
+            <tr key={label}>
+              <th scope="row">{label}</th>
+              <td>{x.holdBuckets[i]}건</td>
+              <td>{ratio(x.byHold[i].winRate)}</td>
+              <td>{signed(x.byHold[i].returnPct)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
 
       <h3>질문별 숫자</h3>
       <table>
