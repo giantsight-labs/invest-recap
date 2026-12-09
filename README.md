@@ -1,0 +1,24 @@
+# K-TradeLocal
+
+한국 증권사 거래내역서(토스증권, 키움증권)를 브라우저 안에서만 파싱·검산해 통합 엑셀/CSV로 내보내는 웹 앱입니다. 서버가 없고, 파일은 어디로도 전송되지 않습니다.
+
+현재 단계: 프로젝트 세팅과 추출 스파이크. 파일을 넣으면 MuPDF WASM(Worker)이 뽑은 좌표 포함 텍스트를 그대로 보여 줍니다.
+
+## 명령
+
+```sh
+npm install
+npm run dev       # 개발 서버
+npm test          # 검산·추출 테스트 (Node 22.18 이상)
+npm run build && npm run preview   # vercel.json과 같은 CSP 헤더로 로컬 확인
+npm run sample    # public/sample.pdf 재생성 (가상 데이터, 비밀번호 900101)
+```
+
+## 보안
+
+- CSP는 `vercel.json`의 응답 헤더로 적용합니다. `<meta>` CSP는 Worker에 적용되지 않기 때문입니다.
+- "메모리 즉시 파기"는 Worker 종료와 참조 해제입니다. JS는 메모리를 0으로 덮어쓸 수 없으므로 물리적 소거는 보장하지 않습니다.
+
+## 라이선스
+
+AGPL-3.0-or-later. PDF 처리에 쓰는 [MuPDF.js](https://www.npmjs.com/package/mupdf)가 AGPL이라 이 저장소도 같은 라이선스를 따릅니다.
