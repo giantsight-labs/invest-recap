@@ -14,13 +14,14 @@ test('암호화 PDF: 맞는 비밀번호면 좌표와 함께 텍스트를 추출
   const res = extract(pdf, SAMPLE_PASSWORD)
   assert.equal(res.kind, 'pdf')
   if (res.kind !== 'pdf') return
-  assert.equal(res.pages.length, 1)
-  const texts = res.pages[0].map((l) => l.text.trim())
-  for (const want of ['2026-11-18', '005930', '750,110', '115.32']) assert.ok(texts.includes(want), want)
+  assert.equal(res.pages.length, 3)
+  const lines = res.pages[0]
+  const texts = lines.map((l) => l.text.trim())
+  for (const want of ['거래내역서', '홍길동', '2025.01.06', '1,466.80']) assert.ok(texts.includes(want), want)
   // 같은 행의 셀은 y가 같고 x는 왼쪽에서 오른쪽으로 커진다.
-  const date = res.pages[0].find((l) => l.text.trim() === '2026-11-18')!
-  const net = res.pages[0].find((l) => l.text.trim() === '750,110')!
-  assert.ok(Math.abs(date.y - net.y) < 1 && date.x < net.x)
+  const date = lines.find((l) => l.text.trim() === '2025.01.06')!
+  const fx = lines.find((l) => l.text.trim() === '1,466.80')!
+  assert.ok(Math.abs(date.y - fx.y) < 1 && date.x < fx.x)
 })
 
 test('가짜 .xls(EUC-KR HTML): 한글, 앞자리 0, 쉼표 숫자를 문자열 그대로 읽는다', () => {
