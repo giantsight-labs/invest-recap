@@ -82,6 +82,7 @@ export default function App() {
   const password = useRef('')
   const [items, setItems] = useState<Item[]>([])
   const [tried, setTried] = useState(false)
+  const [year, setYear] = useState<number>()
 
   function post(item: Item) {
     if (!worker.current) {
@@ -132,11 +133,15 @@ export default function App() {
     password.current = ''
     setItems([])
     setTried(false)
+    setYear(undefined)
   }
 
   const locked = items.some((it) => it.result?.kind === 'need-password')
   // 파기(setItems([]))하면 보고서도 함께 사라진다.
-  const report = useMemo(() => buildReport(items.flatMap((it) => (it.parsed ? [it.parsed.trades] : []))), [items])
+  const report = useMemo(
+    () => buildReport(items.flatMap((it) => (it.parsed ? [it.parsed.trades] : [])), { year }),
+    [items, year],
+  )
   const unparsed = items.reduce((n, it) => n + (it.parsed?.unparsed.length ?? 0), 0)
 
   return (
@@ -175,7 +180,7 @@ export default function App() {
         </form>
       )}
 
-      {report && <Report report={report} unparsed={unparsed} />}
+      {report && <Report report={report} unparsed={unparsed} onYear={setYear} />}
 
       {items.map((it) => (
         <section key={it.id}>
