@@ -441,43 +441,43 @@ export function classify(x: Metrics, m: Matched): Axis[] {
 
   const hold: Axis =
     x.heldRatio >= RULES.accumulate
-      ? { axis: '보유 기간', label: '모으기', basis: `매수 금액의 ${pct(x.heldRatio)}를 아직 보유` }
+      ? { axis: '보유 기간', label: '모으기', basis: `산 금액의 ${pct(x.heldRatio)}를 아직 들고 있음` }
       : timed < RULES.minCloses || x.holdMedian === undefined
-        ? { axis: '보유 기간', basis: `보유일을 아는 매도 ${timed}건 (${RULES.minCloses}건 필요)` }
+        ? { axis: '보유 기간', basis: `언제 샀는지 아는 매도 ${timed}건 (${RULES.minCloses}건 이상 필요)` }
         : {
             axis: '보유 기간',
             label: band(x.holdMedian, RULES.holdDays, ['단타', '스윙', '장기']),
-            basis: `매도 ${timed}건의 보유일 중앙값 ${Math.round(x.holdMedian)}일 (매도 금액 가중)`,
+            basis: `판 주식 ${timed}건을 보통 ${Math.round(x.holdMedian)}일 들고 있었음`,
           }
 
   // 손실 대응은 판 것만 본다. 팔지 않고 오래 든 매수분이 많으면 근거에 적어 둔다 (현재가가 없어 손익은 모른다).
   const stale =
     x.openMedian !== undefined && x.holdMedian !== undefined && x.openMedian >= x.holdMedian * RULES.staleRatio
-      ? ` · 팔지 않은 매수분은 중앙값 ${Math.round(x.openMedian)}일째 보유 중`
+      ? ` · 아직 안 판 주식은 보통 ${Math.round(x.openMedian)}일째 들고 있음`
       : ''
   const loss: Axis =
     x.cuts < RULES.minEach || x.wins < RULES.minEach || x.waitRatio === undefined
-      ? { axis: '손실 대응', basis: `손절 ${x.cuts}건, 익절 ${x.wins}건 (각 ${RULES.minEach}건 필요)${stale}` }
+      ? { axis: '손실 대응', basis: `손실 매도 ${x.cuts}건, 수익 매도 ${x.wins}건 (각 ${RULES.minEach}건 이상 필요)${stale}` }
       : {
           axis: '손실 대응',
           label: band(x.waitRatio, RULES.wait, ['칼손절', '균형', '버티기']),
-          basis: `손절 보유일이 익절의 ${x.waitRatio.toFixed(2)}배${stale}`,
+          basis: `손실 난 주식을 수익 난 주식의 ${x.waitRatio.toFixed(2)}배 기간 들고 있었음${stale}`,
         }
 
   const add: Axis =
     adds < RULES.minAdds || x.addDownRatio === undefined
-      ? { axis: '매수 방식', basis: `추가 매수 ${adds}건 (${RULES.minAdds}건 필요)` }
+      ? { axis: '매수 방식', basis: `추가로 산 횟수 ${adds}건 (${RULES.minAdds}건 이상 필요)` }
       : {
           axis: '매수 방식',
           label: band(x.addDownRatio, RULES.addDown, ['불타기', '혼합', '물타기']),
-          basis: `추가 매수 ${adds}건 중 평균 단가보다 싸게 산 비율 ${pct(x.addDownRatio)}`,
+          basis: `추가로 산 ${adds}번 중 ${pct(x.addDownRatio)}를 평균 단가보다 싸게 삼`,
         }
 
   return [
     {
       axis: '매매 빈도',
       label: band(x.perMonth, RULES.perMonth, ['느긋한', '꾸준한', '활발한']),
-      basis: `월 평균 매매 ${x.perMonth.toFixed(1)}회`,
+      basis: `한 달에 평균 ${x.perMonth.toFixed(1)}번 매매`,
     },
     hold,
     loss,
@@ -485,7 +485,7 @@ export function classify(x: Metrics, m: Matched): Axis[] {
     {
       axis: '집중도',
       label: x.top3Share >= RULES.top3 ? '집중' : '분산',
-      basis: `종목 ${x.tickers}개 중 매수 금액 상위 3종목 비중 ${pct(x.top3Share)}`,
+      basis: `${x.tickers}개 종목 중 상위 3종목에 산 금액의 ${pct(x.top3Share)}`,
     },
   ]
 }
