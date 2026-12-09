@@ -1,9 +1,11 @@
 import { type FormEvent, useMemo, useRef, useState } from 'react'
-import { isToss, parseToss } from './toss.ts'
+import { type Parsed, parseFile } from './parse.ts'
+import Report from './Report.tsx'
+import { buildReport } from './report.ts'
 import { verify } from './verify.ts'
 import type { WorkerRequest, WorkerResponse } from './worker.ts'
 
-type Item = { id: number; name: string; bytes: Uint8Array; result?: WorkerResponse }
+type Item = { id: number; name: string; bytes: Uint8Array; result?: WorkerResponse; parsed?: Parsed | null }
 
 function format(r: WorkerResponse): string {
   if (r.kind === 'pdf') {
@@ -19,23 +21,20 @@ function format(r: WorkerResponse): string {
 const STATUS = { PASS: '통과', FAIL: '오차', SKIP: '제외' }
 const usd = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 })
 
-function Result({ name, result }: { name: string; result: WorkerResponse }) {
-  // 파싱은 가벼워서 메인 스레드에서 한다. 토스 양식이 아니면 추출 텍스트를 그대로 보여 준다.
-  const parsed = useMemo(
-    () => (result.kind === 'pdf' && isToss(result.pages) ? parseToss(result.pages, name) : null),
-    [name, result],
-  )
+function Result({ result, parsed }: { result: WorkerResponse; parsed?: Parsed | null }) {
+  // 아는 양식이 아니면 추출 텍스트를 그대로 보여 준다.
   if (!parsed) return <pre>{format(result)}</pre>
 
   const rows = parsed.trades.map((t) => ({ t, v: verify(t) }))
   const count = (status: keyof typeof STATUS) => rows.filter((r) => r.v.status === status).length
   return (
     <>
-      <p>
-        토스증권 달러 거래내역 {rows.length}건 · 통과 {count('PASS')} · 오차 {count('FAIL')} · 제외 {count('SKIP')} ·
-        미해석 {parsed.unparsed.length}
-      </p>
-      <div className="scroll">
+      <details>
+        <summary>
+          토스증권 달러 거래내역 {rows.length}건 · 통과 {count('PASS')} · 오차 {count('FAIL')} · 제외 {count('SKIP')} ·
+          미해석 {parsed.unparsed.length}
+        </summary>
+        <div className="scroll">
         <table>
           <thead>
             <tr>
@@ -65,7 +64,8 @@ function Result({ name, result }: { name: string; result: WorkerResponse }) {
             ))}
           </tbody>
         </table>
-      </div>
+        </div>
+      </details>
       {parsed.unparsed.length > 0 && (
         <>
           <p role="alert">읽지 못한 거래 {parsed.unparsed.length}건 (값을 추측하지 않고 원문 그대로 보여 줍니다)</p>
@@ -87,8 +87,17 @@ export default function App() {
     if (!worker.current) {
       // 첫 파일이 들어올 때 Worker(와 10MB WASM)를 올린다.
       worker.current = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
-      worker.current.onmessage = (e: MessageEvent<WorkerResponse>) =>
-        setItems((prev) => prev.map((it) => (it.id === e.data.id ? { ...it, result: e.data } : it)))
+      // 파싱은 가벼워서 메인 스레드에서 응답을 받을 때 한 번만 한다.
+      worker.current.onmessage = (e: MessageEvent<WorkerResponse>) => {
+        const r = e.data
+        setItems((prev) =>
+          prev.map((it) =>
+            it.id === r.id
+              ? { ...it, result: r, parsed: r.kind === 'pdf' || r.kind === 'xls' ? parseFile(r, it.name) : null }
+              : it,
+          ),
+        )
+      }
     }
     const req: WorkerRequest = { id: item.id, bytes: item.bytes, password: password.current || undefined }
     worker.current.postMessage(req)
@@ -126,6 +135,9 @@ export default function App() {
   }
 
   const locked = items.some((it) => it.result?.kind === 'need-password')
+  // 파기(setItems([]))하면 보고서도 함께 사라진다.
+  const report = useMemo(() => buildReport(items.flatMap((it) => (it.parsed ? [it.parsed.trades] : []))), [items])
+  const unparsed = items.reduce((n, it) => n + (it.parsed?.unparsed.length ?? 0), 0)
 
   return (
     <main>
@@ -163,10 +175,12 @@ export default function App() {
         </form>
       )}
 
+      {report && <Report report={report} unparsed={unparsed} />}
+
       {items.map((it) => (
         <section key={it.id}>
           <h2>{it.name}</h2>
-          {it.result ? <Result name={it.name} result={it.result} /> : <pre>처리 중…</pre>}
+          {it.result ? <Result result={it.result} parsed={it.parsed} /> : <pre>처리 중…</pre>}
         </section>
       ))}
     </main>

@@ -76,6 +76,7 @@ export function parseToss(pages: Line[][], file: string): { trades: Trade[]; unp
           tax: num(usd[4]),
           netAmount: num(usd[1]),
           fxRate: num(krw[0]),
+          balanceQty: num(krw[8]),
           source: { file, page, row },
         })
       }

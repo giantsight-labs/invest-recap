@@ -19,6 +19,7 @@ export type Trade = {
   tax: number
   netAmount: number
   fxRate?: number // 원본에 표기된 경우에만
+  balanceQty?: number // 거래 후 그 종목의 보유 수량. 원본에 표기된 경우에만
   source: { file: string; page: number; row: number }
 }
 

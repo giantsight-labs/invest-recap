@@ -56,3 +56,37 @@ td:nth-child(-n + 4) {
 [role='alert'] {
   color: #c62828;
 }
+
+summary {
+  cursor: pointer;
+  margin: 8px 0;
+}
+
+.report th[scope='row'] {
+  text-align: left;
+  font-weight: normal;
+}
+
+.axes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.axes li {
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  border: 1px solid GrayText;
+  border-radius: 8px;
+}
+
+.axes strong {
+  font-size: 20px;
+}
+
+meter {
+  width: 160px;
+}
