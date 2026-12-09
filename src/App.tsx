@@ -138,10 +138,21 @@ export default function App() {
 
   const locked = items.some((it) => it.result?.kind === 'need-password')
   // 파기(setItems([]))하면 보고서도 함께 사라진다.
-  const report = useMemo(
-    () => buildReport(items.flatMap((it) => (it.parsed ? [it.parsed.trades] : [])), { year }),
-    [items, year],
-  )
+  const files = useMemo(() => items.flatMap((it) => (it.parsed ? [it.parsed.trades] : [])), [items])
+  const report = useMemo(() => buildReport(files, { year }), [files, year])
+  const empty = !files.some((f) => f.length)
+
+  async function download(ext: 'xlsx' | 'csv') {
+    // xlsx가 커서 누를 때 불러온다. 거래 시트는 전체 기간, 요약 시트는 화면의 보고서(선택한 연도)를 따른다.
+    const file = (await import('./export.ts')).exportFile(files, report, ext)
+    if (!file) return
+    const url = URL.createObjectURL(file.blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = file.name
+    a.click()
+    URL.revokeObjectURL(url)
+  }
   const unparsed = items.reduce((n, it) => n + (it.parsed?.unparsed.length ?? 0), 0)
 
   return (
@@ -179,6 +190,15 @@ export default function App() {
           {tried && <p role="alert">비밀번호가 맞지 않는 파일이 있습니다.</p>}
         </form>
       )}
+
+      <p>
+        <button type="button" onClick={() => void download('xlsx')} disabled={empty}>
+          엑셀로 내보내기
+        </button>{' '}
+        <button type="button" onClick={() => void download('csv')} disabled={empty}>
+          CSV로 내보내기
+        </button>
+      </p>
 
       {report && <Report report={report} unparsed={unparsed} onYear={setYear} />}
 

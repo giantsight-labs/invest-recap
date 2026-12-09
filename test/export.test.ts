@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import * as XLSX from 'xlsx'
+import { exportFile, fileName, toCsv, toXlsx, tradeRows } from '../src/export.ts'
+import { buildReport } from '../src/report.ts'
+import type { Trade } from '../src/schema.ts'
+
+let n = 0
+// 가상 거래. 단가 = 정산금액 ÷ 수량이라 검산을 통과한다.
+const t = (date: string, side: Trade['side'], qty: number, net: number, extra: Partial<Trade> = {}): Trade => ({
+  id: `t#${n++}`,
+  tradeDate: date,
+  broker: 'TOSS',
+  accountMasked: '123-**-***9',
+  ticker: 'X',
+  name: '가상주식',
+  side,
+  qty,
+  price: net / qty,
+  currency: 'USD',
+  grossAmount: net,
+  fee: 0,
+  tax: 0,
+  netAmount: net,
+  source: { file: 'a.pdf', page: 1, row: n },
+  ...extra,
+})
+
+const buy = t('2025-01-02', 'BUY', 10, 1000, { fxRate: 1400, balanceQty: 10 })
+const sell = t('2025-02-03', 'SELL', 4, 480, { name: '가상, "따옴표" 주식', netAmount: 470, balanceQty: 6 })
+const etc = t('2025-01-05', 'ETC', 0, 0, { ticker: undefined })
+const files = [[buy, sell], [buy, etc]] // 두 번째 파일의 buy는 중복
+
+test('행 배열: 열 순서, 숫자 셀, 한국어 구분, 검산', () => {
+  const rows = tradeRows(files)
+  assert.deepEqual(rows[0], [
+    '거래일자', '증권사', '계좌', '종목코드', '종목명', '구분', '수량', '단가', '통화', '거래대금', '수수료', '제세금',
+    '정산금액', '환율', '거래 후 보유 수량', '검산', '원본',
+  ])
+  assert.equal(rows.length, 4) // 중복 제거 후 3건
+  assert.deepEqual(rows[1], [
+    '2025-01-02', '토스증권', '123-**-***9', 'X', '가상주식', '매수', 10, 100, 'USD', 1000, 0, 0, 1000, 1400, 10, '통과',
+    `a.pdf 1쪽 ${buy.source.row}행`,
+  ])
+  assert.deepEqual(rows.map((r) => r[5]), ['구분', '매수', '기타', '매도']) // 날짜순
+  assert.equal(rows[2][3], '')
+  assert.equal(rows[2][15], '제외')
+  assert.equal(rows[3][15], '오차 -10')
+  for (const i of [6, 7, 9, 10, 11, 12]) assert.equal(typeof rows[3][i], 'number')
+  assert.equal(fileName(rows, 'xlsx'), 'k-tradelocal-거래-2025-01-02_2025-02-03.xlsx')
+})
+
+test('CSV: BOM과 이스케이프', () => {
+  const csv = toCsv(tradeRows(files))
+  assert.ok(csv.startsWith('﻿거래일자,증권사,'))
+  const last = csv.trimEnd().split('\r\n').at(-1)!
+  assert.ok(last.startsWith('2025-02-03,토스증권,123-**-***9,X,"가상, ""따옴표"" 주식",매도,4,120,USD,480,'))
+})
+
+test('xlsx: 시트 이름과 첫 행', () => {
+  const rows = tradeRows(files)
+  const wb = XLSX.read(new Uint8Array(toXlsx(rows, buildReport(files))), { type: 'array' })
+  assert.deepEqual(wb.SheetNames, ['거래', '보고서 요약'])
+  const aoa = (name: string) => XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[name], { header: 1 })
+  assert.deepEqual(aoa('거래')[0], rows[0])
+  assert.deepEqual(aoa('거래')[1].slice(6, 8), [10, 100]) // 숫자 셀로 다시 읽힌다
+  assert.deepEqual(aoa('보고서 요약')[1], ['분석 범위', '2025-01-02 ~ 2025-02-03'])
+
+  const noReport = XLSX.read(new Uint8Array(toXlsx(rows, null)), { type: 'array' })
+  assert.deepEqual(noReport.SheetNames, ['거래'])
+})
+
+test('exportFile: 파일명과 형식, 거래가 없으면 null', async () => {
+  const csv = exportFile(files, null, 'csv')!
+  assert.equal(csv.name, 'k-tradelocal-거래-2025-01-02_2025-02-03.csv')
+  assert.deepEqual([...new Uint8Array(await csv.blob.arrayBuffer()).subarray(0, 3)], [0xef, 0xbb, 0xbf])
+  assert.equal(exportFile([[]], null, 'xlsx'), null)
+})
