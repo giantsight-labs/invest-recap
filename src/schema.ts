@@ -1,0 +1,26 @@
+// 통합 데이터 표준 스키마 (계획서 v1.1 5장)
+
+export type Side = 'BUY' | 'SELL' | 'DIVIDEND' | 'ETC'
+export type Currency = 'KRW' | 'USD'
+
+export type Trade = {
+  id: string // `파일명#페이지-행`
+  tradeDate: string // YYYY-MM-DD
+  broker: 'TOSS' | 'KIWOOM'
+  accountMasked: string
+  ticker?: string // 원본에 없으면 비운다
+  name: string
+  side: Side
+  qty: number
+  price: number
+  currency: Currency
+  grossAmount: number // 매매는 qty × price, 배당은 세전 배당금
+  fee: number
+  tax: number
+  netAmount: number
+  fxRate?: number // 원본에 표기된 경우에만
+  source: { file: string; page: number; row: number }
+}
+
+// 검산 결과는 저장하지 않고 verify()로 매번 계산한다 (인라인 수정 후 값이 어긋나지 않게).
+export type Verify = { status: 'PASS' | 'FAIL' | 'SKIP'; diff: number }

@@ -1,0 +1,31 @@
+:root {
+  font: 16px/1.5 system-ui, sans-serif;
+  color-scheme: light dark;
+}
+
+main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+input[type='file'] {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 32px 16px;
+  border: 2px dashed GrayText;
+  border-radius: 8px;
+}
+
+pre {
+  max-height: 60vh;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid GrayText;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+[role='alert'] {
+  color: #c62828;
+}
