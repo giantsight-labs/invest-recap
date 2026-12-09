@@ -17,13 +17,40 @@ input[type='file'] {
   border-radius: 8px;
 }
 
-pre {
+pre,
+.scroll {
   max-height: 60vh;
   overflow: auto;
+}
+
+pre {
   padding: 12px;
   border: 1px solid GrayText;
   border-radius: 8px;
   font-size: 13px;
+}
+
+table {
+  border-collapse: collapse;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+th,
+td {
+  padding: 4px 8px;
+  border: 1px solid GrayText;
+  text-align: right;
+}
+
+th {
+  position: sticky;
+  top: 0;
+  background: Canvas;
+}
+
+td:nth-child(-n + 4) {
+  text-align: left;
 }
 
 [role='alert'] {
