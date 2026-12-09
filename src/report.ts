@@ -15,6 +15,8 @@ export const RULES = {
   top3: 0.7, // 이상이면 집중
   accumulate: 0.8, // 매수 금액 중 보유 비율이 이 이상이면 모으기
   staleRatio: 2, // 보유 중 경과일 중앙값이 매도 보유일 중앙값의 이 배수 이상이면 근거에 적는다
+  minBets: 6, // 베팅 크기별 성과를 비교하는 데 필요한 원가를 아는 매도 수
+  minMonths: 6, // 분기별 변화를 보여 주는 데 필요한 거래 기간
 } as const
 
 type Lot = { buy?: Trade; qty: number; cost?: number; costKrw?: number }
@@ -45,8 +47,9 @@ export type Metrics = {
   sells: number
   tradingDays: number
   perMonth: number
-  byMonth: { month: string; buys: number; sells: number }[]
-  holdMedian?: number
+  // 금액은 원화 환산 정산금액. netBuyKrw = buyKrw − sellKrw
+  byMonth: { month: string; buys: number; sells: number; buyKrw: number; sellKrw: number; netBuyKrw: number }[]
+  holdMedian?: number // 매도 금액(원화 환산) 가중 중앙값
   holdBuckets: [number, number, number] // 7일 이하, 90일 이하, 그 이상
   longest?: Close
   shortest?: Close
@@ -71,13 +74,16 @@ export type Metrics = {
   realized: { currency: Currency; pnl: number; cost: number }[]
   realizedKrw?: { pnl: number; cost: number; fx: number } // 매수일·매도일 환율로 환산. fx = 그중 환율 변동분
   byStock: { name: string; pnlKrw: number; closes: number }[] // 원화 실현손익이 큰 순
-  byHold: { winRate?: number; returnPct?: number }[] // holdBuckets와 같은 구간
+  byHold: Perf[] // holdBuckets와 같은 구간
+  bySize?: (Perf & { closes: number })[] // [원화 환산 원가 상위 1/3, 나머지]. 원가를 아는 매도가 minBets건 미만이면 없음
+  byQuarter?: (Perf & { quarter: string; trades: number; holdMedian?: number })[] // 거래 기간이 minMonths개월 미만이면 없음
   fees: { currency: Currency; fee: number; tax: number }[]
   feeRatio: number // (수수료 + 제세금) ÷ 거래대금
   buyFx?: number // 금액 가중 평균 환율 (환율이 적힌 거래만)
   sellFx?: number
 }
 
+export type Perf = { winRate?: number; returnPct?: number } // 승률(본전 제외), 금액 가중 수익률(%)
 export type Axis = { axis: string; label?: string; basis: string } // label 없음 = 표본 부족
 
 export type Report = {
@@ -90,6 +96,8 @@ export type Report = {
     sells: number // 매도 거래 수
     analyzed: number // 보유일을 계산한 매도 수
     excluded: Excluded[]
+    years: number[] // 거래가 있는 해
+    year?: number // 분석 중인 해. 없음 = 전체 기간
   }
   metrics: Metrics
   axes: Axis[]
@@ -109,6 +117,36 @@ function median(xs: number[]): number | undefined {
   const s = [...xs].sort((a, b) => a - b)
   const m = s.length >> 1
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
+}
+
+// 매도 금액(원화 환산)으로 가중한 보유일 중앙값. 값을 오름차순으로 놓고 가중치를 누적해,
+// 누적이 전체의 절반 이상이 되는 첫 값을 고른다. 누적이 정확히 절반이면 그 값과 다음 값의 평균이다.
+// 가중치가 모두 같으면 보통 중앙값과 같다.
+function holdMedian(cs: Close[]): number | undefined {
+  const s = cs
+    .filter((c) => c.holdDays !== undefined && krw(c.sell) > 0)
+    .map((c) => ({ v: c.holdDays!, w: krw(c.sell) }))
+    .sort((a, b) => a.v - b.v)
+  const half = sum(s.map((x) => x.w)) / 2
+  let acc = 0
+  for (let i = 0; i < s.length; i++) {
+    acc += s[i].w
+    // 가중치가 모두 양수라 정확히 절반인 지점은 마지막 값이 될 수 없다.
+    if (Math.abs(acc - half) <= half * 1e-12) return (s[i].v + s[i + 1].v) / 2
+    if (acc > half) return s[i].v
+  }
+  return undefined
+}
+
+// 원가를 아는 매도만 받는다. 수익률은 원가와 손익을 매도일 환율로 환산해 합친 값이다.
+function perf(cs: Close[]): Perf {
+  const w = cs.filter((c) => c.returnPct! >= RULES.flatPct).length
+  const l = cs.filter((c) => c.returnPct! <= -RULES.flatPct).length
+  const cost = sum(cs.map((c) => krw(c.sell, c.cost)))
+  return {
+    winRate: w + l ? w / (w + l) : undefined,
+    returnPct: cost ? (sum(cs.map((c) => krw(c.sell, c.sell.netAmount - c.cost!))) / cost) * 100 : undefined,
+  }
 }
 
 function extreme<T>(xs: T[], value: (x: T) => number | undefined, sign: 1 | -1): T | undefined {
@@ -136,9 +174,14 @@ export function dedupe(files: Trade[][]): { trades: Trade[]; duplicates: number 
   return { trades, duplicates }
 }
 
-export function match(trades: Trade[]): Matched {
+// from 이후의 매도·추가 매수·재진입만 기록한다. 그 전 거래는 취득일·원가를 알기 위해 짝짓기에만 쓴다.
+// 보유 중 매수분의 경과일은 asOf까지 센다.
+export function match(
+  trades: Trade[],
+  from = '',
+  asOf = trades.reduce((d, t) => (t.tradeDate > d ? t.tradeDate : d), ''),
+): Matched {
   const out: Matched = { closes: [], open: [], excluded: [], addDown: 0, addUp: 0, reentries: [] }
-  const lastDate = trades.reduce((d, t) => (t.tradeDate > d ? t.tradeDate : d), '')
   const groups = new Map<string, Trade[]>()
   for (const t of trades.filter(isDeal)) {
     const k = `${t.broker}|${t.accountMasked}|${stock(t)}`
@@ -172,13 +215,13 @@ export function match(trades: Trade[]): Matched {
       if (t.side === 'BUY') {
         const known = lots.filter((l) => l.cost !== undefined)
         const knownQty = sum(known.map((l) => l.qty))
-        if (knownQty > EPS) {
+        if (knownQty > EPS && t.tradeDate >= from) {
           const average = sum(known.map((l) => l.cost!)) / knownQty
           const unit = t.netAmount / t.qty
           if (unit < average) out.addDown++
           else if (unit > average) out.addUp++
         }
-        if (held <= EPS && lastSell) out.reentries.push({ sell: lastSell, buy: t })
+        if (held <= EPS && lastSell && t.tradeDate >= from) out.reentries.push({ sell: lastSell, buy: t })
         const ok = verify(t).status === 'PASS'
         lots.push({ buy: t, qty: t.qty, cost: ok ? t.netAmount : undefined, costKrw: ok ? krw(t) : undefined })
       } else {
@@ -208,13 +251,14 @@ export function match(trades: Trade[]): Matched {
         // lots가 모자라면 나머지는 기초 보유분이다 (잔고를 주지 않는 증권사).
         if (left > EPS) knowDays = knowCost = false
         const priced = knowCost && costSum > 0 && verify(t).status === 'PASS'
-        closes.push({
-          sell: t,
-          holdDays: knowDays ? daySum / t.qty : undefined,
-          returnPct: priced ? ((t.netAmount - costSum) / costSum) * 100 : undefined,
-          cost: priced ? costSum : undefined,
-          costKrw: priced ? krwSum : undefined,
-        })
+        if (t.tradeDate >= from)
+          closes.push({
+            sell: t,
+            holdDays: knowDays ? daySum / t.qty : undefined,
+            returnPct: priced ? ((t.netAmount - costSum) / costSum) * 100 : undefined,
+            cost: priced ? costSum : undefined,
+            costKrw: priced ? krwSum : undefined,
+          })
         lastSell = t
       }
       held = after
@@ -225,7 +269,7 @@ export function match(trades: Trade[]): Matched {
       out.excluded.push({ name: first.name, reason: `${mismatchAt}부터 수량 불일치` })
       continue
     }
-    for (const l of lots) if (l.buy) out.open.push({ buy: l.buy, qty: l.qty, heldDays: days(l.buy.tradeDate, lastDate) })
+    for (const l of lots) if (l.buy) out.open.push({ buy: l.buy, qty: l.qty, heldDays: days(l.buy.tradeDate, asOf) })
   }
   return out
 }
@@ -246,10 +290,16 @@ export function metrics(trades: Trade[], m: Matched): Metrics {
     const [ly, lm] = deals.at(-1)!.tradeDate.split('-').map(Number)
     for (let i = 0; i <= (ly - fy) * 12 + lm - fm; i++) {
       const y = fy + Math.floor((fm - 1 + i) / 12)
-      byMonth.push({ month: `${y}-${String(((fm - 1 + i) % 12) + 1).padStart(2, '0')}`, buys: 0, sells: 0 })
+      const month = `${y}-${String(((fm - 1 + i) % 12) + 1).padStart(2, '0')}`
+      byMonth.push({ month, buys: 0, sells: 0, buyKrw: 0, sellKrw: 0, netBuyKrw: 0 })
     }
     const at = new Map(byMonth.map((b) => [b.month, b]))
     for (const t of counted) at.get(t.tradeDate.slice(0, 7))![t.side === 'BUY' ? 'buys' : 'sells']++
+    for (const t of deals) {
+      const b = at.get(t.tradeDate.slice(0, 7))!
+      b[t.side === 'BUY' ? 'buyKrw' : 'sellKrw'] += krw(t)
+      b.netBuyKrw = b.buyKrw - b.sellKrw
+    }
   }
 
   const timed = m.closes.filter((c) => c.holdDays !== undefined)
@@ -290,16 +340,32 @@ export function metrics(trades: Trade[], m: Matched): Metrics {
   }
 
   const bucket = (d: number) => (d <= d1 ? 0 : d <= d2 ? 1 : 2)
-  const byHold = [0, 1, 2].map((i) => {
-    const cs = priced.filter((c) => c.holdDays !== undefined && bucket(c.holdDays) === i)
-    const w = cs.filter((c) => c.returnPct! >= RULES.flatPct).length
-    const l = cs.filter((c) => c.returnPct! <= -RULES.flatPct).length
-    const cost = sum(cs.map((c) => krw(c.sell, c.cost)))
-    return {
-      winRate: w + l ? w / (w + l) : undefined,
-      returnPct: cost ? (sum(cs.map((c) => krw(c.sell, c.sell.netAmount - c.cost!))) / cost) * 100 : undefined,
+  const byHold = [0, 1, 2].map((i) => perf(priced.filter((c) => c.holdDays !== undefined && bucket(c.holdDays) === i)))
+
+  // 원화 환산 원가 상위 1/3을 큰 베팅으로 본다.
+  const bets = [...priced].sort((a, b) => b.costKrw! - a.costKrw!)
+  const big = Math.floor(bets.length / 3)
+  const bySize =
+    bets.length >= RULES.minBets
+      ? [bets.slice(0, big), bets.slice(big)].map((cs) => ({ closes: cs.length, ...perf(cs) }))
+      : undefined
+
+  // 분기는 거래일(매도는 매도일) 기준. 매매 횟수는 byMonth를 석 달씩 묶는다.
+  const quarter = (d: string) => `${d.slice(0, 4)} Q${Math.ceil(Number(d.slice(5, 7)) / 3)}`
+  let byQuarter: Metrics['byQuarter']
+  if (deals.length) {
+    const [y, mo] = deals[0].tradeDate.split('-').map(Number)
+    const k = mo - 1 + RULES.minMonths
+    const later = `${y + Math.floor(k / 12)}-${String((k % 12) + 1).padStart(2, '0')}${deals[0].tradeDate.slice(7)}`
+    if (deals.at(-1)!.tradeDate >= later) {
+      const counts = new Map<string, number>()
+      for (const b of byMonth) counts.set(quarter(b.month), (counts.get(quarter(b.month)) ?? 0) + b.buys + b.sells)
+      byQuarter = [...counts].map(([q, n]) => {
+        const cs = m.closes.filter((c) => quarter(c.sell.tradeDate) === q)
+        return { quarter: q, trades: n, holdMedian: holdMedian(cs), ...perf(cs.filter((c) => c.returnPct !== undefined)) }
+      })
     }
-  })
+  }
 
   const fees = new Map<Currency, { currency: Currency; fee: number; tax: number }>()
   for (const t of deals) {
@@ -320,7 +386,9 @@ export function metrics(trades: Trade[], m: Matched): Metrics {
   for (const t of deals) if (t.side === 'BUY') buyAmount.set(stock(t), (buyAmount.get(stock(t)) ?? 0) + krw(t))
   const bought = sum([...buyAmount.values()])
   const top3 = sum([...buyAmount.values()].sort((a, b) => b - a).slice(0, 3))
-  const stillHeld = sum(m.open.map((o) => krw(o.buy, (o.buy.netAmount * o.qty) / o.buy.qty)))
+  // 연도를 고르면 m.open에 그해 전에 산 보유분도 있다. 비율은 이 기간에 산 것만 본다.
+  const inScope = new Set(deals)
+  const stillHeld = sum(m.open.filter((o) => inScope.has(o.buy)).map((o) => krw(o.buy, (o.buy.netAmount * o.qty) / o.buy.qty)))
   const adds = m.addDown + m.addUp
 
   return {
@@ -329,7 +397,7 @@ export function metrics(trades: Trade[], m: Matched): Metrics {
     tradingDays: new Set(deals.map((t) => t.tradeDate)).size,
     perMonth: byMonth.length ? (buys + sells) / byMonth.length : 0,
     byMonth,
-    holdMedian: median(holds),
+    holdMedian: holdMedian(m.closes),
     holdBuckets: [holds.filter((d) => d <= d1).length, holds.filter((d) => d > d1 && d <= d2).length, holds.filter((d) => d > d2).length],
     longest: extreme(timed, (c) => c.holdDays, 1),
     shortest: extreme(timed, (c) => c.holdDays, -1),
@@ -354,6 +422,8 @@ export function metrics(trades: Trade[], m: Matched): Metrics {
     realizedKrw: priced.length ? won : undefined,
     byStock: [...byStock.values()].sort((a, b) => b.pnlKrw - a.pnlKrw),
     byHold,
+    bySize,
+    byQuarter,
     fees: [...fees.values()],
     feeRatio: gross ? sum(deals.map((t) => krw(t, t.fee + t.tax))) / gross : 0,
     buyFx: fx('BUY'),
@@ -377,7 +447,7 @@ export function classify(x: Metrics, m: Matched): Axis[] {
         : {
             axis: '보유 기간',
             label: band(x.holdMedian, RULES.holdDays, ['단타', '스윙', '장기']),
-            basis: `매도 ${timed}건의 보유일 중앙값 ${Math.round(x.holdMedian)}일`,
+            basis: `매도 ${timed}건의 보유일 중앙값 ${Math.round(x.holdMedian)}일 (매도 금액 가중)`,
           }
 
   // 손실 대응은 판 것만 본다. 팔지 않고 오래 든 매수분이 많으면 근거에 적어 둔다 (현재가가 없어 손익은 모른다).
@@ -420,11 +490,19 @@ export function classify(x: Metrics, m: Matched): Axis[] {
   ]
 }
 
-export function buildReport(files: Trade[][]): Report | null {
-  const { trades, duplicates } = dedupe(files)
+export function buildReport(files: Trade[][], options: { year?: number } = {}): Report | null {
+  const { trades: all, duplicates } = dedupe(files)
+  const years = [...new Set(all.filter(isDeal).map((t) => Number(t.tradeDate.slice(0, 4))))]
+  if (!years.length) return null
+  const year = options.year !== undefined && years.includes(options.year) ? options.year : undefined
+  // 연도를 고르면 그해 말까지의 거래 전부로 짝을 지어 이전 해에 산 주식의 취득일·원가를 안다.
+  // 매도·추가 매수·재진입은 그해 것만 기록하고, 보유 중 매수분은 그해 말에 들고 있던 것이다.
+  // 경과일 기준일은 그해 마지막 날과 전체 마지막 거래일 중 이른 쪽이다.
+  const end = `${year}-12-31`
+  const last = all.at(-1)!.tradeDate // dedupe가 날짜순으로 정렬했다
+  const m = year === undefined ? match(all) : match(all.filter((t) => t.tradeDate <= end), `${year}-01-01`, last < end ? last : end)
+  const trades = year === undefined ? all : all.filter((t) => t.tradeDate.startsWith(`${year}-`))
   const deals = trades.filter(isDeal)
-  if (!deals.length) return null
-  const m = match(trades)
   const x = metrics(trades, m)
   return {
     coverage: {
@@ -436,6 +514,8 @@ export function buildReport(files: Trade[][]): Report | null {
       sells: deals.filter((t) => t.side === 'SELL').length,
       analyzed: m.closes.filter((c) => c.holdDays !== undefined).length,
       excluded: m.excluded,
+      years,
+      year,
     },
     metrics: x,
     axes: classify(x, m),

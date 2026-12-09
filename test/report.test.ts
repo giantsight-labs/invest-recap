@@ -222,3 +222,104 @@ test('픽스처 통합: 매도 1건 중 0건 분석, 제외 없음, 보유 중 4
   assert.deepEqual(r.coverage.excluded, [])
   assert.equal(match(trades).open.length, 4)
 })
+
+test('21 연도 선택: 전년에 산 주식의 매도를 분석한다', () => {
+  const y2024 = [t('2024-03-01', 'BUY', 10, 1000, { ticker: 'A' }), t('2024-06-01', 'BUY', 1, 100, { ticker: 'B' })]
+  const y2025 = [
+    t('2025-03-01', 'SELL', 10, 1500, { ticker: 'A' }), // 365일, +50%
+    t('2025-05-01', 'BUY', 1, 200, { ticker: 'C' }),
+    t('2025-06-01', 'SELL', 1, 90, { ticker: 'B' }), // 365일, −10%
+  ]
+  const r = buildReport([y2024, y2025], { year: 2025 })!
+  assert.deepEqual(r.coverage.years, [2024, 2025])
+  assert.equal(r.coverage.year, 2025)
+  assert.equal(r.coverage.from, '2025-03-01')
+  assert.equal(r.coverage.sells, 2)
+  assert.equal(r.coverage.analyzed, 2)
+  assert.equal(r.metrics.longest!.holdDays, 365)
+  close(r.metrics.best!.returnPct, 50)
+  assert.deepEqual(r.metrics.realized, [{ currency: 'USD', pnl: 500 - 10, cost: 1100 }])
+  assert.deepEqual(r.metrics.byMonth.map((b) => b.month), ['2025-03', '2025-04', '2025-05', '2025-06'])
+  assert.equal(r.metrics.buys, 1)
+  assert.equal(r.metrics.oldestOpen!.heldDays, 31) // 2025-05-01부터 전체 마지막 거래일 2025-06-01까지
+  assert.equal(r.metrics.heldRatio, 1) // 2025년에 산 C를 아직 보유
+
+  // 2024년: 매도 없음, 두 매수분 모두 그해 말 보유 중. 경과일은 2024-12-31까지 센다.
+  const r24 = buildReport([y2024, y2025], { year: 2024 })!
+  assert.equal(r24.coverage.sells, 0)
+  assert.equal(r24.metrics.oldestOpen!.heldDays, 305)
+  assert.equal(r24.metrics.heldRatio, 1)
+  assert.equal(r24.metrics.byMonth.at(-1)!.month, '2024-06')
+
+  // 내역에 없는 해는 전체 기간으로 본다.
+  const whole = buildReport([y2024, y2025], { year: 2023 })!
+  assert.equal(whole.coverage.year, undefined)
+  assert.equal(whole.coverage.sells, 2)
+})
+
+test('22 베팅 크기별 성과', () => {
+  // 원가 600·500이 상위 1/3, 나머지 넷
+  const pairs: [number, number][] = [[600, 660], [500, 400], [400, 440], [300, 330], [200, 220], [100, 50]]
+  const trades = pairs.flatMap(([cost, sell], i) => [
+    t('01-01', 'BUY', 1, cost, { ticker: `S${i}` }),
+    t('01-10', 'SELL', 1, sell, { ticker: `S${i}` }),
+  ])
+  const x = metrics(trades, match(trades))
+  assert.equal(x.bySize!.length, 2)
+  assert.equal(x.bySize![0].closes, 2)
+  assert.equal(x.bySize![0].winRate, 0.5)
+  close(x.bySize![0].returnPct, ((60 - 100) / 1100) * 100)
+  assert.equal(x.bySize![1].closes, 4)
+  assert.equal(x.bySize![1].winRate, 0.75)
+  close(x.bySize![1].returnPct, ((40 + 30 + 20 - 50) / 1000) * 100)
+
+  const five = trades.slice(0, 10)
+  assert.equal(metrics(five, match(five)).bySize, undefined) // 5건은 표본 부족
+})
+
+test('23 분기별 변화', () => {
+  const trades = [
+    t('01-01', 'BUY', 1, 100, { ticker: 'A' }),
+    t('01-11', 'SELL', 1, 110, { ticker: 'A' }), // 10일, +10%
+    t('02-01', 'BUY', 1, 100, { ticker: 'B' }),
+    t('08-01', 'BUY', 1, 100, { ticker: 'C' }),
+    t('08-21', 'SELL', 1, 80, { ticker: 'C' }), // 20일, −20%
+  ]
+  const x = metrics(trades, match(trades))
+  assert.deepEqual(x.byQuarter, [
+    { quarter: '2025 Q1', trades: 3, holdMedian: 10, winRate: 1, returnPct: 10 },
+    { quarter: '2025 Q2', trades: 0, holdMedian: undefined, winRate: undefined, returnPct: undefined },
+    { quarter: '2025 Q3', trades: 2, holdMedian: 20, winRate: 0, returnPct: -20 },
+  ])
+  // 01-01 ~ 06-01은 6개월 미만이라 생략
+  const short = [t('01-01', 'BUY', 1, 100), t('06-01', 'SELL', 1, 110)]
+  assert.equal(metrics(short, match(short)).byQuarter, undefined)
+})
+
+test('24 월별 원화 매수·매도 금액', () => {
+  const trades = [
+    t('01-02', 'BUY', 1, 101, { price: 100, grossAmount: 100, fee: 1, fxRate: 1000 }),
+    t('01-20', 'BUY', 1, 50, { fxRate: 1000 }),
+    t('02-05', 'SELL', 1, 110, { fxRate: 1100 }),
+  ]
+  const x = metrics(trades, match(trades))
+  assert.deepEqual(x.byMonth, [
+    { month: '2025-01', buys: 2, sells: 0, buyKrw: 151000, sellKrw: 0, netBuyKrw: 151000 },
+    { month: '2025-02', buys: 0, sells: 1, buyKrw: 0, sellKrw: 121000, netBuyKrw: -121000 },
+  ])
+})
+
+test('25 보유일 중앙값은 매도 금액 가중', () => {
+  const sells = (amounts: [number, number][]) =>
+    amounts.flatMap(([hold, amount], i) => [
+      t('01-01', 'BUY', 1, amount, { ticker: `H${i}` }),
+      t(new Date(Date.UTC(2025, 0, 1 + hold)).toISOString().slice(0, 10), 'SELL', 1, amount, { ticker: `H${i}` }),
+    ])
+  // 누적 100, 200, 1000 중 절반(500)을 처음 넘는 값은 30일. 보통 중앙값이면 10일
+  const a = sells([[2, 100], [10, 100], [30, 800]])
+  assert.equal(metrics(a, match(a)).holdMedian, 30)
+  // 누적이 정확히 절반(200)인 10일과 다음 값 30일의 평균
+  const b = sells([[2, 100], [10, 100], [30, 200]])
+  assert.equal(metrics(b, match(b)).holdMedian, 20)
+  assert.deepEqual(metrics(b, match(b)).holdBuckets, [1, 2, 0]) // 구간은 건수 그대로
+})

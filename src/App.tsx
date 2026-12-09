@@ -82,6 +82,7 @@ export default function App() {
   const password = useRef('')
   const [items, setItems] = useState<Item[]>([])
   const [tried, setTried] = useState(false)
+  const [year, setYear] = useState<number>()
 
   function post(item: Item) {
     if (!worker.current) {
@@ -132,16 +133,17 @@ export default function App() {
     password.current = ''
     setItems([])
     setTried(false)
+    setYear(undefined)
   }
 
   const locked = items.some((it) => it.result?.kind === 'need-password')
   // 파기(setItems([]))하면 보고서도 함께 사라진다.
   const files = useMemo(() => items.flatMap((it) => (it.parsed ? [it.parsed.trades] : [])), [items])
-  const report = useMemo(() => buildReport(files), [files])
+  const report = useMemo(() => buildReport(files, { year }), [files, year])
   const empty = !files.some((f) => f.length)
 
   async function download(ext: 'xlsx' | 'csv') {
-    // xlsx가 커서 누를 때 불러온다.
+    // xlsx가 커서 누를 때 불러온다. 거래 시트는 전체 기간, 요약 시트는 화면의 보고서(선택한 연도)를 따른다.
     const file = (await import('./export.ts')).exportFile(files, report, ext)
     if (!file) return
     const url = URL.createObjectURL(file.blob)
@@ -198,7 +200,7 @@ export default function App() {
         </button>
       </p>
 
-      {report && <Report report={report} unparsed={unparsed} />}
+      {report && <Report report={report} unparsed={unparsed} onYear={setYear} />}
 
       {items.map((it) => (
         <section key={it.id}>

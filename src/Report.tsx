@@ -10,7 +10,31 @@ const money = (n: number, currency: string, sign = false) =>
 const profit = (pnl: number, cost: number, currency: string) =>
   `${money(pnl, currency, true)} (${signed(cost ? (pnl / cost) * 100 : undefined)})`
 
-export default function Report({ report, unparsed }: { report: R; unparsed: number }) {
+const won = (n: number) => n.toLocaleString('ko-KR', { style: 'currency', currency: 'KRW' })
+
+function Head({ cols }: { cols: string[] }) {
+  return (
+    <thead>
+      <tr>
+        {cols.map((h) => (
+          <th key={h} scope="col">
+            {h}
+          </th>
+        ))}
+      </tr>
+    </thead>
+  )
+}
+
+export default function Report({
+  report,
+  unparsed,
+  onYear,
+}: {
+  report: R
+  unparsed: number
+  onYear: (year?: number) => void
+}) {
   const { coverage: c, metrics: x, axes } = report
   const [d1, d2] = RULES.holdDays
   const max = Math.max(1, ...x.byMonth.map((b) => b.buys + b.sells))
@@ -27,7 +51,7 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
   const numbers: [string, string][] = [
     ['월 평균 매매', `${x.perMonth.toFixed(1)}회`],
     ['매수 · 매도 결정', `${x.buys}회 · ${x.sells}회 (매매일 ${x.tradingDays}일)`],
-    ['보유일 중앙값', days(x.holdMedian)],
+    ['보유일 중앙값 (매도 금액 가중)', days(x.holdMedian)],
     ['보유 중 매수분 경과일 중앙값', days(x.openMedian)],
     ['매수 금액 중 보유 중 비율', ratio(x.heldRatio)],
     ['손절 · 익절 · 본전', `${x.cuts}건 · ${x.wins}건 · ${x.flats}건`],
@@ -68,6 +92,19 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
   return (
     <section className="report">
       <h2>투자 성향 보고서</h2>
+      {c.years.length > 1 && (
+        <label>
+          분석 기간{' '}
+          <select value={c.year ?? ''} onChange={(e) => onYear(e.target.value ? Number(e.target.value) : undefined)}>
+            <option value="">전체</option>
+            {c.years.map((y) => (
+              <option key={y} value={y}>
+                {y}년
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <p>
         {c.from} ~ {c.to} · 계좌 {c.accounts}개 · 거래 {c.trades}건
         {c.duplicates > 0 && ` (파일 간 중복 ${c.duplicates}건 제외)`}
@@ -109,15 +146,7 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
         <>
           <h3>종목별 실현손익</h3>
           <table>
-            <thead>
-              <tr>
-                {['종목', '매도', '실현손익 (원화 기준)'].map((h) => (
-                  <th key={h} scope="col">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
+            <Head cols={['종목', '매도', '실현손익 (원화 기준)']} />
             <tbody>
               {stocks.map((s) => (
                 <tr key={s.name}>
@@ -133,15 +162,7 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
 
       <h3>보유 기간별 성과</h3>
       <table>
-        <thead>
-          <tr>
-            {['보유 기간', '매도', '승률', '수익률'].map((h) => (
-              <th key={h} scope="col">
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
+        <Head cols={['보유 기간', '매도', '승률', '수익률']} />
         <tbody>
           {holdLabels.map((label, i) => (
             <tr key={label}>
@@ -153,6 +174,47 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
           ))}
         </tbody>
       </table>
+
+      <h3>크게 산 거래와 작게 산 거래</h3>
+      {x.bySize ? (
+        <table>
+          <Head cols={['원화 원가', '매도', '승률', '수익률']} />
+          <tbody>
+            {['상위 1/3', '나머지'].map((label, i) => (
+              <tr key={label}>
+                <th scope="row">{label}</th>
+                <td>{x.bySize![i].closes}건</td>
+                <td>{ratio(x.bySize![i].winRate)}</td>
+                <td>{signed(x.bySize![i].returnPct)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p>
+          표본 부족: 원가를 아는 매도 {priced}건 ({RULES.minBets}건 필요)
+        </p>
+      )}
+
+      {x.byQuarter && (
+        <>
+          <h3>시기별 변화</h3>
+          <table>
+            <Head cols={['분기', '매매', '보유일 중앙값', '승률', '수익률']} />
+            <tbody>
+              {x.byQuarter.map((q) => (
+                <tr key={q.quarter}>
+                  <th scope="row">{q.quarter}</th>
+                  <td>{q.trades}회</td>
+                  <td>{days(q.holdMedian)}</td>
+                  <td>{ratio(q.winRate)}</td>
+                  <td>{signed(q.returnPct)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
 
       <h3>질문별 숫자</h3>
       <table>
@@ -168,15 +230,7 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
 
       <h3>종목 기록</h3>
       <table>
-        <thead>
-          <tr>
-            {['기록', '종목', '값', '날짜'].map((h) => (
-              <th key={h} scope="col">
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
+        <Head cols={['기록', '종목', '값', '날짜']} />
         <tbody>
           {records.map(([k, r, v]) => (
             <tr key={k}>
@@ -189,30 +243,27 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
         </tbody>
       </table>
 
-      <h3>월별 매매 횟수</h3>
-      <table>
-        <thead>
-          <tr>
-            {['달', '매수', '매도', '합계'].map((h) => (
-              <th key={h} scope="col">
-                {h}
-              </th>
+      <h3>월별 매매</h3>
+      <div className="scroll">
+        <table>
+          <Head cols={['달', '매수', '매도', '합계', '매수 금액', '매도 금액', '순매수']} />
+          <tbody>
+            {x.byMonth.map((b) => (
+              <tr key={b.month}>
+                <th scope="row">{b.month}</th>
+                <td>{b.buys}</td>
+                <td>{b.sells}</td>
+                <td>
+                  <meter min={0} max={max} value={b.buys + b.sells} aria-label={`${b.month} 매매 ${b.buys + b.sells}회`} />
+                </td>
+                <td>{won(b.buyKrw)}</td>
+                <td>{won(b.sellKrw)}</td>
+                <td>{won(b.netBuyKrw)}</td>
+              </tr>
             ))}
-          </tr>
-        </thead>
-        <tbody>
-          {x.byMonth.map((b) => (
-            <tr key={b.month}>
-              <th scope="row">{b.month}</th>
-              <td>{b.buys}</td>
-              <td>{b.sells}</td>
-              <td>
-                <meter min={0} max={max} value={b.buys + b.sells} aria-label={`${b.month} 매매 ${b.buys + b.sells}회`} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+          </tbody>
+        </table>
+      </div>
     </section>
   )
 }
