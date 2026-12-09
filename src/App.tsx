@@ -1,5 +1,7 @@
-import { type FormEvent, useRef, useState } from 'react'
+import { type FormEvent, useMemo, useRef, useState } from 'react'
 import { type Parsed, parseFile } from './parse.ts'
+import Report from './Report.tsx'
+import { buildReport } from './report.ts'
 import { verify } from './verify.ts'
 import type { WorkerRequest, WorkerResponse } from './worker.ts'
 
@@ -27,11 +29,12 @@ function Result({ result, parsed }: { result: WorkerResponse; parsed?: Parsed | 
   const count = (status: keyof typeof STATUS) => rows.filter((r) => r.v.status === status).length
   return (
     <>
-      <p>
-        토스증권 달러 거래내역 {rows.length}건 · 통과 {count('PASS')} · 오차 {count('FAIL')} · 제외 {count('SKIP')} ·
-        미해석 {parsed.unparsed.length}
-      </p>
-      <div className="scroll">
+      <details>
+        <summary>
+          토스증권 달러 거래내역 {rows.length}건 · 통과 {count('PASS')} · 오차 {count('FAIL')} · 제외 {count('SKIP')} ·
+          미해석 {parsed.unparsed.length}
+        </summary>
+        <div className="scroll">
         <table>
           <thead>
             <tr>
@@ -61,7 +64,8 @@ function Result({ result, parsed }: { result: WorkerResponse; parsed?: Parsed | 
             ))}
           </tbody>
         </table>
-      </div>
+        </div>
+      </details>
       {parsed.unparsed.length > 0 && (
         <>
           <p role="alert">읽지 못한 거래 {parsed.unparsed.length}건 (값을 추측하지 않고 원문 그대로 보여 줍니다)</p>
@@ -131,6 +135,9 @@ export default function App() {
   }
 
   const locked = items.some((it) => it.result?.kind === 'need-password')
+  // 파기(setItems([]))하면 보고서도 함께 사라진다.
+  const report = useMemo(() => buildReport(items.flatMap((it) => (it.parsed ? [it.parsed.trades] : []))), [items])
+  const unparsed = items.reduce((n, it) => n + (it.parsed?.unparsed.length ?? 0), 0)
 
   return (
     <main>
@@ -167,6 +174,8 @@ export default function App() {
           {tried && <p role="alert">비밀번호가 맞지 않는 파일이 있습니다.</p>}
         </form>
       )}
+
+      {report && <Report report={report} unparsed={unparsed} />}
 
       {items.map((it) => (
         <section key={it.id}>
