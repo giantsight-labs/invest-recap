@@ -33,6 +33,7 @@ const expected: Trade[] = [
     tax: 0.03,
     netAmount: 1001.44,
     fxRate: 1466.8,
+    balanceQty: 0,
   }),
   trade(1, 2, {
     tradeDate: '2025-01-06',
@@ -46,6 +47,7 @@ const expected: Trade[] = [
     tax: 0,
     netAmount: 683.28,
     fxRate: 1466.8,
+    balanceQty: 9,
   }),
   // 환율과 소수 수량이 `1,453.40 0.512345` 한 줄로 합쳐졌다.
   trade(1, 3, {
@@ -60,6 +62,7 @@ const expected: Trade[] = [
     tax: 0,
     netAmount: 41.09,
     fxRate: 1453.4,
+    balanceQty: 21.512345,
   }),
   // 합쳐지지 않은 소수 수량.
   trade(2, 1, {
@@ -74,6 +77,7 @@ const expected: Trade[] = [
     tax: 0,
     netAmount: 92.04,
     fxRate: 1432.5,
+    balanceQty: 0.913561,
   }),
   // 종목명 안에 괄호가 있고, ISIN 줄이 달러 줄과 y가 1 어긋난다. 바로 아래에 발급일자가 온다.
   trade(2, 2, {
@@ -88,6 +92,7 @@ const expected: Trade[] = [
     tax: 0,
     netAmount: 541.83,
     fxRate: 1434.9,
+    balanceQty: 16,
   }),
 ]
 
