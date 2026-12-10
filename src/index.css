@@ -1,20 +1,55 @@
+/* Pico CSS(jade) 위에 앱 전용 규칙만 얹는다. 이익 빨강·손실 파랑과 겹치지 않게 초록 계열을 고름. */
 :root {
-  font: 16px/1.5 system-ui, sans-serif;
-  color-scheme: light dark;
+  --pico-font-family: 'Pretendard Variable', Pretendard, system-ui, sans-serif;
+  /* Pico는 큰 화면에서 글자를 키우는데, 표가 많은 화면이라 고정한다. */
+  --pico-font-size: 100%;
+  --up: #e53935; /* 한국 관례: 이익은 빨강, 손실은 파랑 */
+  --down: #1e88e5;
 }
 
-main {
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 16px;
+main > header {
+  padding-block: 2rem 1rem;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  background: var(--pico-primary-background);
+  color: var(--pico-primary-inverse);
+  font-size: 0.875rem;
 }
 
 input[type='file'] {
-  box-sizing: border-box;
   width: 100%;
-  padding: 32px 16px;
-  border: 2px dashed GrayText;
-  border-radius: 8px;
+  height: 7rem; /* Pico가 입력창을 한 줄 높이로 고정해 버튼이 테두리 밖으로 삐져나온다 */
+  padding: 2rem 1rem;
+  border: 2px dashed var(--pico-muted-border-color);
+  border-radius: var(--pico-border-radius);
+  cursor: pointer;
+}
+
+input[type='file']:hover {
+  border-color: var(--pico-primary);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.actions button {
+  margin: 0;
+}
+
+.actions button:last-child {
+  margin-left: auto;
+}
+
+form {
+  margin: 1rem 0 0;
 }
 
 pre,
@@ -24,82 +59,99 @@ pre,
 }
 
 pre {
-  padding: 12px;
-  border: 1px solid GrayText;
-  border-radius: 8px;
-  font-size: 13px;
+  padding: 0.75rem;
+  font-size: 0.8125rem;
 }
 
 table {
-  border-collapse: collapse;
-  font-size: 13px;
+  font-size: 0.875rem;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 th,
 td {
-  padding: 4px 8px;
-  border: 1px solid GrayText;
   text-align: right;
 }
 
 th {
   position: sticky;
   top: 0;
-  background: Canvas;
 }
 
-td:nth-child(-n + 4) {
+/* 거래 표의 앞 네 칸(일자·구분·종목명·코드)만 왼쪽 정렬 */
+article:not(.report) td:nth-child(-n + 4) {
   text-align: left;
 }
 
 [role='alert'] {
-  color: #c62828;
+  color: var(--pico-del-color);
 }
 
-summary {
-  cursor: pointer;
-  margin: 8px 0;
+.report h3 {
+  margin-top: 2.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--pico-muted-border-color);
+}
+
+.report select {
+  display: inline-block;
+  width: auto;
+  margin: 0;
+  padding-block: 0.25rem;
+}
+
+/* 좁은 화면에서 보고서 표가 페이지를 밀어내지 않게 줄바꿈을 허용한다. 넓은 표는 .scroll 안에 있다. */
+.report table {
+  white-space: normal;
+}
+
+.report .scroll table {
+  white-space: nowrap;
 }
 
 .report th[scope='row'] {
   text-align: left;
   font-weight: normal;
+  white-space: normal;
 }
 
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 8px;
+  gap: 0.75rem;
   padding: 0;
-  list-style: none;
+  font-variant-numeric: tabular-nums;
 }
 
 .cards li {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 12px;
-  border: 1px solid GrayText;
-  border-radius: 8px;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 1rem;
+  border-radius: var(--pico-border-radius);
+  background: var(--pico-background-color);
+  border: 1px solid var(--pico-muted-border-color);
+  list-style: none;
 }
 
 .cards strong {
-  font-size: 22px;
+  font-size: 1.5rem;
 }
 
 .cards small,
 .muted {
-  color: GrayText;
-  font-size: 13px;
+  color: var(--pico-muted-color);
+  font-size: 0.8125rem;
 }
 
 .report .up {
-  color: #e53935;
+  color: var(--up);
 }
 
 .report .down {
-  color: #1e88e5;
+  color: var(--down);
 }
 
 meter {
