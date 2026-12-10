@@ -156,57 +156,67 @@ export default function App() {
   const unparsed = items.reduce((n, it) => n + (it.parsed?.unparsed.length ?? 0), 0)
 
   return (
-    <main>
-      <h1>K-TradeLocal</h1>
-      <p>파일은 이 브라우저 안에서만 처리되며 어디로도 전송되지 않습니다.</p>
+    <main className="container">
+      <header>
+        <hgroup>
+          <h1>K-TradeLocal</h1>
+          <p>증권사 거래내역서를 검산하고 엑셀로 정리해요</p>
+        </hgroup>
+        <p className="badge">🔒 파일은 이 브라우저 안에서만 처리되며 어디로도 전송되지 않습니다.</p>
+      </header>
 
-      <input
-        type="file"
-        multiple
-        accept=".pdf,.xls,.xlsx"
-        aria-label="거래내역서 파일 선택 (여기로 끌어다 놓을 수 있습니다)"
-        onChange={(e) => {
-          void add([...(e.target.files ?? [])])
-          e.target.value = ''
-        }}
-      />
-      <p>
-        <button type="button" onClick={() => void addSample()}>
-          가상 샘플 체험하기
-        </button>{' '}
-        샘플 비밀번호: 900101{' '}
-        <button type="button" onClick={purge} disabled={items.length === 0}>
-          메모리 즉시 파기
-        </button>
-      </p>
+      <article>
+        <input
+          type="file"
+          multiple
+          accept=".pdf,.xls,.xlsx"
+          aria-label="거래내역서 파일 선택 (여기로 끌어다 놓을 수 있습니다)"
+          onChange={(e) => {
+            void add([...(e.target.files ?? [])])
+            e.target.value = ''
+          }}
+        />
+        <small className="muted">PDF · XLS · XLSX를 여기로 끌어다 놓거나 눌러서 고르세요.</small>
+        <div className="actions">
+          <button type="button" className="secondary" onClick={() => void addSample()}>
+            가상 샘플 체험하기
+          </button>
+          <small className="muted">샘플 비밀번호: 900101</small>
+          <button type="button" className="secondary outline" onClick={purge} disabled={items.length === 0}>
+            메모리 즉시 파기
+          </button>
+        </div>
 
-      {locked && (
-        <form onSubmit={retry}>
-          <label>
-            PDF 비밀번호 (생년월일 6자리){' '}
-            <input name="password" type="password" inputMode="numeric" autoComplete="off" autoFocus required />
-          </label>{' '}
-          <button type="submit">열기</button>
-          {tried && <p role="alert">비밀번호가 맞지 않는 파일이 있습니다.</p>}
-        </form>
-      )}
+        {locked && (
+          <form onSubmit={retry}>
+            <label htmlFor="password">PDF 비밀번호 (생년월일 6자리)</label>
+            <fieldset role="group">
+              <input id="password" name="password" type="password" inputMode="numeric" autoComplete="off" autoFocus required />
+              <button type="submit">열기</button>
+            </fieldset>
+            {tried && <p role="alert">비밀번호가 맞지 않는 파일이 있습니다.</p>}
+          </form>
+        )}
+      </article>
 
-      <p>
+      <div role="group">
         <button type="button" onClick={() => void download('xlsx')} disabled={empty}>
           엑셀로 내보내기
-        </button>{' '}
-        <button type="button" onClick={() => void download('csv')} disabled={empty}>
+        </button>
+        <button type="button" className="outline" onClick={() => void download('csv')} disabled={empty}>
           CSV로 내보내기
         </button>
-      </p>
+      </div>
 
       {report && <Report report={report} unparsed={unparsed} onYear={setYear} />}
 
       {items.map((it) => (
-        <section key={it.id}>
-          <h2>{it.name}</h2>
-          {it.result ? <Result result={it.result} parsed={it.parsed} /> : <pre>처리 중…</pre>}
-        </section>
+        <article key={it.id}>
+          <header>
+            <strong>{it.name}</strong>
+          </header>
+          {it.result ? <Result result={it.result} parsed={it.parsed} /> : <p aria-busy="true">처리 중…</p>}
+        </article>
       ))}
     </main>
   )

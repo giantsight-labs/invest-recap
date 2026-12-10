@@ -173,7 +173,7 @@ export default function Report({
   ]
 
   return (
-    <section className="report">
+    <article className="report">
       <h2>투자 성향 보고서</h2>
       <p className="muted">
         {c.from} ~ {c.to} · 거래 {c.trades}건
@@ -348,6 +348,6 @@ export default function Report({
           {' '}"보통"은 중앙값이에요 (큰 금액의 매도를 더 무겁게 셈).
         </p>
       </details>
-    </section>
+    </article>
   )
 }
