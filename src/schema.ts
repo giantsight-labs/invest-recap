@@ -25,3 +25,5 @@ export type Trade = {
 
 // 검산 결과는 저장하지 않고 verify()로 매번 계산한다 (인라인 수정 후 값이 어긋나지 않게).
 export type Verify = { status: 'PASS' | 'FAIL' | 'SKIP'; diff: number }
+
+export const BROKER: Record<Trade['broker'], string> = { TOSS: '토스증권', KIWOOM: '키움증권' }

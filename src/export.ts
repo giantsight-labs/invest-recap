@@ -3,7 +3,7 @@
 import * as XLSX from 'xlsx'
 import type { Report } from './report.ts'
 import { dedupe } from './report.ts'
-import type { Trade } from './schema.ts'
+import { BROKER, type Trade } from './schema.ts'
 import { verify } from './verify.ts'
 
 type Cell = string | number
@@ -13,7 +13,6 @@ const HEADER = [
   '거래일자', '증권사', '계좌', '종목코드', '종목명', '구분', '수량', '단가', '통화', '거래대금', '수수료', '제세금',
   '정산금액', '환율', '거래 후 보유 수량', '검산', '원본',
 ]
-const BROKER = { TOSS: '토스증권', KIWOOM: '키움증권' }
 const SIDE = { BUY: '매수', SELL: '매도', DIVIDEND: '배당', ETC: '기타' }
 const STATUS = { PASS: '통과', FAIL: '오차', SKIP: '제외' }
 
