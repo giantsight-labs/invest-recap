@@ -2,6 +2,7 @@ import { type FormEvent, useMemo, useRef, useState } from 'react'
 import { type Parsed, parseFile } from './parse.ts'
 import Report from './Report.tsx'
 import { buildReport } from './report.ts'
+import { BROKER } from './schema.ts'
 import { verify } from './verify.ts'
 import type { WorkerRequest, WorkerResponse } from './worker.ts'
 
@@ -31,7 +32,7 @@ function Result({ result, parsed }: { result: WorkerResponse; parsed?: Parsed | 
     <>
       <details>
         <summary>
-          토스증권 달러 거래내역 {rows.length}건 · 통과 {count('PASS')} · 오차 {count('FAIL')} · 제외 {count('SKIP')} ·
+          {rows[0] ? `${BROKER[rows[0].t.broker]} ` : ''}거래내역 {rows.length}건 · 통과 {count('PASS')} · 오차 {count('FAIL')} · 제외 {count('SKIP')} ·
           미해석 {parsed.unparsed.length}
         </summary>
         <div className="scroll">
