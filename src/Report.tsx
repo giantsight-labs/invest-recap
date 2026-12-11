@@ -6,7 +6,6 @@ const ratio = (n?: number) => (n === undefined ? DASH : `${(n * 100).toFixed(1)}
 const signed = (n?: number) => (n === undefined ? DASH : `${n > 0 ? '+' : ''}${n.toFixed(1)}%`)
 const money = (n: number, currency: string, sign = false) =>
   n.toLocaleString('ko-KR', { style: 'currency', currency, signDisplay: sign ? 'exceptZero' : 'auto' })
-const won = (n: number) => money(n, 'KRW')
 // 한국 관례: 이익은 빨강, 손실은 파랑
 const tone = (n?: number) => (n === undefined || Math.abs(n) < 1e-9 ? undefined : n > 0 ? 'up' : 'down')
 
@@ -88,15 +87,15 @@ export default function Report({
   const max = Math.max(1, ...x.byMonth.map((b) => b.buys + b.sells))
   const priced = x.cuts + x.wins + x.flats
   const foreign = x.realized.some((r) => r.currency !== 'KRW')
-  const pnl = x.realizedKrw // 원가를 아는 매도가 있으면 늘 있다
+  const cost = x.realized.reduce((a, r) => a + r.cost, 0)
 
   const summary: [string, string, string | undefined, string][] = [
-    pnl
+    x.realized.length
       ? [
           '판 주식으로 번 돈',
-          money(pnl.pnl, 'KRW', true),
-          tone(pnl.pnl),
-          `원금 대비 ${signed(pnl.cost ? (pnl.pnl / pnl.cost) * 100 : undefined)}`,
+          x.realized.map((r) => money(r.pnl, r.currency, true)).join(' · '),
+          x.realized.length === 1 ? tone(x.realized[0].pnl) : undefined,
+          x.realized.length === 1 ? `원금 대비 ${signed(cost ? (x.realized[0].pnl / cost) * 100 : undefined)}` : '통화별 합계',
         ]
       : ['판 주식으로 번 돈', DASH, undefined, '원가를 아는 매도가 없어요'],
     ['이긴 비율', ratio(x.wins + x.cuts ? x.wins / (x.wins + x.cuts) : undefined), undefined, `수익 ${x.wins}번 · 손실 ${x.cuts}번`],
@@ -105,19 +104,12 @@ export default function Report({
   ]
 
   const results: [string, string, string | undefined][] = [
-    ...(foreign
-      ? x.realized.map((r): [string, string, string | undefined] => [
-          `${r.currency}로 번 돈`,
-          money(r.pnl, r.currency, true),
-          tone(r.pnl),
-        ])
-      : []),
+    // 원화 환산은 올린 거래에 환율이 모두 적혀 있을 때만 보조로 보여 준다.
     ...(foreign && x.realizedKrw
-      ? ([['그중 환율 덕분에 번 돈 (원화)', money(x.realizedKrw.fx, 'KRW', true), tone(x.realizedKrw.fx)]] as [
-          string,
-          string,
-          string | undefined,
-        ][])
+      ? ([
+          ['원화로 바꾸면 번 돈', money(x.realizedKrw.pnl, 'KRW', true), tone(x.realizedKrw.pnl)],
+          ['그중 환율 덕분에 번 돈 (원화)', money(x.realizedKrw.fx, 'KRW', true), tone(x.realizedKrw.fx)],
+        ] as [string, string, string | undefined][])
       : []),
     ['평균 수익 (수익 낸 매도)', signed(x.avgWinPct), tone(x.avgWinPct)],
     ['평균 손실 (손실 낸 매도)', signed(x.avgCutPct), tone(x.avgCutPct)],
@@ -237,13 +229,13 @@ export default function Report({
         <>
           <h3>잘 번 종목 · 아쉬운 종목</h3>
           <table>
-            <Head cols={['종목', '판 횟수', '번 돈 (원화)']} />
+            <Head cols={['종목', '판 횟수', '번 돈']} />
             <tbody>
               {stocks.map((s) => (
-                <tr key={s.name}>
+                <tr key={s.name + s.currency}>
                   <th scope="row">{s.name}</th>
                   <td>{s.closes}건</td>
-                  <td className={tone(s.pnlKrw)}>{money(s.pnlKrw, 'KRW', true)}</td>
+                  <td className={tone(s.pnl)}>{money(s.pnl, s.currency, true)}</td>
                 </tr>
               ))}
             </tbody>
@@ -329,9 +321,9 @@ export default function Report({
                   <td>
                     <meter min={0} max={max} value={b.buys + b.sells} aria-label={`${b.month} 매매 ${b.buys + b.sells}회`} />
                   </td>
-                  <td>{won(b.buyKrw)}</td>
-                  <td>{won(b.sellKrw)}</td>
-                  <td>{won(b.netBuyKrw)}</td>
+                  <td>{money(b.buy, x.currency)}</td>
+                  <td>{money(b.sell, x.currency)}</td>
+                  <td>{money(b.netBuy, x.currency)}</td>
                 </tr>
               ))}
             </tbody>

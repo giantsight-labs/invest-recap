@@ -172,9 +172,9 @@ test('18 실현손익과 환율 효과, 비용', () => {
   const x = metrics(trades, match(trades))
   assert.deepEqual(x.realized, [{ currency: 'USD', pnl: 9, cost: 101 }])
   assert.deepEqual(x.realizedKrw, { pnl: 121000 - 101000, cost: 101000, fx: 101 * 100 }) // 원가 101달러 × 환율 상승 100원
-  assert.deepEqual(x.byStock, [{ name: '가상주식', pnlKrw: 20000, closes: 1 }])
+  assert.deepEqual(x.byStock, [{ name: '가상주식', currency: 'USD', pnl: 9, closes: 1 }])
   assert.deepEqual(x.fees, [{ currency: 'USD', fee: 1, tax: 0 }])
-  close(x.feeRatio, 1000 / (100 * 1000 + 110 * 1100))
+  close(x.feeRatio, 1 / (100 + 110))
   assert.equal(x.buyFx, 1000)
   assert.equal(x.sellFx, 1100)
 })
@@ -296,7 +296,7 @@ test('23 분기별 변화', () => {
   assert.equal(metrics(short, match(short)).byQuarter, undefined)
 })
 
-test('24 월별 원화 매수·매도 금액', () => {
+test('24 월별 매수·매도 금액은 거래 통화 그대로', () => {
   const trades = [
     t('01-02', 'BUY', 1, 101, { price: 100, grossAmount: 100, fee: 1, fxRate: 1000 }),
     t('01-20', 'BUY', 1, 50, { fxRate: 1000 }),
@@ -304,9 +304,10 @@ test('24 월별 원화 매수·매도 금액', () => {
   ]
   const x = metrics(trades, match(trades))
   assert.deepEqual(x.byMonth, [
-    { month: '2025-01', buys: 2, sells: 0, buyKrw: 151000, sellKrw: 0, netBuyKrw: 151000 },
-    { month: '2025-02', buys: 0, sells: 1, buyKrw: 0, sellKrw: 121000, netBuyKrw: -121000 },
+    { month: '2025-01', buys: 2, sells: 0, buy: 151, sell: 0, netBuy: 151 },
+    { month: '2025-02', buys: 0, sells: 1, buy: 0, sell: 110, netBuy: -110 },
   ])
+  assert.equal(x.currency, 'USD')
 })
 
 test('25 보유일 중앙값은 매도 금액 가중', () => {
@@ -322,4 +323,26 @@ test('25 보유일 중앙값은 매도 금액 가중', () => {
   const b = sells([[2, 100], [10, 100], [30, 200]])
   assert.equal(metrics(b, match(b)).holdMedian, 20)
   assert.deepEqual(metrics(b, match(b)).holdBuckets, [1, 2, 0]) // 구간은 건수 그대로
+})
+
+test('환율이 없는 거래가 섞이면 금액은 달러로 합치고 원화 환산은 내지 않는다', () => {
+  // 환율이 있는 거래(토스): 100달러(1,000원)에 사서 110달러(1,100원)에 팔았다.
+  const toss = [t('01-01', 'BUY', 1, 100, { fxRate: 1000 }), t('01-05', 'SELL', 1, 110, { fxRate: 1100 })]
+  // 환율이 없는 거래(키움): 200달러에 사서 150달러에 팔았다.
+  const kiwoom = [
+    t('01-02', 'BUY', 1, 200, { ticker: 'K', name: '키움주식', broker: 'KIWOOM' }),
+    t('01-12', 'SELL', 1, 150, { ticker: 'K', name: '키움주식', broker: 'KIWOOM' }),
+  ]
+  const trades = [...toss, ...kiwoom].sort((a, b) => a.tradeDate.localeCompare(b.tradeDate))
+  const x = metrics(trades, match(trades))
+  assert.deepEqual(x.realized, [{ currency: 'USD', pnl: -40, cost: 300 }])
+  assert.equal(x.realizedKrw, undefined)
+  assert.deepEqual(x.byStock, [
+    { name: '가상주식', currency: 'USD', pnl: 10, closes: 1 },
+    { name: '키움주식', currency: 'USD', pnl: -50, closes: 1 },
+  ])
+  assert.deepEqual(x.byMonth, [{ month: '2025-01', buys: 2, sells: 2, buy: 300, sell: 260, netBuy: 40 }])
+  // 환율이 모두 있으면 원화 환산을 보조로 낸다.
+  assert.deepEqual(metrics(toss, match(toss)).realizedKrw, { pnl: 21000, cost: 100000, fx: 10000 })
+  assert.equal(metrics(kiwoom, match(kiwoom)).realizedKrw, undefined)
 })

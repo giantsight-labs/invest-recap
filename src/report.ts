@@ -27,7 +27,7 @@ export type Close = {
   holdDays?: number // 소진한 매수분의 취득일을 모두 알 때만
   returnPct?: number // 소진한 매수분의 원가를 모두 알고, 매도가 검산을 통과할 때만
   cost?: number // returnPct와 함께 채운다. 거래 통화 기준 원가
-  costKrw?: number // 매수일 환율로 환산한 원가
+  costKrw?: number // 매수일 환율로 환산한 원가. 매수·매도 모두 환율이 적혀 있을 때만
 }
 export type Reentry = { sell: Trade; buy: Trade } // 전량 매도와 그 뒤 첫 매수
 export type OpenLot = { buy: Trade; qty: number; heldDays: number }
@@ -47,9 +47,11 @@ export type Metrics = {
   sells: number
   tradingDays: number
   perMonth: number
-  // 금액은 원화 환산 정산금액. netBuyKrw = buyKrw − sellKrw
-  byMonth: { month: string; buys: number; sells: number; buyKrw: number; sellKrw: number; netBuyKrw: number }[]
-  holdMedian?: number // 매도 금액(원화 환산) 가중 중앙값
+  // 금액은 모두 거래 통화 그대로다. 환율은 realizedKrw·buyFx·sellFx에만 쓴다.
+  // ponytail: 원화 거래와 달러 거래가 섞이면 합계·비중·가중치가 단위를 섞는다. 국내 주식을 지원할 때 통화별로 나눈다.
+  currency: Currency // 금액의 통화 (첫 매매의 통화)
+  byMonth: { month: string; buys: number; sells: number; buy: number; sell: number; netBuy: number }[] // 정산금액. netBuy = buy − sell
+  holdMedian?: number // 매도 금액 가중 중앙값
   holdBuckets: [number, number, number] // 7일 이하, 90일 이하, 그 이상
   longest?: Close
   shortest?: Close
@@ -72,10 +74,11 @@ export type Metrics = {
   openMedian?: number // 보유 중 매수분 경과일의 중앙값
   // 성과. 원가를 아는 매도(cuts + wins + flats건)만 합친다.
   realized: { currency: Currency; pnl: number; cost: number }[]
-  realizedKrw?: { pnl: number; cost: number; fx: number } // 매수일·매도일 환율로 환산. fx = 그중 환율 변동분
-  byStock: { name: string; pnlKrw: number; closes: number }[] // 원화 실현손익이 큰 순
+  // 매수일·매도일 환율로 환산한 보조 값. fx = 그중 환율 변동분. 원가를 아는 매도 전부에 환율이 있을 때만 있다.
+  realizedKrw?: { pnl: number; cost: number; fx: number }
+  byStock: { name: string; currency: Currency; pnl: number; closes: number }[] // 실현손익이 큰 순
   byHold: Perf[] // holdBuckets와 같은 구간
-  bySize?: (Perf & { closes: number })[] // [원화 환산 원가 상위 1/3, 나머지]. 원가를 아는 매도가 minBets건 미만이면 없음
+  bySize?: (Perf & { closes: number })[] // [원가 상위 1/3, 나머지]. 원가를 아는 매도가 minBets건 미만이면 없음
   byQuarter?: (Perf & { quarter: string; trades: number; holdMedian?: number })[] // 거래 기간이 minMonths개월 미만이면 없음
   fees: { currency: Currency; fee: number; tax: number }[]
   feeRatio: number // (수수료 + 제세금) ÷ 거래대금
@@ -108,7 +111,8 @@ const r6 = (n: number) => Math.round(n * 1e6) / 1e6 // 소수점 주식 수량
 const days = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 864e5 // YYYY-MM-DD는 UTC로 해석된다
 const stock = (t: Trade) => t.ticker ?? t.name
 const isDeal = (t: Trade) => t.side === 'BUY' || t.side === 'SELL'
-const krw = (t: Trade, amount = t.netAmount) => amount * (t.fxRate ?? 1)
+// 원화 환산. 원화 거래는 그대로, 외화 거래는 환율이 적혀 있을 때만 값이 있다 (키움은 환율을 주지 않는다).
+const krw = (t: Trade, amount = t.netAmount) => (t.currency === 'KRW' ? amount : t.fxRate === undefined ? undefined : amount * t.fxRate)
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
 const avg = (xs: number[]) => (xs.length ? sum(xs) / xs.length : undefined)
 
@@ -119,13 +123,13 @@ function median(xs: number[]): number | undefined {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
 }
 
-// 매도 금액(원화 환산)으로 가중한 보유일 중앙값. 값을 오름차순으로 놓고 가중치를 누적해,
+// 매도 금액으로 가중한 보유일 중앙값. 값을 오름차순으로 놓고 가중치를 누적해,
 // 누적이 전체의 절반 이상이 되는 첫 값을 고른다. 누적이 정확히 절반이면 그 값과 다음 값의 평균이다.
 // 가중치가 모두 같으면 보통 중앙값과 같다.
 function holdMedian(cs: Close[]): number | undefined {
   const s = cs
-    .filter((c) => c.holdDays !== undefined && krw(c.sell) > 0)
-    .map((c) => ({ v: c.holdDays!, w: krw(c.sell) }))
+    .filter((c) => c.holdDays !== undefined && c.sell.netAmount > 0)
+    .map((c) => ({ v: c.holdDays!, w: c.sell.netAmount }))
     .sort((a, b) => a.v - b.v)
   const half = sum(s.map((x) => x.w)) / 2
   let acc = 0
@@ -138,14 +142,14 @@ function holdMedian(cs: Close[]): number | undefined {
   return undefined
 }
 
-// 원가를 아는 매도만 받는다. 수익률은 원가와 손익을 매도일 환율로 환산해 합친 값이다.
+// 원가를 아는 매도만 받는다. 수익률은 손익 합 ÷ 원가 합이다.
 function perf(cs: Close[]): Perf {
   const w = cs.filter((c) => c.returnPct! >= RULES.flatPct).length
   const l = cs.filter((c) => c.returnPct! <= -RULES.flatPct).length
-  const cost = sum(cs.map((c) => krw(c.sell, c.cost)))
+  const cost = sum(cs.map((c) => c.cost!))
   return {
     winRate: w + l ? w / (w + l) : undefined,
-    returnPct: cost ? (sum(cs.map((c) => krw(c.sell, c.sell.netAmount - c.cost!))) / cost) * 100 : undefined,
+    returnPct: cost ? (sum(cs.map((c) => c.sell.netAmount - c.cost!)) / cost) * 100 : undefined,
   }
 }
 
@@ -231,6 +235,7 @@ export function match(
         let krwSum = 0
         let knowDays = true
         let knowCost = true
+        let knowKrw = t.fxRate !== undefined || t.currency === 'KRW'
         while (left > EPS && lots.length) {
           const lot = lots[0]
           const take = Math.min(lot.qty, left)
@@ -238,11 +243,13 @@ export function match(
           else knowDays = false
           if (lot.cost !== undefined) {
             const c = (lot.cost * take) / lot.qty
-            const k = (lot.costKrw! * take) / lot.qty
             costSum += c
-            krwSum += k
             lot.cost -= c
-            lot.costKrw! -= k
+            if (lot.costKrw !== undefined) {
+              const k = (lot.costKrw * take) / lot.qty
+              krwSum += k
+              lot.costKrw -= k
+            } else knowKrw = false
           } else knowCost = false
           lot.qty = r6(lot.qty - take)
           left = r6(left - take)
@@ -257,7 +264,7 @@ export function match(
             holdDays: knowDays ? daySum / t.qty : undefined,
             returnPct: priced ? ((t.netAmount - costSum) / costSum) * 100 : undefined,
             cost: priced ? costSum : undefined,
-            costKrw: priced ? krwSum : undefined,
+            costKrw: priced && knowKrw ? krwSum : undefined,
           })
         lastSell = t
       }
@@ -291,14 +298,14 @@ export function metrics(trades: Trade[], m: Matched): Metrics {
     for (let i = 0; i <= (ly - fy) * 12 + lm - fm; i++) {
       const y = fy + Math.floor((fm - 1 + i) / 12)
       const month = `${y}-${String(((fm - 1 + i) % 12) + 1).padStart(2, '0')}`
-      byMonth.push({ month, buys: 0, sells: 0, buyKrw: 0, sellKrw: 0, netBuyKrw: 0 })
+      byMonth.push({ month, buys: 0, sells: 0, buy: 0, sell: 0, netBuy: 0 })
     }
     const at = new Map(byMonth.map((b) => [b.month, b]))
     for (const t of counted) at.get(t.tradeDate.slice(0, 7))![t.side === 'BUY' ? 'buys' : 'sells']++
     for (const t of deals) {
       const b = at.get(t.tradeDate.slice(0, 7))!
-      b[t.side === 'BUY' ? 'buyKrw' : 'sellKrw'] += krw(t)
-      b.netBuyKrw = b.buyKrw - b.sellKrw
+      b[t.side === 'BUY' ? 'buy' : 'sell'] += t.netAmount
+      b.netBuy = b.buy - b.sell
     }
   }
 
@@ -308,42 +315,46 @@ export function metrics(trades: Trade[], m: Matched): Metrics {
   const priced = m.closes.filter((c) => c.returnPct !== undefined)
   const cutCloses = priced.filter((c) => c.returnPct! <= -RULES.flatPct)
   const winCloses = priced.filter((c) => c.returnPct! >= RULES.flatPct)
-  // 매도 금액(원화 환산)으로 가중한 평균. 값이 없는 매도는 뺀다.
+  // 매도 금액으로 가중한 평균. 값이 없는 매도는 뺀다.
   const wavg = (cs: Close[], value: (c: Close) => number | undefined) => {
     let total = 0
-    let weight = 0
+    let w = 0
     for (const c of cs) {
       const v = value(c)
       if (v === undefined) continue
-      total += v * krw(c.sell)
-      weight += krw(c.sell)
+      total += v * c.sell.netAmount
+      w += c.sell.netAmount
     }
-    return weight ? total / weight : undefined
+    return w ? total / w : undefined
   }
   const cutHold = wavg(cutCloses, (c) => c.holdDays)
   const winHold = wavg(winCloses, (c) => c.holdDays)
 
-  // 성과: 거래 통화 기준 손익, 매수일·매도일 환율로 본 원화 손익, 종목별 원화 손익
+  // 성과: 거래 통화 기준 손익과 종목별 손익, 매수일·매도일 환율로 본 원화 손익
   const realized = new Map<Currency, { currency: Currency; pnl: number; cost: number }>()
-  const byStock = new Map<string, { name: string; pnlKrw: number; closes: number }>()
+  const byStock = new Map<string, Metrics['byStock'][number]>()
   const won = { pnl: 0, cost: 0, fx: 0 }
   for (const c of priced) {
     const pnl = c.sell.netAmount - c.cost!
-    const pnlKrw = krw(c.sell) - c.costKrw!
-    const r = realized.get(c.sell.currency) ?? { currency: c.sell.currency, pnl: 0, cost: 0 }
-    realized.set(c.sell.currency, { ...r, pnl: r.pnl + pnl, cost: r.cost + c.cost! })
-    won.pnl += pnlKrw
-    won.cost += c.costKrw!
-    won.fx += pnlKrw - krw(c.sell, pnl) // 원가를 매도일 환율로 본 값 − 매수일 환율로 본 값
-    const s = byStock.get(stock(c.sell)) ?? { name: c.sell.name, pnlKrw: 0, closes: 0 }
-    byStock.set(stock(c.sell), { ...s, pnlKrw: s.pnlKrw + pnlKrw, closes: s.closes + 1 })
+    const { currency } = c.sell
+    const r = realized.get(currency) ?? { currency, pnl: 0, cost: 0 }
+    realized.set(currency, { ...r, pnl: r.pnl + pnl, cost: r.cost + c.cost! })
+    if (c.costKrw !== undefined) {
+      const pnlKrw = krw(c.sell)! - c.costKrw
+      won.pnl += pnlKrw
+      won.cost += c.costKrw
+      won.fx += pnlKrw - krw(c.sell, pnl)! // 원가를 매도일 환율로 본 값 − 매수일 환율로 본 값
+    }
+    const k = `${stock(c.sell)}|${currency}`
+    const s = byStock.get(k) ?? { name: c.sell.name, currency, pnl: 0, closes: 0 }
+    byStock.set(k, { ...s, pnl: s.pnl + pnl, closes: s.closes + 1 })
   }
 
   const bucket = (d: number) => (d <= d1 ? 0 : d <= d2 ? 1 : 2)
   const byHold = [0, 1, 2].map((i) => perf(priced.filter((c) => c.holdDays !== undefined && bucket(c.holdDays) === i)))
 
-  // 원화 환산 원가 상위 1/3을 큰 베팅으로 본다.
-  const bets = [...priced].sort((a, b) => b.costKrw! - a.costKrw!)
+  // 원가 상위 1/3을 큰 베팅으로 본다.
+  const bets = [...priced].sort((a, b) => b.cost! - a.cost!)
   const big = Math.floor(bets.length / 3)
   const bySize =
     bets.length >= RULES.minBets
@@ -372,7 +383,7 @@ export function metrics(trades: Trade[], m: Matched): Metrics {
     const f = fees.get(t.currency) ?? { currency: t.currency, fee: 0, tax: 0 }
     fees.set(t.currency, { ...f, fee: f.fee + t.fee, tax: f.tax + t.tax })
   }
-  const gross = sum(deals.map((t) => krw(t, t.grossAmount)))
+  const gross = sum(deals.map((t) => t.grossAmount))
   // 금액 가중 평균 환율: 원화 환산액 합 ÷ 외화 금액 합
   const fx = (side: Trade['side']) => {
     const ts = deals.filter((t) => t.side === side && t.fxRate !== undefined)
@@ -383,12 +394,12 @@ export function metrics(trades: Trade[], m: Matched): Metrics {
   const diffs = m.reentries.flatMap((r) => (r.sell.price > 0 ? [((r.buy.price - r.sell.price) / r.sell.price) * 100] : []))
 
   const buyAmount = new Map<string, number>()
-  for (const t of deals) if (t.side === 'BUY') buyAmount.set(stock(t), (buyAmount.get(stock(t)) ?? 0) + krw(t))
+  for (const t of deals) if (t.side === 'BUY') buyAmount.set(stock(t), (buyAmount.get(stock(t)) ?? 0) + t.netAmount)
   const bought = sum([...buyAmount.values()])
   const top3 = sum([...buyAmount.values()].sort((a, b) => b - a).slice(0, 3))
   // 연도를 고르면 m.open에 그해 전에 산 보유분도 있다. 비율은 이 기간에 산 것만 본다.
   const inScope = new Set(deals)
-  const stillHeld = sum(m.open.filter((o) => inScope.has(o.buy)).map((o) => krw(o.buy, (o.buy.netAmount * o.qty) / o.buy.qty)))
+  const stillHeld = sum(m.open.filter((o) => inScope.has(o.buy)).map((o) => (o.buy.netAmount * o.qty) / o.buy.qty))
   const adds = m.addDown + m.addUp
 
   return {
@@ -396,6 +407,7 @@ export function metrics(trades: Trade[], m: Matched): Metrics {
     sells,
     tradingDays: new Set(deals.map((t) => t.tradeDate)).size,
     perMonth: byMonth.length ? (buys + sells) / byMonth.length : 0,
+    currency: deals[0]?.currency ?? 'KRW',
     byMonth,
     holdMedian: holdMedian(m.closes),
     holdBuckets: [holds.filter((d) => d <= d1).length, holds.filter((d) => d > d1 && d <= d2).length, holds.filter((d) => d > d2).length],
@@ -419,13 +431,13 @@ export function metrics(trades: Trade[], m: Matched): Metrics {
     reentryDiffPct: avg(diffs),
     openMedian: median(m.open.map((o) => o.heldDays)),
     realized: [...realized.values()],
-    realizedKrw: priced.length ? won : undefined,
-    byStock: [...byStock.values()].sort((a, b) => b.pnlKrw - a.pnlKrw),
+    realizedKrw: priced.length && priced.every((c) => c.costKrw !== undefined) ? won : undefined,
+    byStock: [...byStock.values()].sort((a, b) => b.pnl - a.pnl),
     byHold,
     bySize,
     byQuarter,
     fees: [...fees.values()],
-    feeRatio: gross ? sum(deals.map((t) => krw(t, t.fee + t.tax))) / gross : 0,
+    feeRatio: gross ? sum(deals.map((t) => t.fee + t.tax)) / gross : 0,
     buyFx: fx('BUY'),
     sellFx: fx('SELL'),
   }
