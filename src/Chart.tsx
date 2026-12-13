@@ -64,3 +64,18 @@ export default function Chart({
     </svg>
   )
 }
+
+// 종목 줄의 작은 선. 0에서 출발해 매도마다 누적 손익을 잇는다. 가로축은 매도 순서다.
+export function Spark({ pnls }: { pnls: number[] }) {
+  const ys = pnls.reduce((a, p) => [...a, a.at(-1)! + p], [0])
+  const lo = Math.min(...ys)
+  const hi = Math.max(...ys)
+  const w = 64
+  const h = 24
+  const y = (v: number) => 2 + (hi === lo ? 0.5 : (hi - v) / (hi - lo)) * (h - 4)
+  return (
+    <svg className={`spark ${tone(ys.at(-1)) ?? ''}`} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
+      <polyline points={ys.map((v, i) => `${(i / (ys.length - 1)) * w},${y(v)}`).join(' ')} />
+    </svg>
+  )
+}

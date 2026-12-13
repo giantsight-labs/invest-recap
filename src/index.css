@@ -6,6 +6,7 @@
   /* 한국 관례: 이익은 빨강, 손실은 파랑. 흰 배경 위 글자 대비 4.5:1 이상 */
   --up: #d32f2f;
   --down: #1976d2;
+  --on-tone: #fff; /* 빨강·파랑 바탕 위 글자. Pico가 버튼 안에서 --pico-background-color를 바꿔서 따로 둔다 */
 }
 
 @media (prefers-color-scheme: dark) {
@@ -13,6 +14,7 @@
   :root {
     --up: #ff6b6b;
     --down: #64b5f6;
+    --on-tone: rgb(19, 22.5, 30.5); /* Pico 어두운 배경 */
   }
 }
 
@@ -208,6 +210,94 @@ article:not(.report) td:nth-child(-n + 4) {
 
 .chart circle {
   fill: currentColor;
+}
+
+/* 종목 목록: 이름과 보조 글, 작은 선, 오른쪽 알약 모양 손익 */
+.stocks {
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.stocks li {
+  margin: 0;
+  border-bottom: 1px solid var(--pico-muted-border-color);
+  list-style: none;
+}
+
+.stocks button {
+  display: grid;
+  grid-template-columns: 1fr 4rem 9rem; /* 고정 폭이라 줄마다 작은 선이 같은 자리에 선다 */
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  margin: 0;
+  padding: 0.75rem 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+
+.stocks button > span:first-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.stocks small {
+  color: var(--pico-muted-color);
+  font-size: 0.8125rem;
+}
+
+/* 좁은 화면에서는 작은 선을 빼고 이름에 자리를 준다 */
+@media (max-width: 480px) {
+  .stocks button {
+    grid-template-columns: 1fr auto;
+  }
+
+  .spark,
+  .stocks button > span:nth-child(2) {
+    display: none;
+  }
+}
+
+.stocks table {
+  margin-bottom: 0.75rem;
+}
+
+.spark {
+  width: 4rem;
+  height: 1.5rem;
+  color: var(--pico-muted-color);
+}
+
+.spark polyline {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.pill {
+  justify-self: end;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  background: var(--pico-muted-border-color);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-align: right;
+}
+
+/* 손익 색을 바탕에 깔고 글자는 배경색으로. 빨강·파랑 대비가 흰·검정 배경 위에서 4.5:1 이상이라 뒤집어도 맞다 */
+.report .pill.up {
+  background: var(--up);
+  color: var(--on-tone);
+}
+
+.report .pill.down {
+  background: var(--down);
+  color: var(--on-tone);
 }
 
 /* 기간 알약 버튼. 고른 것만 강조색으로 채운다 */
