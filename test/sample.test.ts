@@ -22,4 +22,9 @@ test('가상 샘플: 토스 파서가 읽고, 보고서의 유형 축을 채운�
   assert.deepEqual(report.coverage.excluded, [])
   const labeled = report.axes.filter((a) => a.label)
   assert.ok(labeled.length >= 4, report.axes.map((a) => `${a.axis}: ${a.label ?? a.basis}`).join('\n'))
+
+  const { metrics: m } = report
+  assert.ok(m.leverage.names.includes('가상 반도체 3배 레버리지 ETF'), m.leverage.names.join())
+  assert.ok(m.etf.names.includes('가상 나스닥100(합성) 커버드콜 ETF'), m.etf.names.join())
+  assert.ok(m.leverage.x3 > 0)
 })
