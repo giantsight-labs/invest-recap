@@ -1,0 +1,143 @@
+// 거래 → 종목별·증권사별·전체 합계. 순수 함수만 둔다 (개발 기획서 "합계 화면과 내보내기").
+// 금액은 모두 거래 통화 그대로다. 통화가 다르면 따로 합친다.
+import { dedupe, match } from './report.ts'
+import type { Currency, Trade } from './schema.ts'
+import { stockKeys } from './stock.ts'
+import { verify } from './verify.ts'
+
+export type Sums = {
+  buyQty: number
+  buyAmount: number // 정산금액
+  sellQty: number
+  sellAmount: number
+  realized: number // 원가를 아는 매도의 판 금액 − 원가
+  unknownSells: number // 원가를 모르는 매도 수 (조회 기간 전에 산 주식, 검산 오차)
+  dividends: number
+  fee: number
+  tax: number
+}
+
+export type Holding = {
+  key: string // 통합 종목 키
+  name: string
+  currency: Currency
+  heldQty: number
+  heldCost?: number // 남은 주식의 원가 합. 원가를 모르는 주식이 섞이면 없음
+  mismatch: boolean // 계산한 수량이 내역서의 잔고와 다름
+} & Sums
+
+export type AccountTotal = Holding & { broker: Trade['broker']; account: string }
+export type StockTotal = Holding & { brokers: Trade['broker'][]; accounts: AccountTotal[] }
+export type Totals = { stocks: StockTotal[]; byCurrency: ({ currency: Currency } & Sums)[] }
+
+const EPS = 0.000001
+const r6 = (n: number) => Math.round(n * 1e6) / 1e6
+export const SUMS = ['buyQty', 'buyAmount', 'sellQty', 'sellAmount', 'realized', 'unknownSells', 'dividends', 'fee', 'tax'] as const
+const zero = (): Sums => ({ buyQty: 0, buyAmount: 0, sellQty: 0, sellAmount: 0, realized: 0, unknownSells: 0, dividends: 0, fee: 0, tax: 0 })
+const add = (a: Sums, b: Sums) => SUMS.forEach((k) => (a[k] += b[k]))
+// 여러 줄을 더할 때 남은 원가는 모두 알 때만 더한다.
+const addCost = (a?: number, b?: number) => (a === undefined || b === undefined ? undefined : a + b)
+export const avgCost = (h: Holding) => (h.heldQty > EPS && h.heldCost !== undefined ? h.heldCost / h.heldQty : undefined)
+
+export function buildTotals(files: Trade[][]): Totals {
+  const { trades } = dedupe(files)
+  const stock = stockKeys(trades)
+  const m = match(trades, '', undefined, stock)
+
+  // 증권사·계좌·종목·통화 단위로 먼저 합친다. 원가 짝짓기와 같은 단위다.
+  const accounts = new Map<string, AccountTotal & { trades: Trade[] }>()
+  const at = (t: Trade) => {
+    const k = `${t.broker}|${t.accountMasked}|${stock(t)}|${t.currency}`
+    if (!accounts.has(k))
+      accounts.set(k, {
+        key: stock(t), name: t.name, currency: t.currency, broker: t.broker, account: t.accountMasked,
+        heldQty: 0, heldCost: 0, mismatch: false, trades: [], ...zero(),
+      })
+    return accounts.get(k)!
+  }
+
+  for (const t of trades) {
+    if (t.side === 'ETC') continue
+    const a = at(t)
+    if (t.side === 'DIVIDEND') {
+      a.dividends += t.netAmount
+      continue
+    }
+    a.trades.push(t)
+    if (t.side === 'BUY') {
+      a.buyQty = r6(a.buyQty + t.qty)
+      a.buyAmount += t.netAmount
+    } else {
+      a.sellQty = r6(a.sellQty + t.qty)
+      a.sellAmount += t.netAmount
+    }
+    a.fee += t.fee
+    a.tax += t.tax
+  }
+
+  for (const c of m.closes) {
+    const a = at(c.sell)
+    if (c.cost === undefined) a.unknownSells++
+    else a.realized += c.sell.netAmount - c.cost
+  }
+
+  // 원가를 아는 남은 매수분. match는 수량이 어긋난 종목의 매수분을 돌려주지 않는다.
+  const open = new Map<AccountTotal, { qty: number; cost: number; known: boolean }>()
+  for (const o of m.open) {
+    const a = at(o.buy)
+    const x = open.get(a) ?? { qty: 0, cost: 0, known: true }
+    x.qty = r6(x.qty + o.qty)
+    x.cost += (o.buy.netAmount * o.qty) / o.buy.qty
+    x.known &&= verify(o.buy).status === 'PASS'
+    open.set(a, x)
+  }
+
+  for (const a of accounts.values()) {
+    const first = a.trades[0]
+    // 토스는 거래마다 잔고가 적혀 있다. 첫 거래에서 기초 보유분을 역산하고 매 거래의 잔고와 맞춰 본다.
+    // ponytail: 키움은 잔고를 주지 않아 기초 보유분을 모른다. 산 수량 − 판 수량(0 아래는 0)으로 두고, 4단계에서 1쪽 잔고 현황으로 채운다.
+    if (first?.balanceQty !== undefined) {
+      let held = r6(first.balanceQty - (first.side === 'BUY' ? first.qty : -first.qty))
+      for (const t of a.trades) {
+        held = t.side === 'BUY' ? r6(held + t.qty) : Math.max(0, r6(held - t.qty))
+        if (t.balanceQty === undefined) continue
+        if (Math.abs(held - t.balanceQty) > EPS) a.mismatch = true
+        held = t.balanceQty // 어긋나면 내역서의 잔고를 믿고 이어 간다
+      }
+      a.heldQty = held
+    } else a.heldQty = Math.max(0, r6(a.buyQty - a.sellQty))
+    const o = open.get(a)
+    a.heldCost = a.heldQty <= EPS ? 0 : o && o.known && Math.abs(o.qty - a.heldQty) <= EPS ? o.cost : undefined
+  }
+
+  // 종목 단위로 묶는다. 이름은 ISIN이 있는 쪽(토스)의 첫 거래 이름을 대표로 쓴다.
+  const names = new Map<string, string>()
+  for (const t of trades) if (t.ticker && !names.has(stock(t))) names.set(stock(t), t.name)
+  const stocks = new Map<string, StockTotal>()
+  for (const { trades: deals, ...a } of accounts.values()) {
+    if (!deals.length && !a.dividends) continue
+    const k = `${a.key}|${a.currency}`
+    const s = stocks.get(k) ?? {
+      key: a.key, name: names.get(a.key) ?? a.name, currency: a.currency, heldQty: 0, heldCost: 0, mismatch: false, brokers: [], accounts: [], ...zero(),
+    }
+    add(s, a)
+    s.heldQty = r6(s.heldQty + a.heldQty)
+    s.heldCost = addCost(s.heldCost, a.heldCost)
+    s.mismatch ||= a.mismatch
+    if (!s.brokers.includes(a.broker)) s.brokers.push(a.broker)
+    s.accounts.push(a)
+    stocks.set(k, s)
+  }
+
+  const byCurrency = new Map<Currency, { currency: Currency } & Sums>()
+  for (const s of stocks.values()) {
+    const c = byCurrency.get(s.currency) ?? { currency: s.currency, ...zero() }
+    add(c, s)
+    byCurrency.set(s.currency, c)
+  }
+
+  return {
+    stocks: [...stocks.values()].sort((a, b) => b.buyAmount - a.buyAmount),
+    byCurrency: [...byCurrency.values()],
+  }
+}
