@@ -31,7 +31,7 @@ export function isToss(pages: Line[][]): boolean {
   return texts.has('거래내역서') && texts.has('변제/연체합')
 }
 
-function maskAccount(account: string): string {
+export function maskAccount(account: string): string {
   // 앞 3자리와 끝 2자리만 남긴다: 123-45-678989 → 123-**-****89
   return account.replace(/\d/g, (d, i: number) => (i < 3 || i >= account.length - 2 ? d : '*'))
 }

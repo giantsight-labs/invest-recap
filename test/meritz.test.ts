@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import type { Line } from '../src/extract.ts'
+import { isKiwoom } from '../src/kiwoom.ts'
+import { isMeritz, parseMeritz } from '../src/meritz.ts'
+import { parseFile } from '../src/parse.ts'
+import type { Trade } from '../src/schema.ts'
+import { stockKeys } from '../src/stock.ts'
+import { isToss } from '../src/toss.ts'
+import { verify } from '../src/verify.ts'
+
+// 좌표와 줄 구조는 실제 메리츠증권 거래내역 증명서를 따르고, 성명·계좌·종목·금액은 가상이다.
+const pages: Line[][] = JSON.parse(readFileSync(new URL('./fixtures/meritz-usd.json', import.meta.url), 'utf8'))
+const fixture = (name: string): Line[][] => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'))
+const FILE = 'meritz-usd.pdf'
+
+const trade = (page: number, row: number, t: Omit<Trade, 'id' | 'broker' | 'accountMasked' | 'currency' | 'source' | 'fee'>): Trade => ({
+  id: `${FILE}#${page}-${row}`,
+  broker: 'MERITZ',
+  accountMasked: '123*-****-90',
+  currency: 'USD',
+  fee: 0,
+  source: { file: FILE, page, row },
+  ...t,
+})
+
+const expected: Trade[] = [
+  // 2쪽 1행(RP), 4행(예탁금이용료), 5행(입금)은 현금 이동이라 빠지고, 3행은 2행의 입출고 짝이라 보유 수량만 준다.
+  trade(2, 2, { tradeDate: '2026-02-02', ticker: 'VAL', name: '가상알루미늄', side: 'BUY', qty: 2, price: 50.25, grossAmount: 100.5, tax: 0, netAmount: 100.5, balanceQty: 2 }),
+  // 쪽 끝의 대금 행. 짝(3쪽 1행)은 다음 쪽에 있다.
+  trade(2, 6, { tradeDate: '2026-03-10', ticker: 'VAL', name: '가상알루미늄', side: 'SELL', qty: 2, price: 60.1, grossAmount: 120.2, tax: 0, netAmount: 120.2, balanceQty: 0 }),
+  trade(3, 2, { tradeDate: '2026-08-10', ticker: 'VSW', name: '가상 소프트웨어', side: 'BUY', qty: 1, price: 300.1, grossAmount: 300.1, tax: 0, netAmount: 300.1, balanceQty: 1 }),
+  trade(3, 3, { tradeDate: '2026-09-11', ticker: 'VSW', name: '가상 소프트웨어', side: 'DIVIDEND', qty: 0, price: 0, grossAmount: 1, tax: 0.15, netAmount: 0.85 }),
+]
+
+test('메리츠 양식 판별: 토스·키움 양식과 서로 겹치지 않는다', () => {
+  assert.ok(isMeritz(pages))
+  assert.ok(!isToss(pages) && !isKiwoom(pages))
+  assert.ok(!isMeritz(fixture('toss-usd.json')) && !isMeritz(fixture('kiwoom-usd.json')))
+  assert.ok(!isMeritz([[]]))
+})
+
+test('매매와 배당을 Trade로 바꾸고, 모르는 적요와 짝 없는 입출고 행은 미해석으로 돌린다', () => {
+  const { trades, unparsed } = parseMeritz(pages, FILE)
+  assert.deepEqual(trades, expected)
+  assert.deepEqual(unparsed.map((u) => [u.page, u.lines[0], u.lines[2]]), [
+    [3, '2026.10.01', '해외주식권리입고'],
+    [3, '2026.10.02', '해외주식매수'],
+  ])
+})
+
+test('매매와 배당은 반영금액으로 검산을 통과한다', () => {
+  const { trades } = parseFile({ kind: 'pdf', pages }, FILE)!
+  assert.deepEqual(trades.map((t) => verify(t).status), ['PASS', 'PASS', 'PASS', 'PASS'])
+})
+
+test('종목코드는 이름이 같은 토스 ISIN에 묶이고, 종목코드 없는 키움 거래는 종목코드에 묶인다', () => {
+  const base = { ...expected[0], ticker: undefined }
+  const toss = { ...base, broker: 'TOSS' as const, ticker: 'US0000000001', name: '가상 알루미늄' }
+  const kiwoom = { ...base, broker: 'KIWOOM' as const, name: '가상소프트웨어' }
+  const key = stockKeys([...expected, toss, kiwoom])
+  assert.deepEqual([expected[0], toss, expected[2], kiwoom].map(key), ['US0000000001', 'US0000000001', 'VSW', 'VSW'])
+})
