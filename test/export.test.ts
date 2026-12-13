@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import * as XLSX from 'xlsx'
 import { exportFile, fileName, toCsv, toXlsx, tradeRows } from '../src/export.ts'
 import { buildReport } from '../src/report.ts'
+import { buildTotals } from '../src/totals.ts'
 import type { Trade } from '../src/schema.ts'
 
 let n = 0
@@ -75,4 +76,20 @@ test('exportFile: 파일명과 형식, 거래가 없으면 null', async () => {
   assert.equal(csv.name, 'k-tradelocal-거래-2025-01-02_2025-02-03.csv')
   assert.deepEqual([...new Uint8Array(await csv.blob.arrayBuffer()).subarray(0, 3)], [0xef, 0xbb, 0xbf])
   assert.equal(exportFile([[]], null, 'xlsx'), null)
+})
+
+test('xlsx: 합계 시트의 금액이 거래 시트와 맞는다', () => {
+  const rows = tradeRows(files)
+  const wb = XLSX.read(new Uint8Array(toXlsx(rows, buildReport(files), buildTotals(files))), { type: 'array' })
+  assert.deepEqual(wb.SheetNames, ['거래', '종목별 합계', '증권사별 합계', '보고서 요약'])
+  const aoa = (name: string) => XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[name], { header: 1 })
+  const stocks = aoa('종목별 합계')
+  assert.deepEqual(stocks[0].slice(0, 6), ['종목명', '종목 키', '통화', '증권사', '산 수량', '산 금액'])
+  // 가상주식 한 줄: 산 10주 1000, 판 4주 470, 남은 6주. 매도는 검산 오차라 원가를 모르는 매도로 센다.
+  assert.deepEqual(stocks[1], ['가상주식', 'X', 'USD', '토스증권', 10, 1000, 4, 470, 0, 1, 0, 0, 0, 6, 100, '원가 모르는 매도'])
+  const total = stocks.at(-1)!
+  assert.equal(total[0], '전체 합계')
+  const net = (side: string) => rows.slice(1).filter((r) => r[5] === side).reduce((a, r) => a + Number(r[12]), 0)
+  assert.deepEqual([total[5], total[7]], [net('매수'), net('매도')])
+  assert.deepEqual(aoa('증권사별 합계')[1].slice(3, 5), ['토스증권', '123-**-***9'])
 })

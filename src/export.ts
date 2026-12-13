@@ -4,6 +4,7 @@ import * as XLSX from 'xlsx'
 import type { Report } from './report.ts'
 import { dedupe } from './report.ts'
 import { BROKER, type Trade } from './schema.ts'
+import { avgCost, buildTotals, type Holding, type Sums, type Totals } from './totals.ts'
 import { verify } from './verify.ts'
 
 type Cell = string | number
@@ -63,6 +64,29 @@ export function reportRows(r: Report): Sheet {
   ]
 }
 
+// 종목별 합계 시트와 증권사별 합계 시트. 금액은 거래 통화 그대로다.
+const SUM_HEADER = ['산 수량', '산 금액', '판 수량', '판 금액', '실현손익', '원가를 모르는 매도', '배당', '수수료', '제세금']
+const sums = (s: Sums): Cell[] => [
+  s.buyQty, s.buyAmount, s.sellQty, s.sellAmount, s.realized, s.unknownSells, s.dividends, s.fee, s.tax,
+]
+const marks = (h: Holding) => [h.mismatch && '잔고 불일치', h.unknownSells > 0 && '원가 모르는 매도'].filter(Boolean).join(', ')
+const holding = (h: Holding): Cell[] => [...sums(h), h.heldQty, avgCost(h) ?? '', marks(h)]
+
+export function totalsRows(t: Totals): { stocks: Sheet; accounts: Sheet } {
+  const tail = [...SUM_HEADER, '남은 수량', '평균 매수 단가', '표시']
+  return {
+    stocks: [
+      ['종목명', '종목 키', '통화', '증권사', ...tail],
+      ...t.stocks.map((s) => [s.name, s.key, s.currency, s.brokers.map((b) => BROKER[b]).join(', '), ...holding(s)]),
+      ...t.byCurrency.map((c) => ['전체 합계', '', c.currency, '', ...sums(c)]),
+    ],
+    accounts: [
+      ['종목명', '종목 키', '통화', '증권사', '계좌', ...tail],
+      ...t.stocks.flatMap((s) => s.accounts.map((a) => [s.name, s.key, s.currency, BROKER[a.broker], a.account, ...holding(a)])),
+    ],
+  }
+}
+
 const quote = (c: Cell) => {
   const s = String(c)
   return /[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s
@@ -71,9 +95,14 @@ const quote = (c: Cell) => {
 // 엑셀이 UTF-8로 읽게 BOM을 붙인다.
 export const toCsv = (rows: Sheet) => '﻿' + rows.map((r) => r.map(quote).join(',')).join('\r\n') + '\r\n'
 
-export function toXlsx(trades: Sheet, report: Report | null): ArrayBuffer {
+export function toXlsx(trades: Sheet, report: Report | null, totals?: Totals): ArrayBuffer {
   const wb = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(trades), '거래')
+  if (totals?.stocks.length) {
+    const t = totalsRows(totals)
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(t.stocks), '종목별 합계')
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(t.accounts), '증권사별 합계')
+  }
   if (report) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(reportRows(report)), '보고서 요약')
   return XLSX.write(wb, { type: 'array', bookType: 'xlsx' })
 }
@@ -89,6 +118,6 @@ export function exportFile(files: Trade[][], report: Report | null, ext: 'xlsx' 
   const blob =
     ext === 'csv'
       ? new Blob([toCsv(rows)], { type: 'text/csv;charset=utf-8' })
-      : new Blob([toXlsx(rows, report)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+      : new Blob([toXlsx(rows, report, buildTotals(files))], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
   return { name: fileName(rows, ext), blob }
 }
