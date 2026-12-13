@@ -1,4 +1,4 @@
-import { type Close, type OpenLot, type Perf, type Report as R, RULES } from './report.ts'
+import { type Close, type OpenLot, type Perf, type Report as R, RULES, tone } from './report.ts'
 
 const DASH = '—'
 const days = (n?: number) => (n === undefined ? DASH : `${Math.round(n)}일`)
@@ -6,8 +6,6 @@ const ratio = (n?: number) => (n === undefined ? DASH : `${(n * 100).toFixed(1)}
 const signed = (n?: number) => (n === undefined ? DASH : `${n > 0 ? '+' : ''}${n.toFixed(1)}%`)
 const money = (n: number, currency: string, sign = false) =>
   n.toLocaleString('ko-KR', { style: 'currency', currency, signDisplay: sign ? 'exceptZero' : 'auto' })
-// 한국 관례: 이익은 빨강, 손실은 파랑
-const tone = (n?: number) => (n === undefined || Math.abs(n) < 1e-9 ? undefined : n > 0 ? 'up' : 'down')
 
 const [p1, p2] = RULES.perMonth
 const [d1, d2] = RULES.holdDays
@@ -89,19 +87,8 @@ export default function Report({
   const foreign = x.realized.some((r) => r.currency !== 'KRW')
   const cost = x.realized.reduce((a, r) => a + r.cost, 0)
 
-  const summary: [string, string, string | undefined, string][] = [
-    x.realized.length
-      ? [
-          '판 주식으로 번 돈',
-          x.realized.map((r) => money(r.pnl, r.currency, true)).join(' · '),
-          x.realized.length === 1 ? tone(x.realized[0].pnl) : undefined,
-          x.realized.length === 1 ? `원금 대비 ${signed(cost ? (x.realized[0].pnl / cost) * 100 : undefined)}` : '통화별 합계',
-        ]
-      : ['판 주식으로 번 돈', DASH, undefined, '원가를 아는 매도가 없어요'],
-    ['이긴 비율', ratio(x.wins + x.cuts ? x.wins / (x.wins + x.cuts) : undefined), undefined, `수익 ${x.wins}번 · 손실 ${x.cuts}번`],
-    ['한 달 매매', `${x.perMonth.toFixed(1)}회`, undefined, `사기 ${x.buys}번 · 팔기 ${x.sells}번`],
-    ['보통 보유 기간', days(x.holdMedian), undefined, '판 주식 기준'],
-  ]
+  const winRate = x.wins + x.cuts ? x.wins / (x.wins + x.cuts) : undefined
+  const one = x.realized.length === 1 ? x.realized[0] : undefined
 
   const results: [string, string, string | undefined][] = [
     // 원화 환산은 올린 거래에 환율이 모두 적혀 있을 때만 보조로 보여 준다.
@@ -152,6 +139,7 @@ export default function Report({
 
   const numbers: [string, string][] = [
     ['거래한 날', `${x.tradingDays}일`],
+    ['산 횟수 · 판 횟수', `${x.buys}번 · ${x.sells}번`],
     ['수익 · 손실 · 본전 매도', `${x.wins}건 · ${x.cuts}건 · ${x.flats}건 (±${RULES.flatPct}% 이내는 본전)`],
     ['손실 매도 보유 기간 ÷ 수익 매도 보유 기간', x.waitRatio === undefined ? DASH : `${x.waitRatio.toFixed(2)}배`],
     ['추가로 살 때 평균 단가보다 싸게 산 비율', ratio(x.addDownRatio)],
@@ -166,40 +154,80 @@ export default function Report({
 
   return (
     <article className="report">
-      <h2>투자 성향 보고서</h2>
-      <p className="muted">
-        {c.from} ~ {c.to} · 거래 {c.trades}건
-        {c.years.length > 1 && (
-          <>
-            {' · '}
-            <select
-              aria-label="분석 기간"
-              value={c.year ?? ''}
-              onChange={(e) => onYear(e.target.value ? Number(e.target.value) : undefined)}
-            >
-              <option value="">전체 기간</option>
-              {c.years.map((y) => (
-                <option key={y} value={y}>
-                  {y}년만
-                </option>
-              ))}
-            </select>
-          </>
+      {/* 숫자 하나가 주인공: 실현손익을 가장 크게, 나머지 요약은 그 아래 한 줄로 */}
+      <div className="hero">
+        <h2>판 주식으로 번 돈</h2>
+        {x.realized.length ? (
+          <p className="big">
+            {x.realized.map((r) => (
+              <span key={r.currency} className={tone(r.pnl)}>
+                {money(r.pnl, r.currency, true)}
+              </span>
+            ))}
+          </p>
+        ) : (
+          <p className="big">{DASH}</p>
         )}
-      </p>
+        <p className={one ? tone(one.pnl) : 'muted'}>
+          {one
+            ? `원금 대비 ${signed(cost ? (one.pnl / cost) * 100 : undefined)}`
+            : x.realized.length
+              ? '통화별 합계'
+              : '원가를 아는 매도가 없어요'}
+        </p>
+        <p className="stats">
+          <span>
+            이긴 비율 <b>{ratio(winRate)}</b>
+          </span>
+          <span>
+            한 달 매매 <b>{x.perMonth.toFixed(1)}회</b>
+          </span>
+          <span>
+            보통 보유 <b>{days(x.holdMedian)}</b>
+          </span>
+        </p>
+        <p className="muted">
+          {c.from} ~ {c.to} · 거래 {c.trades}건
+          {c.years.length > 1 && (
+            <>
+              {' · '}
+              <select
+                aria-label="분석 기간"
+                value={c.year ?? ''}
+                onChange={(e) => onYear(e.target.value ? Number(e.target.value) : undefined)}
+              >
+                <option value="">전체 기간</option>
+                {c.years.map((y) => (
+                  <option key={y} value={y}>
+                    {y}년만
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
+        </p>
+      </div>
 
-      <ul className="cards">
-        {summary.map(([k, v, t, sub]) => (
-          <li key={k}>
-            <small>{k}</small>
-            <strong className={t}>{v}</strong>
-            <small className={t}>{sub}</small>
-          </li>
-        ))}
-      </ul>
+      {stocks.length > 0 && (
+        <>
+          <h3>잘 번 종목 · 아쉬운 종목</h3>
+          <table>
+            <Head cols={['종목', '판 횟수', '번 돈']} />
+            <tbody>
+              {stocks.map((s) => (
+                <tr key={s.name + s.currency}>
+                  <th scope="row">{s.name}</th>
+                  <td>{s.closes}건</td>
+                  <td className={tone(s.pnl)}>{money(s.pnl, s.currency, true)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
 
       <h3>나는 어떤 투자자일까?</h3>
-      <ul className="cards">
+      <ul className="traits">
         {axes.map((a) => (
           <li key={a.axis}>
             <small>{a.axis}</small>
@@ -225,55 +253,6 @@ export default function Report({
         판 주식 중 산 값을 아는 {priced}건만 계산했어요. 아직 들고 있는 주식의 손익은 들어 있지 않아요.
       </p>
 
-      {stocks.length > 0 && (
-        <>
-          <h3>잘 번 종목 · 아쉬운 종목</h3>
-          <table>
-            <Head cols={['종목', '판 횟수', '번 돈']} />
-            <tbody>
-              {stocks.map((s) => (
-                <tr key={s.name + s.currency}>
-                  <th scope="row">{s.name}</th>
-                  <td>{s.closes}건</td>
-                  <td className={tone(s.pnl)}>{money(s.pnl, s.currency, true)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </>
-      )}
-
-      <h3>얼마나 들고 있다 팔 때 잘 벌었나</h3>
-      <PerfTable head="보유 기간" rows={holdRows} />
-      <Best rows={holdRows} say={(l) => `${l} 들고 있다 팔았을 때`} />
-
-      <h3>많이 산 거래 vs 적게 산 거래</h3>
-      {sizeRows ? (
-        <>
-          <PerfTable head="산 금액" rows={sizeRows} />
-          <Best rows={sizeRows} say={(l) => `${l.split(' (')[0]}의`} />
-        </>
-      ) : (
-        <p className="muted">
-          비교하려면 산 값을 아는 매도가 {RULES.minBets}건 이상 필요해요 (지금 {priced}건).
-        </p>
-      )}
-
-      <h3>기억에 남는 거래</h3>
-      <table>
-        <Head cols={['', '종목', '기록', '날짜']} />
-        <tbody>
-          {records.map(([k, r, v, t]) => (
-            <tr key={k}>
-              <th scope="row">{k}</th>
-              <td>{trade(r)?.name ?? DASH}</td>
-              <td className={t}>{r ? v : DASH}</td>
-              <td>{trade(r)?.tradeDate ?? DASH}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-
       <details>
         <summary>더 자세한 숫자</summary>
 
@@ -283,6 +262,37 @@ export default function Report({
               <tr key={k}>
                 <th scope="row">{k}</th>
                 <td>{v}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <h4>얼마나 들고 있다 팔 때 잘 벌었나</h4>
+        <PerfTable head="보유 기간" rows={holdRows} />
+        <Best rows={holdRows} say={(l) => `${l} 들고 있다 팔았을 때`} />
+
+        <h4>많이 산 거래 vs 적게 산 거래</h4>
+        {sizeRows ? (
+          <>
+            <PerfTable head="산 금액" rows={sizeRows} />
+            <Best rows={sizeRows} say={(l) => `${l.split(' (')[0]}의`} />
+          </>
+        ) : (
+          <p className="muted">
+            비교하려면 산 값을 아는 매도가 {RULES.minBets}건 이상 필요해요 (지금 {priced}건).
+          </p>
+        )}
+
+        <h4>기억에 남는 거래</h4>
+        <table>
+          <Head cols={['', '종목', '기록', '날짜']} />
+          <tbody>
+            {records.map(([k, r, v, t]) => (
+              <tr key={k}>
+                <th scope="row">{k}</th>
+                <td>{trade(r)?.name ?? DASH}</td>
+                <td className={t}>{r ? v : DASH}</td>
+                <td>{trade(r)?.tradeDate ?? DASH}</td>
               </tr>
             ))}
           </tbody>

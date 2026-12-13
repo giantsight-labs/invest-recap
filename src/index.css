@@ -3,8 +3,48 @@
   --pico-font-family: 'Pretendard Variable', Pretendard, system-ui, sans-serif;
   /* Pico는 큰 화면에서 글자를 키우는데, 표가 많은 화면이라 고정한다. */
   --pico-font-size: 100%;
-  --up: #e53935; /* 한국 관례: 이익은 빨강, 손실은 파랑 */
-  --down: #1e88e5;
+  /* 한국 관례: 이익은 빨강, 손실은 파랑. 흰 배경 위 글자 대비 4.5:1 이상 */
+  --up: #d32f2f;
+  --down: #1976d2;
+}
+
+@media (prefers-color-scheme: dark) {
+  /* 어두운 배경에서는 한 단계 밝게 (대비 6:1 이상) */
+  :root {
+    --up: #ff6b6b;
+    --down: #64b5f6;
+  }
+}
+
+/* 강조색 하나: 이익이면 빨강, 손실이면 파랑, 손익이 없으면 무채색. 버튼·링크·선택 표시가 함께 바뀐다. */
+main {
+  --accent: var(--pico-contrast);
+  --accent-inverse: var(--pico-contrast-inverse);
+  --pico-primary: var(--accent);
+  --pico-primary-background: var(--accent);
+  --pico-primary-border: var(--accent);
+  --pico-primary-underline: color-mix(in srgb, var(--accent) 50%, transparent);
+  --pico-primary-hover: var(--accent);
+  --pico-primary-hover-background: color-mix(in srgb, var(--accent) 85%, var(--pico-color));
+  --pico-primary-hover-border: var(--pico-primary-hover-background);
+  --pico-primary-hover-underline: var(--accent);
+  --pico-primary-focus: color-mix(in srgb, var(--accent) 25%, transparent);
+  --pico-primary-inverse: var(--accent-inverse);
+}
+
+main[data-tone='up'] {
+  --accent: var(--up);
+  --accent-inverse: var(--pico-background-color);
+}
+
+main[data-tone='down'] {
+  --accent: var(--down);
+  --accent-inverse: var(--pico-background-color);
+}
+
+/* 넓은 화면에서도 한 열로 읽게 폭을 묶는다. 넓은 거래 표는 .scroll 안에서 가로로 넘긴다. */
+.container {
+  max-width: 640px;
 }
 
 main > header {
@@ -88,10 +128,50 @@ article:not(.report) td:nth-child(-n + 4) {
   color: var(--pico-del-color);
 }
 
+/* 보고서는 상자 없이 여백으로 나눈다 */
+.report {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+
 .report h3 {
-  margin-top: 2.5rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--pico-muted-border-color);
+  margin-top: 3rem;
+}
+
+.hero {
+  padding-block: 1rem 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero h2 {
+  margin: 0;
+  color: var(--pico-muted-color);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.hero p {
+  margin: 0 0 0.5rem;
+}
+
+.hero .big {
+  margin: 0.25rem 0;
+  font-size: 2.75rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+/* 통화가 여럿이면 통화마다 한 줄 */
+.big span {
+  display: block;
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  font-size: 0.9375rem;
 }
 
 .report select {
@@ -116,31 +196,29 @@ article:not(.report) td:nth-child(-n + 4) {
   white-space: normal;
 }
 
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 0.75rem;
+.traits {
   padding: 0;
-  font-variant-numeric: tabular-nums;
 }
 
-.cards li {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
+.traits li {
+  display: grid;
+  grid-template-columns: 5rem 1fr;
+  gap: 0 0.75rem;
   margin: 0;
-  padding: 1rem;
-  border-radius: var(--pico-border-radius);
-  background: var(--pico-background-color);
-  border: 1px solid var(--pico-muted-border-color);
+  padding-block: 0.75rem;
+  border-bottom: 1px solid var(--pico-muted-border-color);
   list-style: none;
 }
 
-.cards strong {
-  font-size: 1.5rem;
+.traits li > :nth-child(n + 3) {
+  grid-column: 2;
 }
 
-.cards small,
+.traits span {
+  font-size: 0.9375rem;
+}
+
+.traits small,
 .muted {
   color: var(--pico-muted-color);
   font-size: 0.8125rem;

@@ -502,6 +502,9 @@ export function classify(x: Metrics, m: Matched): Axis[] {
   ]
 }
 
+// 화면 색 구분용. 한국 관례: 이익은 빨강(up), 손실은 파랑(down)
+export const tone = (n?: number) => (n === undefined || Math.abs(n) < 1e-9 ? undefined : n > 0 ? 'up' : 'down')
+
 export function buildReport(files: Trade[][], options: { year?: number } = {}): Report | null {
   const { trades: all, duplicates } = dedupe(files)
   const years = [...new Set(all.filter(isDeal).map((t) => Number(t.tradeDate.slice(0, 4))))]
