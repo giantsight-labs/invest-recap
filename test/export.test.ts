@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as XLSX from 'xlsx'
-import { exportFile, fileName, toCsv, toXlsx, tradeRows } from '../src/export.ts'
+import { exportFile, fileName, reportRows, toCsv, toXlsx, tradeRows } from '../src/export.ts'
 import { buildReport } from '../src/report.ts'
 import { buildTotals } from '../src/totals.ts'
 import type { Trade } from '../src/schema.ts'
@@ -92,4 +92,17 @@ test('xlsx: 합계 시트의 금액이 거래 시트와 맞는다', () => {
   const net = (side: string) => rows.slice(1).filter((r) => r[5] === side).reduce((a, r) => a + Number(r[12]), 0)
   assert.deepEqual([total[5], total[7]], [net('매수'), net('매도')])
   assert.deepEqual(aoa('증권사별 합계')[1].slice(3, 5), ['토스증권', '123-**-***9'])
+})
+
+test('보고서 요약: 새 지표 행', () => {
+  const div = t('2025-03-01', 'DIVIDEND', 1, 3, { balanceQty: undefined })
+  const rows = reportRows(buildReport([[buy, sell, div]])!)
+  const row = (k: string) => rows.find((r) => r[0] === k)
+  assert.deepEqual(row('ETF 비중 (매수 금액 기준)'), ['ETF 비중 (매수 금액 기준)', 0, ''])
+  assert.ok(row('2배 레버리지 비중 (매수 금액 기준)'))
+  assert.ok(row('3배 레버리지 비중 (매수 금액 기준)'))
+  assert.deepEqual(row('한 번 살 때 평균 금액 (USD)'), ['한 번 살 때 평균 금액 (USD)', 1000])
+  assert.deepEqual(row('가장 자주 사고판 종목 1'), ['가장 자주 사고판 종목 1', '가상주식', '2번'])
+  assert.deepEqual(row('받은 배당금 (USD)'), ['받은 배당금 (USD)', 3])
+  assert.deepEqual(row('가장 바빴던 달'), ['가장 바빴던 달', '2025-01', '1번'])
 })

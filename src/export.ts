@@ -61,6 +61,17 @@ export function reportRows(r: Report): Sheet {
       [`제세금 (${f.currency})`, f.tax],
     ]),
     ['비용 비율 (수수료+제세금 ÷ 거래대금)', x.feeRatio],
+    ...(x.buys
+      ? [
+          ['ETF 비중 (매수 금액 기준)', x.etf.share, x.etf.names.join(', ')],
+          ['2배 레버리지 비중 (매수 금액 기준)', x.leverage.x2],
+          ['3배 레버리지 비중 (매수 금액 기준)', x.leverage.x3, x.leverage.names.join(', ')],
+        ]
+      : []),
+    ...(x.avgBuy !== undefined ? [[`한 번 살 때 평균 금액 (${x.currency})`, x.avgBuy]] : []),
+    ...x.mostTraded.map((s, i) => [`가장 자주 사고판 종목 ${i + 1}`, s.name, `${s.trades}번`]),
+    ...x.dividends.map((d) => [`받은 배당금 (${d.currency})`, d.net]),
+    ...(x.busiest ? [['가장 바빴던 달', x.busiest.month, `${x.busiest.trades}번`]] : []),
   ]
 }
 

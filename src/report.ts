@@ -1,5 +1,6 @@
 // 거래 → 투자 성향 보고서. 순수 함수만 둔다 (개발 기획서 "투자 성향 보고서").
 import type { Currency, Trade } from './schema.ts'
+import { type Product, productOf } from './product.ts'
 import { stockKeys } from './stock.ts'
 import { verify } from './verify.ts'
 
@@ -87,6 +88,13 @@ export type Metrics = {
   feeRatio: number // (수수료 + 제세금) ÷ 거래대금
   buyFx?: number // 금액 가중 평균 환율 (환율이 적힌 거래만)
   sellFx?: number
+  mostTraded: { name: string; currency: Currency; trades: number; amount: number }[] // 매매 횟수 상위 3개, amount = 매수·매도 정산금액 합
+  avgBuy?: number // 한 번 살 때 평균 금액. 매수가 없으면 없음
+  etf: { share: number; names: string[] } // 매수 금액 기준 비중, ETF로 분류한 종목 이름
+  leverage: { x2: number; x3: number; names: string[] } // 매수 금액 기준 비중, 2배·3배로 분류한 종목 이름
+  byLeverage?: (Perf & { closes: number })[] // [레버리지 상품, 그 밖의 종목]. 레버리지 매도가 없으면 없음
+  dividends: { currency: Currency; net: number }[] // 세후 배당금
+  busiest?: { month: string; trades: number } // 매매 횟수가 가장 많은 달. 같으면 이른 달
 }
 
 export type Perf = { winRate?: number; returnPct?: number } // 승률(본전 제외), 금액 가중 수익률(%)
@@ -409,6 +417,35 @@ export function metrics(trades: Trade[], m: Matched, stock = stockKeys(trades)):
   const stillHeld = sum(m.open.filter((o) => inScope.has(o.buy)).map((o) => (o.buy.netAmount * o.qty) / o.buy.qty))
   const adds = m.addDown + m.addUp
 
+  // 종목 분류는 종목 키마다 한 번. 이름이 여럿이면 그중 하나라도 표시가 있으면 된다.
+  const names = new Map<string, Set<string>>()
+  for (const t of deals) names.set(stock(t), (names.get(stock(t)) ?? new Set()).add(t.name))
+  const products = new Map<string, Product>()
+  const product = (k: string) => {
+    if (!products.has(k)) products.set(k, productOf(names.get(k) ?? [], k))
+    return products.get(k)!
+  }
+  const nameOf = (k: string) => names.get(k)!.values().next().value!
+  const shareOf = (f: (p: Product) => boolean) => {
+    const ks = [...buyAmount.keys()].filter((k) => f(product(k)))
+    return { share: bought ? sum(ks.map((k) => buyAmount.get(k)!)) / bought : 0, names: ks.map(nameOf) }
+  }
+  const lev = priced.filter((c) => product(stock(c.sell)).leverage)
+
+  const traded = new Map<string, Metrics['mostTraded'][number]>()
+  for (const t of counted) {
+    const s = traded.get(stock(t)) ?? { name: t.name, currency: t.currency, trades: 0, amount: 0 }
+    traded.set(stock(t), { ...s, trades: s.trades + 1 })
+  }
+  for (const t of deals) traded.get(stock(t))!.amount += t.netAmount
+
+  const dividends = new Map<Currency, number>()
+  for (const t of trades) if (t.side === 'DIVIDEND') dividends.set(t.currency, (dividends.get(t.currency) ?? 0) + t.netAmount)
+  const busiest = byMonth.reduce<Metrics['byMonth'][number] | undefined>(
+    (a, b) => (!a || b.buys + b.sells > a.buys + a.sells ? b : a),
+    undefined,
+  )
+
   return {
     buys,
     sells,
@@ -452,6 +489,19 @@ export function metrics(trades: Trade[], m: Matched, stock = stockKeys(trades)):
     feeRatio: gross ? sum(deals.map((t) => t.fee + t.tax)) / gross : 0,
     buyFx: fx('BUY'),
     sellFx: fx('SELL'),
+    mostTraded: [...traded.values()].sort((a, b) => b.trades - a.trades || b.amount - a.amount).slice(0, 3),
+    avgBuy: buys ? bought / buys : undefined,
+    etf: shareOf((p) => p.etf),
+    leverage: {
+      x2: shareOf((p) => p.leverage === 2).share,
+      x3: shareOf((p) => p.leverage === 3).share,
+      names: shareOf((p) => p.leverage !== undefined).names,
+    },
+    byLeverage: lev.length
+      ? [lev, priced.filter((c) => !lev.includes(c))].map((cs) => ({ closes: cs.length, ...perf(cs) }))
+      : undefined,
+    dividends: [...dividends].map(([currency, net]) => ({ currency, net })),
+    busiest: busiest && { month: busiest.month, trades: busiest.buys + busiest.sells },
   }
 }
 

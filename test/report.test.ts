@@ -350,3 +350,113 @@ test('환율이 없는 거래가 섞이면 금액은 달러로 합치고 원화 
   assert.deepEqual(metrics(toss, match(toss)).realizedKrw, { pnl: 21000, cost: 100000, fx: 10000 })
   assert.equal(metrics(kiwoom, match(kiwoom)).realizedKrw, undefined)
 })
+
+test('26 가장 자주 사고판 종목', () => {
+  const s = (ticker: string) => ({ ticker, name: `종목${ticker}` })
+  const trades = [
+    t('01-02', 'BUY', 1, 100, s('A')),
+    t('01-02', 'BUY', 1, 100, s('A')), // 같은 날 나눠 산 것은 1번
+    t('01-03', 'BUY', 1, 500, s('B')),
+    t('01-03', 'BUY', 1, 50, s('C')),
+    t('01-03', 'BUY', 1, 10, s('D')),
+    t('01-10', 'SELL', 2, 300, s('A')),
+    t('01-10', 'SELL', 1, 600, s('B')),
+  ]
+  assert.deepEqual(metrics(trades, match(trades)).mostTraded, [
+    { name: '종목B', currency: 'USD', trades: 2, amount: 1100 },
+    { name: '종목A', currency: 'USD', trades: 2, amount: 500 },
+    { name: '종목C', currency: 'USD', trades: 1, amount: 50 },
+  ])
+})
+
+test('27 한 번 살 때 평균 금액', () => {
+  const trades = [t('01-02', 'BUY', 1, 100), t('01-02', 'BUY', 1, 200), t('01-03', 'BUY', 1, 300)]
+  assert.equal(metrics(trades, match(trades)).avgBuy, 300)
+  const sells = [t('01-02', 'SELL', 1, 100)]
+  assert.equal(metrics(sells, match(sells)).avgBuy, undefined)
+})
+
+test('28 ETF · 레버리지 비중', () => {
+  const trades = [
+    t('01-02', 'BUY', 1, 600, { ticker: 'N', name: '가상전자' }),
+    t('01-02', 'BUY', 1, 300, { ticker: 'E', name: '가상 커버드콜 ETF' }),
+    t('01-02', 'BUY', 1, 100, { ticker: 'L', name: '가상 반도체 3배 레버리지 ETF' }),
+  ]
+  const x = metrics(trades, match(trades))
+  close(x.etf.share, 0.4)
+  assert.deepEqual(x.etf.names, ['가상 커버드콜 ETF', '가상 반도체 3배 레버리지 ETF'])
+  close(x.leverage.x3, 0.1)
+  assert.equal(x.leverage.x2, 0)
+  assert.deepEqual(x.leverage.names, ['가상 반도체 3배 레버리지 ETF'])
+  const none: Trade[] = []
+  assert.deepEqual(metrics(none, match(none)).etf, { share: 0, names: [] })
+})
+
+test('29 레버리지 상품 성과', () => {
+  const L = { ticker: 'L', name: '가상 나스닥 2X ETF' }
+  const trades = [
+    t('01-02', 'BUY', 2, 200, L),
+    t('01-02', 'BUY', 1, 100),
+    t('01-05', 'SELL', 1, 120, L), // +20%
+    t('01-06', 'SELL', 1, 90, L), // -10%
+    t('01-07', 'SELL', 1, 150), // +50%
+  ]
+  const x = metrics(trades, match(trades))
+  assert.equal(x.byLeverage!.length, 2)
+  assert.equal(x.byLeverage![0].closes, 2)
+  assert.equal(x.byLeverage![0].winRate, 0.5)
+  close(x.byLeverage![0].returnPct, 5)
+  assert.equal(x.byLeverage![1].closes, 1)
+  close(x.byLeverage![1].returnPct, 50)
+  const plain = [t('01-02', 'BUY', 1, 100), t('01-07', 'SELL', 1, 150)]
+  assert.equal(metrics(plain, match(plain)).byLeverage, undefined)
+})
+
+test('30 받은 배당금', () => {
+  const trades = [
+    t('01-02', 'BUY', 1, 100),
+    t('01-15', 'DIVIDEND', 1, 10, { grossAmount: 12 }),
+    t('02-15', 'DIVIDEND', 1, 5),
+    t('02-20', 'DIVIDEND', 1, 1000, { currency: 'KRW', ticker: 'K' }),
+  ]
+  const x = metrics(trades, match(trades))
+  assert.deepEqual(x.dividends, [
+    { currency: 'USD', net: 15 },
+    { currency: 'KRW', net: 1000 },
+  ])
+  assert.deepEqual([x.buys, x.sells], [1, 0])
+})
+
+test('31 가장 바빴던 달', () => {
+  const trades = [
+    t('01-02', 'BUY', 1, 100),
+    t('02-02', 'BUY', 1, 100),
+    t('02-10', 'SELL', 1, 100),
+    t('03-02', 'BUY', 1, 100),
+    t('03-03', 'BUY', 1, 100),
+  ]
+  assert.deepEqual(metrics(trades, match(trades)).busiest, { month: '2025-02', trades: 2 })
+  assert.equal(metrics([], match([])).busiest, undefined)
+})
+
+test('32 연도를 고르면 새 지표는 그해 거래만 본다', () => {
+  const E = { ticker: 'E', name: '가상 3배 ETF' }
+  const trades = [
+    t('2024-03-02', 'BUY', 1, 1000, E),
+    t('2024-03-03', 'BUY', 1, 1000, E),
+    t('2024-03-04', 'BUY', 1, 1000, E),
+    t('2024-04-01', 'DIVIDEND', 1, 7),
+    t('2025-05-02', 'BUY', 1, 100),
+    t('2025-06-02', 'BUY', 1, 100),
+  ]
+  const x = buildReport([trades], { year: 2025 })!.metrics
+  assert.deepEqual(x.mostTraded, [{ name: '가상주식', currency: 'USD', trades: 2, amount: 200 }])
+  assert.equal(x.avgBuy, 100)
+  assert.deepEqual(x.etf, { share: 0, names: [] })
+  assert.deepEqual(x.leverage, { x2: 0, x3: 0, names: [] })
+  assert.deepEqual(x.dividends, [])
+  assert.deepEqual(x.busiest, { month: '2025-05', trades: 1 })
+  const all = buildReport([trades])!.metrics
+  assert.deepEqual(all.dividends, [{ currency: 'USD', net: 7 }])
+  close(all.leverage.x3, 3000 / 3200)
+})
