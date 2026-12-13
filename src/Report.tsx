@@ -107,6 +107,7 @@ export default function Report({
       `${money(f.fee, f.currency)} · ${money(f.tax, f.currency)}`,
       undefined,
     ]),
+    ...x.dividends.map((d): [string, string, string | undefined] => [`받은 배당금 (${d.currency})`, money(d.net, d.currency), undefined]),
     ['거래 금액 중 비용', `${(x.feeRatio * 100).toFixed(2)}%`, undefined],
     ...(x.buyFx !== undefined
       ? ([['살 때 · 팔 때 평균 환율', `${x.buyFx.toFixed(1)}원 · ${x.sellFx ? `${x.sellFx.toFixed(1)}원` : DASH}`, undefined]] as [
@@ -152,6 +153,22 @@ export default function Report({
     ['산 금액 중 아직 들고 있는 비율', ratio(x.heldRatio)],
     ['아직 들고 있는 주식의 보통 보유 기간', days(x.openMedian)],
     ['상위 3종목에 쓴 돈의 비중', ratio(x.top3Share)],
+    ['가장 바빴던 달', x.busiest ? `${x.busiest.month} · ${x.busiest.trades}번` : DASH],
+  ]
+
+  // 무엇을 샀나: [항목, 값, 그 아래 적을 종목 이름]. 매수가 없으면 비중 줄은 뺀다.
+  const bought: [string, string, string[]?][] = [
+    ...(x.buys
+      ? ([
+          ['산 돈 중 ETF 비중', ratio(x.etf.share), x.etf.names],
+          ['산 돈 중 2배 · 3배 레버리지 비중', `2배 ${ratio(x.leverage.x2)} · 3배 ${ratio(x.leverage.x3)}`, x.leverage.names],
+        ] as [string, string, string[]][])
+      : []),
+    ...(x.avgBuy !== undefined ? ([['한 번 살 때 평균 금액', money(x.avgBuy, x.currency)]] as [string, string][]) : []),
+  ]
+  const levRows: [string, number, Perf][] | undefined = x.byLeverage && [
+    ['레버리지 상품', x.byLeverage[0].closes, x.byLeverage[0]],
+    ['그 밖의 종목', x.byLeverage[1].closes, x.byLeverage[1]],
   ]
 
   return (
@@ -257,6 +274,52 @@ export default function Report({
           </li>
         ))}
       </ul>
+
+      <h3>무엇을 샀나</h3>
+      {bought.length > 0 && (
+        <table>
+          <tbody>
+            {bought.map(([k, v, names]) => (
+              <tr key={k}>
+                <th scope="row">{k}</th>
+                <td>
+                  {v}
+                  {names && names.length > 0 && (
+                    <>
+                      <br />
+                      <small className="muted">{names.join(', ')}</small>
+                    </>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {x.mostTraded.length > 1 && (
+        <>
+          <h4>가장 자주 사고판 종목</h4>
+          <table>
+            <Head cols={['종목', '매매 횟수', '거래 금액']} />
+            <tbody>
+              {x.mostTraded.map((s) => (
+                <tr key={s.name + s.currency}>
+                  <th scope="row">{s.name}</th>
+                  <td>{s.trades}번</td>
+                  <td>{money(s.amount, s.currency)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+      {levRows && (
+        <>
+          <h4>레버리지 상품 성과</h4>
+          <PerfTable head="종목" rows={levRows} />
+        </>
+      )}
+      <p className="muted">종목 이름으로 ETF와 레버리지 상품을 가려냈어요. 이름에 표시가 없는 상품은 빠져 있을 수 있어요.</p>
 
       <h3>얼마나 벌었나</h3>
       <table>
