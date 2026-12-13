@@ -118,9 +118,6 @@ export default function Report({
       : []),
   ]
 
-  // 번 종목 3개와 잃은 종목 3개. 6개 이하면 전부 보여 준다.
-  const stocks = x.byStock.length > 6 ? [...x.byStock.slice(0, 3), ...x.byStock.slice(-3)] : x.byStock
-
   const holdRows: [string, number, Perf][] = [`${d1}일 이내`, `${d1 + 1}~${d2}일`, `${d2}일 넘게`].map((l, i) => [
     l,
     x.holdBuckets[i],
@@ -171,11 +168,44 @@ export default function Report({
     ['그 밖의 종목', x.byLeverage[1].closes, x.byLeverage[1]],
   ]
 
+  const label = c.year ? `${c.year}년` : '그동안'
+  const winners = x.byStock.filter((s) => s.pnl > 0).slice(0, 3)
+  const losers = x.byStock.filter((s) => s.pnl < 0).slice(-3).reverse()
+  const peak = Math.max(1e-9, ...[...winners, ...losers].map((s) => Math.abs(s.pnl)))
+  const tiles: [string, string][] = [
+    ['거래한 날', `${x.tradingDays}일`],
+    ['산 횟수 · 판 횟수', `${x.buys} · ${x.sells}번`],
+    ['이긴 비율', ratio(winRate)],
+    ['한 달 매매', `${x.perMonth.toFixed(1)}회`],
+    ['보통 보유', days(x.holdMedian)],
+    ['가장 바빴던 달', x.busiest ? `${Number(x.busiest.month.slice(5))}월` : DASH],
+  ]
+
   return (
     <article className="report">
-      {/* 숫자 하나가 주인공: 실현손익을 가장 크게, 나머지 요약은 그 아래 한 줄로 */}
-      <div className="hero">
-        <h2>판 주식으로 번 돈</h2>
+      {/* 표지: 연도 숫자를 크게 두고, 그 아래 한 해의 범위를 적는다 */}
+      <header className="cover">
+        {c.years.length > 1 && (
+          <div className="pills">
+            {[undefined, ...c.years].map((y) => (
+              <button key={y ?? 'all'} type="button" aria-pressed={c.year === y} onClick={() => onYear(y)}>
+                {y === undefined ? '전체' : `${y}년`}
+              </button>
+            ))}
+          </div>
+        )}
+        <p className="year" aria-hidden="true">
+          {c.year ?? (c.from.slice(0, 4) === c.to.slice(0, 4) ? c.from.slice(0, 4) : `${c.from.slice(0, 4)}–${c.to.slice(2, 4)}`)}
+        </p>
+        <h2>{label}의 투자를 돌아봐요</h2>
+        <p>
+          {c.from} ~ {c.to} · 계좌 {c.accounts}개 · 거래 {c.trades}건
+        </p>
+      </header>
+
+      {/* 숫자 하나가 주인공: 실현손익을 가장 크게 */}
+      <section className="hero">
+        <h3>{label} 판 주식으로 번 돈</h3>
         {hover ? (
           <>
             <p className="big">
@@ -203,18 +233,6 @@ export default function Report({
             </p>
           </>
         )}
-        <p className="stats">
-          <span>
-            이긴 비율 <b>{ratio(winRate)}</b>
-          </span>
-          <span>
-            한 달 매매 <b>{x.perMonth.toFixed(1)}회</b>
-          </span>
-          <span>
-            보통 보유 <b>{days(x.holdMedian)}</b>
-          </span>
-        </p>
-
         {priced >= 2 ? (
           x.curves.map((cv) => (
             <figure key={cv.currency}>
@@ -225,116 +243,169 @@ export default function Report({
                 currency={cv.currency}
                 onHover={(p) => setHover(p && { ...p, currency: cv.currency })}
               />
+              <figcaption className="ends muted">
+                <span>{c.from}</span>
+                <span>{c.to}</span>
+              </figcaption>
             </figure>
           ))
         ) : (
           <p className="muted">원가를 아는 매도가 2건 이상이면 손익이 쌓인 흐름을 그려요.</p>
         )}
+      </section>
 
-        {c.years.length > 1 && (
-          <div className="pills">
-            {[undefined, ...c.years].map((y) => (
-              <button key={y ?? 'all'} type="button" aria-pressed={c.year === y} onClick={() => onYear(y)}>
-                {y === undefined ? '전체' : `${y}년`}
-              </button>
+      <dl className="tiles">
+        {tiles.map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+
+      {x.byMonth.length > 1 && (
+        <section>
+          <h3>한 해의 리듬</h3>
+          <p className="muted">달마다 사고판 횟수예요. 진한 칸이 판 횟수예요.</p>
+          <ol className="months" style={{ gridTemplateColumns: `repeat(${x.byMonth.length}, minmax(1.5rem, 1fr))` }}>
+            {x.byMonth.map((b) => (
+              <li key={b.month} title={`${b.month} · 산 ${b.buys}번 · 판 ${b.sells}번`} data-busy={b.month === x.busiest?.month || undefined}>
+                <span className="col">
+                  <span className="bar" style={{ height: `${((b.buys + b.sells) / max) * 100}%` }}>
+                    <span style={{ height: `${b.buys + b.sells ? (b.sells / (b.buys + b.sells)) * 100 : 0}%` }} />
+                  </span>
+                </span>
+                <small>{b.month.endsWith('-01') ? `${b.month.slice(2, 4)}.1` : Number(b.month.slice(5))}</small>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      <section>
+        <h3>나는 어떤 투자자일까?</h3>
+        <ul className="traits">
+          {axes.map((a) => (
+            <li key={a.axis} data-empty={!a.label || undefined}>
+              <small>{a.axis}</small>
+              <strong>{a.label ?? '아직 몰라요'}</strong>
+              <span>{a.label ? MEANING[a.label] : '판단하기에 거래가 부족해요'}</span>
+              <small>{a.basis}</small>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {winners.length + losers.length > 0 && (
+        <section>
+          <h3>잘 번 종목 · 아쉬운 종목</h3>
+          <div className="duo">
+            {([
+              ['잘 번 종목', winners],
+              ['아쉬운 종목', losers],
+            ] as const).map(([title, list]) => (
+              <div key={title}>
+                <h4>{title}</h4>
+                {list.length ? (
+                  <ol className="ranks">
+                    {list.map((s) => (
+                      <li key={s.name + s.currency}>
+                        <span className="name">{s.name}</span>
+                        <b className={tone(s.pnl)}>{money(s.pnl, s.currency, true)}</b>
+                        <span className={`track ${tone(s.pnl)}`}>
+                          <span style={{ width: `${(Math.abs(s.pnl) / peak) * 100}%` }} />
+                        </span>
+                        <small className="muted">{s.closes}번 팔았어요</small>
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <p className="muted">없어요</p>
+                )}
+              </div>
             ))}
           </div>
-        )}
-        <p className="muted">
-          {c.from} ~ {c.to} · 거래 {c.trades}건
-        </p>
-      </div>
+        </section>
+      )}
 
-      {stocks.length > 0 && (
-        <>
-          <h3>잘 번 종목 · 아쉬운 종목</h3>
+      <section>
+        <h3>기억에 남는 거래</h3>
+        <ul className="records">
+          {records.map(([k, r, v, t]) => (
+            <li key={k}>
+              <small>{k}</small>
+              <strong>{trade(r)?.name ?? DASH}</strong>
+              <b className={t}>{r ? v : DASH}</b>
+              <small className="muted">{trade(r)?.tradeDate ?? ''}</small>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section>
+        <h3>무엇을 샀나</h3>
+        {bought.length > 0 && (
           <table>
-            <Head cols={['종목', '판 횟수', '번 돈']} />
             <tbody>
-              {stocks.map((s) => (
-                <tr key={s.name + s.currency}>
-                  <th scope="row">{s.name}</th>
-                  <td>{s.closes}건</td>
-                  <td className={tone(s.pnl)}>{money(s.pnl, s.currency, true)}</td>
+              {bought.map(([k, v, names]) => (
+                <tr key={k}>
+                  <th scope="row">{k}</th>
+                  <td>
+                    {v}
+                    {names && names.length > 0 && (
+                      <>
+                        <br />
+                        <small className="muted">{names.join(', ')}</small>
+                      </>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </>
-      )}
+        )}
+        {x.mostTraded.length > 1 && (
+          <>
+            <h4>가장 자주 사고판 종목</h4>
+            <table>
+              <Head cols={['종목', '매매 횟수', '거래 금액']} />
+              <tbody>
+                {x.mostTraded.map((s) => (
+                  <tr key={s.name + s.currency}>
+                    <th scope="row">{s.name}</th>
+                    <td>{s.trades}번</td>
+                    <td>{money(s.amount, s.currency)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        )}
+        {levRows && (
+          <>
+            <h4>레버리지 상품 성과</h4>
+            <PerfTable head="종목" rows={levRows} />
+          </>
+        )}
+        <p className="muted">종목 이름으로 ETF와 레버리지 상품을 가려냈어요. 이름에 표시가 없는 상품은 빠져 있을 수 있어요.</p>
+      </section>
 
-      <h3>나는 어떤 투자자일까?</h3>
-      <ul className="traits">
-        {axes.map((a) => (
-          <li key={a.axis}>
-            <small>{a.axis}</small>
-            <strong>{a.label ?? '아직 몰라요'}</strong>
-            <span>{a.label ? MEANING[a.label] : '판단하기에 거래가 부족해요'}</span>
-            <small>{a.basis}</small>
-          </li>
-        ))}
-      </ul>
-
-      <h3>무엇을 샀나</h3>
-      {bought.length > 0 && (
+      <section>
+        <h3>얼마나 벌었나</h3>
         <table>
           <tbody>
-            {bought.map(([k, v, names]) => (
+            {results.map(([k, v, t]) => (
               <tr key={k}>
                 <th scope="row">{k}</th>
-                <td>
-                  {v}
-                  {names && names.length > 0 && (
-                    <>
-                      <br />
-                      <small className="muted">{names.join(', ')}</small>
-                    </>
-                  )}
-                </td>
+                <td className={t}>{v}</td>
               </tr>
             ))}
           </tbody>
         </table>
-      )}
-      {x.mostTraded.length > 1 && (
-        <>
-          <h4>가장 자주 사고판 종목</h4>
-          <table>
-            <Head cols={['종목', '매매 횟수', '거래 금액']} />
-            <tbody>
-              {x.mostTraded.map((s) => (
-                <tr key={s.name + s.currency}>
-                  <th scope="row">{s.name}</th>
-                  <td>{s.trades}번</td>
-                  <td>{money(s.amount, s.currency)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </>
-      )}
-      {levRows && (
-        <>
-          <h4>레버리지 상품 성과</h4>
-          <PerfTable head="종목" rows={levRows} />
-        </>
-      )}
-      <p className="muted">종목 이름으로 ETF와 레버리지 상품을 가려냈어요. 이름에 표시가 없는 상품은 빠져 있을 수 있어요.</p>
-
-      <h3>얼마나 벌었나</h3>
-      <table>
-        <tbody>
-          {results.map(([k, v, t]) => (
-            <tr key={k}>
-              <th scope="row">{k}</th>
-              <td className={t}>{v}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="muted">
-        판 주식 중 산 값을 아는 {priced}건만 계산했어요. 아직 들고 있는 주식의 손익은 들어 있지 않아요.
-      </p>
+        <p className="muted">
+          판 주식 중 산 값을 아는 {priced}건만 계산했어요. 아직 들고 있는 주식의 손익은 들어 있지 않아요.
+        </p>
+      </section>
 
       <details>
         <summary>더 자세한 숫자</summary>
@@ -365,21 +436,6 @@ export default function Report({
             비교하려면 산 값을 아는 매도가 {RULES.minBets}건 이상 필요해요 (지금 {priced}건).
           </p>
         )}
-
-        <h4>기억에 남는 거래</h4>
-        <table>
-          <Head cols={['', '종목', '기록', '날짜']} />
-          <tbody>
-            {records.map(([k, r, v, t]) => (
-              <tr key={k}>
-                <th scope="row">{k}</th>
-                <td>{trade(r)?.name ?? DASH}</td>
-                <td className={t}>{r ? v : DASH}</td>
-                <td>{trade(r)?.tradeDate ?? DASH}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
 
         {x.byQuarter && (
           <>
