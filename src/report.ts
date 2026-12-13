@@ -80,7 +80,8 @@ export type Metrics = {
   realizedKrw?: { pnl: number; cost: number; fx: number }
   // 통화별 누적 실현손익. 매도일마다 한 점, realized와 같은 순서
   curves: { currency: Currency; points: { date: string; pnl: number }[] }[]
-  byStock: { name: string; currency: Currency; pnl: number; closes: number }[] // 실현손익이 큰 순
+  // 실현손익이 큰 순. sells = 원가를 아는 매도, 매도일 순
+  byStock: { name: string; currency: Currency; pnl: number; cost: number; sells: { date: string; pnl: number; returnPct: number }[] }[]
   byHold: Perf[] // holdBuckets와 같은 구간
   bySize?: (Perf & { closes: number })[] // [원가 상위 1/3, 나머지]. 원가를 아는 매도가 minBets건 미만이면 없음
   byQuarter?: (Perf & { quarter: string; trades: number; holdMedian?: number })[] // 거래 기간이 minMonths개월 미만이면 없음
@@ -361,8 +362,9 @@ export function metrics(trades: Trade[], m: Matched, stock = stockKeys(trades)):
       won.fx += pnlKrw - krw(c.sell, pnl)! // 원가를 매도일 환율로 본 값 − 매수일 환율로 본 값
     }
     const k = `${stock(c.sell)}|${currency}`
-    const s = byStock.get(k) ?? { name: c.sell.name, currency, pnl: 0, closes: 0 }
-    byStock.set(k, { ...s, pnl: s.pnl + pnl, closes: s.closes + 1 })
+    const s = byStock.get(k) ?? { name: c.sell.name, currency, pnl: 0, cost: 0, sells: [] }
+    s.sells.push({ date: c.sell.tradeDate, pnl, returnPct: c.returnPct! })
+    byStock.set(k, { ...s, pnl: s.pnl + pnl, cost: s.cost + c.cost! })
   }
 
   const bucket = (d: number) => (d <= d1 ? 0 : d <= d2 ? 1 : 2)

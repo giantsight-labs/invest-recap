@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import Chart, { type Point } from './Chart.tsx'
+import Chart, { type Point, Spark } from './Chart.tsx'
 import { DASH, money, tone } from './format.ts'
 import { type Close, type OpenLot, type Perf, type Report as R, RULES } from './report.ts'
 
@@ -118,6 +118,9 @@ export default function Report({
       : []),
   ]
 
+  // 종목 줄을 누르면 매도 내역이 펼쳐진다
+  const [open, setOpen] = useState<string>()
+
   const holdRows: [string, number, Perf][] = [`${d1}일 이내`, `${d1 + 1}~${d2}일`, `${d2}일 넘게`].map((l, i) => [
     l,
     x.holdBuckets[i],
@@ -169,9 +172,6 @@ export default function Report({
   ]
 
   const label = c.year ? `${c.year}년` : '그동안'
-  const winners = x.byStock.filter((s) => s.pnl > 0).slice(0, 3)
-  const losers = x.byStock.filter((s) => s.pnl < 0).slice(-3).reverse()
-  const peak = Math.max(1e-9, ...[...winners, ...losers].map((s) => Math.abs(s.pnl)))
   const tiles: [string, string][] = [
     ['거래한 날', `${x.tradingDays}일`],
     ['산 횟수 · 판 횟수', `${x.buys} · ${x.sells}번`],
@@ -296,35 +296,44 @@ export default function Report({
         </ul>
       </section>
 
-      {winners.length + losers.length > 0 && (
+      {x.byStock.length > 0 && (
         <section>
-          <h3>잘 번 종목 · 아쉬운 종목</h3>
-          <div className="duo">
-            {([
-              ['잘 번 종목', winners],
-              ['아쉬운 종목', losers],
-            ] as const).map(([title, list]) => (
-              <div key={title}>
-                <h4>{title}</h4>
-                {list.length ? (
-                  <ol className="ranks">
-                    {list.map((s) => (
-                      <li key={s.name + s.currency}>
-                        <span className="name">{s.name}</span>
-                        <b className={tone(s.pnl)}>{money(s.pnl, s.currency, true)}</b>
-                        <span className={`track ${tone(s.pnl)}`}>
-                          <span style={{ width: `${(Math.abs(s.pnl) / peak) * 100}%` }} />
-                        </span>
-                        <small className="muted">{s.closes}번 팔았어요</small>
-                      </li>
-                    ))}
-                  </ol>
-                ) : (
-                  <p className="muted">없어요</p>
-                )}
-              </div>
-            ))}
-          </div>
+          <h3>종목별 손익</h3>
+          <ul className="stocks">
+            {x.byStock.map((s, i) => {
+              const k = s.name + s.currency
+              const expanded = open === k
+              return (
+                <li key={k}>
+                  <button type="button" aria-expanded={expanded} aria-controls={`sells-${i}`} onClick={() => setOpen(expanded ? undefined : k)}>
+                    <span>
+                      <strong>{s.name}</strong>
+                      <small>
+                        판 {s.sells.length}건 · 수익률 {signed(s.cost ? (s.pnl / s.cost) * 100 : undefined)}
+                      </small>
+                    </span>
+                    {s.sells.length >= 2 ? <Spark pnls={s.sells.map((v) => v.pnl)} /> : <span />}
+                    <span className={`pill ${tone(s.pnl) ?? ''}`}>{money(s.pnl, s.currency, true)}</span>
+                  </button>
+                  {expanded && (
+                    <table id={`sells-${i}`}>
+                      <Head cols={['매도일', '수익률', '번 돈']} />
+                      <tbody>
+                        {s.sells.map((v, i) => (
+                          <tr key={i}>
+                            <th scope="row">{v.date}</th>
+                            <td className={tone(v.returnPct)}>{signed(v.returnPct)}</td>
+                            <td className={tone(v.pnl)}>{money(v.pnl, s.currency, true)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+          <p className="muted">산 값을 아는 매도만 셌어요. 종목을 누르면 매도 내역이 펼쳐져요.</p>
         </section>
       )}
 
