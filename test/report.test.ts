@@ -239,6 +239,10 @@ test('21 연도 선택: 전년에 산 주식의 매도를 분석한다', () => {
   assert.equal(r.metrics.longest!.holdDays, 365)
   close(r.metrics.best!.returnPct, 50)
   assert.deepEqual(r.metrics.realized, [{ currency: 'USD', pnl: 500 - 10, cost: 1100 }])
+  // 누적 실현손익: 매도일마다 한 점
+  assert.deepEqual(r.metrics.curves, [
+    { currency: 'USD', points: [{ date: '2025-03-01', pnl: 500 }, { date: '2025-06-01', pnl: 490 }] },
+  ])
   assert.deepEqual(r.metrics.byMonth.map((b) => b.month), ['2025-03', '2025-04', '2025-05', '2025-06'])
   assert.equal(r.metrics.buys, 1)
   assert.equal(r.metrics.oldestOpen!.heldDays, 31) // 2025-05-01부터 전체 마지막 거래일 2025-06-01까지

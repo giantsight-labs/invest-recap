@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import Chart, { type Point } from './Chart.tsx'
 import { DASH, money, tone } from './format.ts'
 import { type Close, type OpenLot, type Perf, type Report as R, RULES } from './report.ts'
 
@@ -85,6 +87,8 @@ export default function Report({
   const foreign = x.realized.some((r) => r.currency !== 'KRW')
   const cost = x.realized.reduce((a, r) => a + r.cost, 0)
 
+  // 차트 위에 포인터를 올리면 그 날짜의 누적 금액을 큰 숫자 자리에 보여 준다
+  const [hover, setHover] = useState<Point & { currency: string }>()
   const winRate = x.wins + x.cuts ? x.wins / (x.wins + x.cuts) : undefined
   const one = x.realized.length === 1 ? x.realized[0] : undefined
 
@@ -155,24 +159,33 @@ export default function Report({
       {/* 숫자 하나가 주인공: 실현손익을 가장 크게, 나머지 요약은 그 아래 한 줄로 */}
       <div className="hero">
         <h2>판 주식으로 번 돈</h2>
-        {x.realized.length ? (
-          <p className="big">
-            {x.realized.map((r) => (
-              <span key={r.currency} className={tone(r.pnl)}>
-                {money(r.pnl, r.currency, true)}
-              </span>
-            ))}
-          </p>
+        {hover ? (
+          <>
+            <p className="big">
+              <span className={tone(hover.pnl)}>{money(hover.pnl, hover.currency, true)}</span>
+            </p>
+            <p className="muted">{hover.date}까지 누적</p>
+          </>
         ) : (
-          <p className="big">{DASH}</p>
+          <>
+            <p className="big">
+              {x.realized.length
+                ? x.realized.map((r) => (
+                    <span key={r.currency} className={tone(r.pnl)}>
+                      {money(r.pnl, r.currency, true)}
+                    </span>
+                  ))
+                : DASH}
+            </p>
+            <p className={one ? tone(one.pnl) : 'muted'}>
+              {one
+                ? `원금 대비 ${signed(cost ? (one.pnl / cost) * 100 : undefined)}`
+                : x.realized.length
+                  ? '통화별 합계'
+                  : '원가를 아는 매도가 없어요'}
+            </p>
+          </>
         )}
-        <p className={one ? tone(one.pnl) : 'muted'}>
-          {one
-            ? `원금 대비 ${signed(cost ? (one.pnl / cost) * 100 : undefined)}`
-            : x.realized.length
-              ? '통화별 합계'
-              : '원가를 아는 매도가 없어요'}
-        </p>
         <p className="stats">
           <span>
             이긴 비율 <b>{ratio(winRate)}</b>
@@ -184,25 +197,34 @@ export default function Report({
             보통 보유 <b>{days(x.holdMedian)}</b>
           </span>
         </p>
+
+        {priced >= 2 ? (
+          x.curves.map((cv) => (
+            <figure key={cv.currency}>
+              {x.curves.length > 1 && <figcaption className="muted">{cv.currency}</figcaption>}
+              <Chart
+                from={c.from}
+                points={cv.points}
+                currency={cv.currency}
+                onHover={(p) => setHover(p && { ...p, currency: cv.currency })}
+              />
+            </figure>
+          ))
+        ) : (
+          <p className="muted">원가를 아는 매도가 2건 이상이면 손익이 쌓인 흐름을 그려요.</p>
+        )}
+
+        {c.years.length > 1 && (
+          <div className="pills">
+            {[undefined, ...c.years].map((y) => (
+              <button key={y ?? 'all'} type="button" aria-pressed={c.year === y} onClick={() => onYear(y)}>
+                {y === undefined ? '전체' : `${y}년`}
+              </button>
+            ))}
+          </div>
+        )}
         <p className="muted">
           {c.from} ~ {c.to} · 거래 {c.trades}건
-          {c.years.length > 1 && (
-            <>
-              {' · '}
-              <select
-                aria-label="분석 기간"
-                value={c.year ?? ''}
-                onChange={(e) => onYear(e.target.value ? Number(e.target.value) : undefined)}
-              >
-                <option value="">전체 기간</option>
-                {c.years.map((y) => (
-                  <option key={y} value={y}>
-                    {y}년만
-                  </option>
-                ))}
-              </select>
-            </>
-          )}
         </p>
       </div>
 
@@ -337,6 +359,27 @@ export default function Report({
             </tbody>
           </table>
         </div>
+
+        {x.curves.some((cv) => cv.points.length) && (
+          <>
+            <h4>누적 실현손익</h4>
+            <div className="scroll">
+              <table>
+                <Head cols={['매도일', '누적 실현손익']} />
+                <tbody>
+                  {x.curves.flatMap((cv) =>
+                    cv.points.map((p) => (
+                      <tr key={cv.currency + p.date}>
+                        <th scope="row">{p.date}</th>
+                        <td className={tone(p.pnl)}>{money(p.pnl, cv.currency, true)}</td>
+                      </tr>
+                    )),
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
 
         <h4>이 보고서가 본 데이터</h4>
         <p className="muted">

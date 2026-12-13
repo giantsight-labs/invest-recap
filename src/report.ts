@@ -77,6 +77,8 @@ export type Metrics = {
   realized: { currency: Currency; pnl: number; cost: number }[]
   // 매수일·매도일 환율로 환산한 보조 값. fx = 그중 환율 변동분. 원가를 아는 매도 전부에 환율이 있을 때만 있다.
   realizedKrw?: { pnl: number; cost: number; fx: number }
+  // 통화별 누적 실현손익. 매도일마다 한 점, realized와 같은 순서
+  curves: { currency: Currency; points: { date: string; pnl: number }[] }[]
   byStock: { name: string; currency: Currency; pnl: number; closes: number }[] // 실현손익이 큰 순
   byHold: Perf[] // holdBuckets와 같은 구간
   bySize?: (Perf & { closes: number })[] // [원가 상위 1/3, 나머지]. 원가를 아는 매도가 minBets건 미만이면 없음
@@ -335,11 +337,15 @@ export function metrics(trades: Trade[], m: Matched, stock = stockKeys(trades)):
   const realized = new Map<Currency, { currency: Currency; pnl: number; cost: number }>()
   const byStock = new Map<string, Metrics['byStock'][number]>()
   const won = { pnl: 0, cost: 0, fx: 0 }
+  const daily = new Map<Currency, Map<string, number>>() // 통화 → 매도일 → 그날 실현손익
   for (const c of priced) {
     const pnl = c.sell.netAmount - c.cost!
     const { currency } = c.sell
     const r = realized.get(currency) ?? { currency, pnl: 0, cost: 0 }
     realized.set(currency, { ...r, pnl: r.pnl + pnl, cost: r.cost + c.cost! })
+    const d = daily.get(currency) ?? new Map<string, number>()
+    d.set(c.sell.tradeDate, (d.get(c.sell.tradeDate) ?? 0) + pnl)
+    daily.set(currency, d)
     if (c.costKrw !== undefined) {
       const pnlKrw = krw(c.sell)! - c.costKrw
       won.pnl += pnlKrw
@@ -433,6 +439,11 @@ export function metrics(trades: Trade[], m: Matched, stock = stockKeys(trades)):
     openMedian: median(m.open.map((o) => o.heldDays)),
     realized: [...realized.values()],
     realizedKrw: priced.length && priced.every((c) => c.costKrw !== undefined) ? won : undefined,
+    curves: [...daily].map(([currency, d]) => {
+      let acc = 0
+      const points = [...d].sort(([a], [b]) => (a < b ? -1 : 1)).map(([date, pnl]) => ({ date, pnl: (acc += pnl) }))
+      return { currency, points }
+    }),
     byStock: [...byStock.values()].sort((a, b) => b.pnl - a.pnl),
     byHold,
     bySize,

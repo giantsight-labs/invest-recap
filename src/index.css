@@ -174,11 +174,61 @@ article:not(.report) td:nth-child(-n + 4) {
   font-size: 0.9375rem;
 }
 
-.report select {
-  display: inline-block;
-  width: auto;
+/* 누적 손익 선: 축·격자 없이 선 하나와 0 기준선 */
+.hero figure {
+  margin: 1.5rem 0 0.75rem;
+}
+
+.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  color: var(--pico-muted-color);
+  touch-action: pan-y; /* 세로 스크롤은 두고 가로로 끌면 값을 읽는다 */
+}
+
+.chart polyline {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.chart line {
+  stroke: var(--pico-muted-border-color);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.chart .zero {
+  stroke: var(--pico-muted-color);
+  stroke-dasharray: 4 4;
+  opacity: 0.5;
+}
+
+.chart circle {
+  fill: currentColor;
+}
+
+/* 기간 알약 버튼. 고른 것만 강조색으로 채운다 */
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.pills button {
   margin: 0;
-  padding-block: 0.25rem;
+  padding: 0.25rem 0.875rem;
+  border-radius: 999px;
+  font-size: 0.875rem;
+}
+
+.pills button[aria-pressed='false'] {
+  border-color: transparent;
+  background: none;
+  color: var(--pico-muted-color);
 }
 
 /* 좁은 화면에서 보고서 표가 페이지를 밀어내지 않게 줄바꿈을 허용한다. 넓은 표는 .scroll 안에 있다. */
