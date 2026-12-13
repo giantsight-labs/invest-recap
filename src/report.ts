@@ -1,5 +1,6 @@
 // 거래 → 투자 성향 보고서. 순수 함수만 둔다 (개발 기획서 "투자 성향 보고서").
 import type { Currency, Trade } from './schema.ts'
+import { stockKeys } from './stock.ts'
 import { verify } from './verify.ts'
 
 // 유형 구간. 실제 내역서를 돌려 본 뒤 이 값만 고친다. [a, b] = a 이하 | b 이하 | 그 초과
@@ -109,7 +110,6 @@ export type Report = {
 const EPS = 0.000001
 const r6 = (n: number) => Math.round(n * 1e6) / 1e6 // 소수점 주식 수량
 const days = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 864e5 // YYYY-MM-DD는 UTC로 해석된다
-const stock = (t: Trade) => t.ticker ?? t.name
 const isDeal = (t: Trade) => t.side === 'BUY' || t.side === 'SELL'
 // 원화 환산. 원화 거래는 그대로, 외화 거래는 환율이 적혀 있을 때만 값이 있다 (키움은 환율을 주지 않는다).
 const krw = (t: Trade, amount = t.netAmount) => (t.currency === 'KRW' ? amount : t.fxRate === undefined ? undefined : amount * t.fxRate)
@@ -168,7 +168,7 @@ export function dedupe(files: Trade[][]): { trades: Trade[]; duplicates: number 
   let duplicates = 0
   for (const file of files) {
     const keys = file.map((t) =>
-      [t.broker, t.accountMasked, t.tradeDate, stock(t), t.side, t.qty, t.netAmount, t.balanceQty].join('|'),
+      [t.broker, t.accountMasked, t.tradeDate, t.ticker ?? t.name, t.side, t.qty, t.netAmount, t.balanceQty].join('|'),
     )
     // 앞선 파일에 있던 거래만 뺀다. 한 파일 안의 같은 키는 실제로 두 번 체결된 거래일 수 있다.
     file.forEach((t, i) => (seen.has(keys[i]) ? duplicates++ : trades.push(t)))
@@ -179,11 +179,12 @@ export function dedupe(files: Trade[][]): { trades: Trade[]; duplicates: number 
 }
 
 // from 이후의 매도·추가 매수·재진입만 기록한다. 그 전 거래는 취득일·원가를 알기 위해 짝짓기에만 쓴다.
-// 보유 중 매수분의 경과일은 asOf까지 센다.
+// 보유 중 매수분의 경과일은 asOf까지 센다. stock은 통합 종목 키다.
 export function match(
   trades: Trade[],
   from = '',
   asOf = trades.reduce((d, t) => (t.tradeDate > d ? t.tradeDate : d), ''),
+  stock = stockKeys(trades),
 ): Matched {
   const out: Matched = { closes: [], open: [], excluded: [], addDown: 0, addUp: 0, reentries: [] }
   const groups = new Map<string, Trade[]>()
@@ -281,7 +282,7 @@ export function match(
   return out
 }
 
-export function metrics(trades: Trade[], m: Matched): Metrics {
+export function metrics(trades: Trade[], m: Matched, stock = stockKeys(trades)): Metrics {
   const deals = trades.filter(isDeal)
 
   // 같은 날 같은 종목을 여러 번 나눠 산 것은 매매 결정 하나로 센다.
@@ -502,9 +503,6 @@ export function classify(x: Metrics, m: Matched): Axis[] {
   ]
 }
 
-// 화면 색 구분용. 한국 관례: 이익은 빨강(up), 손실은 파랑(down)
-export const tone = (n?: number) => (n === undefined || Math.abs(n) < 1e-9 ? undefined : n > 0 ? 'up' : 'down')
-
 export function buildReport(files: Trade[][], options: { year?: number } = {}): Report | null {
   const { trades: all, duplicates } = dedupe(files)
   const years = [...new Set(all.filter(isDeal).map((t) => Number(t.tradeDate.slice(0, 4))))]
@@ -515,10 +513,15 @@ export function buildReport(files: Trade[][], options: { year?: number } = {}): 
   // 경과일 기준일은 그해 마지막 날과 전체 마지막 거래일 중 이른 쪽이다.
   const end = `${year}-12-31`
   const last = all.at(-1)!.tradeDate // dedupe가 날짜순으로 정렬했다
-  const m = year === undefined ? match(all) : match(all.filter((t) => t.tradeDate <= end), `${year}-01-01`, last < end ? last : end)
+  // 종목 키는 전체 거래로 정해야 연도를 골라도 같은 종목이 같은 키를 받는다.
+  const stock = stockKeys(all)
+  const m =
+    year === undefined
+      ? match(all, '', last, stock)
+      : match(all.filter((t) => t.tradeDate <= end), `${year}-01-01`, last < end ? last : end, stock)
   const trades = year === undefined ? all : all.filter((t) => t.tradeDate.startsWith(`${year}-`))
   const deals = trades.filter(isDeal)
-  const x = metrics(trades, m)
+  const x = metrics(trades, m, stock)
   return {
     coverage: {
       from: deals[0].tradeDate,

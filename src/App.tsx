@@ -1,8 +1,11 @@
 import { type FormEvent, useMemo, useRef, useState } from 'react'
 import { type Parsed, parseFile } from './parse.ts'
 import Report from './Report.tsx'
-import { buildReport, tone } from './report.ts'
+import { tone } from './format.ts'
+import { buildReport } from './report.ts'
 import { BROKER } from './schema.ts'
+import Totals from './Totals.tsx'
+import { buildTotals } from './totals.ts'
 import { verify } from './verify.ts'
 import type { WorkerRequest, WorkerResponse } from './worker.ts'
 
@@ -141,6 +144,7 @@ export default function App() {
   // 파기(setItems([]))하면 보고서도 함께 사라진다.
   const files = useMemo(() => items.flatMap((it) => (it.parsed ? [it.parsed.trades] : [])), [items])
   const report = useMemo(() => buildReport(files, { year }), [files, year])
+  const totals = useMemo(() => buildTotals(files), [files])
   const empty = !files.some((f) => f.length)
 
   async function download(ext: 'xlsx' | 'csv') {
@@ -211,6 +215,8 @@ export default function App() {
           CSV로 내보내기
         </button>
       </div>
+
+      {totals.stocks.length > 0 && <Totals totals={totals} />}
 
       {report && <Report report={report} unparsed={unparsed} onYear={setYear} />}
 
