@@ -1,13 +1,9 @@
+import { DASH, money, tone } from './format.ts'
 import { type Close, type OpenLot, type Perf, type Report as R, RULES } from './report.ts'
 
-const DASH = '—'
 const days = (n?: number) => (n === undefined ? DASH : `${Math.round(n)}일`)
 const ratio = (n?: number) => (n === undefined ? DASH : `${(n * 100).toFixed(1)}%`) // 0~1 비율
 const signed = (n?: number) => (n === undefined ? DASH : `${n > 0 ? '+' : ''}${n.toFixed(1)}%`)
-const money = (n: number, currency: string, sign = false) =>
-  n.toLocaleString('ko-KR', { style: 'currency', currency, signDisplay: sign ? 'exceptZero' : 'auto' })
-// 한국 관례: 이익은 빨강, 손실은 파랑
-const tone = (n?: number) => (n === undefined || Math.abs(n) < 1e-9 ? undefined : n > 0 ? 'up' : 'down')
 
 const [p1, p2] = RULES.perMonth
 const [d1, d2] = RULES.holdDays

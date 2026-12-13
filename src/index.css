@@ -157,3 +157,32 @@ article:not(.report) td:nth-child(-n + 4) {
 meter {
   width: 160px;
 }
+
+/* 통합 합계: 종목 이름 버튼은 글자처럼 보이게, 증권사별 줄은 들여 쓴다 */
+.totals button.link {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.totals tr.sub th {
+  padding-left: 2rem;
+}
+
+.totals mark {
+  margin-left: 0.5rem;
+  font-size: 0.75rem;
+}
+
+/* 종목 이름 칸이 숫자 칸에 밀려 서너 줄로 접히지 않게 */
+.totals th[scope='row'] {
+  min-width: 14rem;
+}
+
+.totals thead th:first-child {
+  text-align: left;
+}
