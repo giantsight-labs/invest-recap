@@ -1,6 +1,7 @@
 import { type FormEvent, useMemo, useRef, useState } from 'react'
 import { type Parsed, parseFile } from './parse.ts'
 import Report from './Report.tsx'
+import { tone } from './format.ts'
 import { buildReport } from './report.ts'
 import { BROKER } from './schema.ts'
 import Totals from './Totals.tsx'
@@ -157,10 +158,13 @@ export default function App() {
     a.click()
     URL.revokeObjectURL(url)
   }
+  // 화면 전체의 강조색 하나를 손익에 따라 바꾼다. 통화가 여럿이면 무채색.
+  const realized = report?.metrics.realized
+  const accent = realized?.length === 1 ? tone(realized[0].pnl) : undefined
   const unparsed = items.reduce((n, it) => n + (it.parsed?.unparsed.length ?? 0), 0)
 
   return (
-    <main className="container">
+    <main className="container" data-tone={accent}>
       <header>
         <hgroup>
           <h1>K-TradeLocal</h1>
