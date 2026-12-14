@@ -185,15 +185,6 @@ export default function Report({
     <article className="report">
       {/* 표지: 연도 숫자를 크게 두고, 그 아래 한 해의 범위를 적는다 */}
       <header className="cover">
-        {c.years.length > 1 && (
-          <div className="pills">
-            {[undefined, ...c.years].map((y) => (
-              <button key={y ?? 'all'} type="button" aria-pressed={c.year === y} onClick={() => onYear(y)}>
-                {y === undefined ? '전체' : `${y}년`}
-              </button>
-            ))}
-          </div>
-        )}
         <p className="year" aria-hidden="true">
           {c.year ?? (c.from.slice(0, 4) === c.to.slice(0, 4) ? c.from.slice(0, 4) : `${c.from.slice(0, 4)}–${c.to.slice(2, 4)}`)}
         </p>
@@ -251,6 +242,15 @@ export default function Report({
           ))
         ) : (
           <p className="muted">원가를 아는 매도가 2건 이상이면 손익이 쌓인 흐름을 그려요.</p>
+        )}
+        {c.years.length > 1 && (
+          <div className="pills">
+            {[undefined, ...c.years].map((y) => (
+              <button key={y ?? 'all'} type="button" aria-pressed={c.year === y} onClick={() => onYear(y)}>
+                {y === undefined ? '전체' : `${y}년`}
+              </button>
+            ))}
+          </div>
         )}
       </section>
 

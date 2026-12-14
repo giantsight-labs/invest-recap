@@ -164,8 +164,8 @@ export default function App() {
           <a href="#">← 파일 넣기</a>
         </nav>
         {!ready && <p>아직 볼 보고서가 없어요. 거래내역서를 먼저 넣어 주세요. 새로고침하면 넣은 파일이 사라져요.</p>}
-        {totals.stocks.length > 0 && <Totals totals={totals} />}
         {report && <Report report={report} unparsed={unparsed} onYear={setYear} />}
+        {totals.stocks.length > 0 && <Totals totals={totals} />}
       </main>
     )
 
