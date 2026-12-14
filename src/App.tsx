@@ -2,7 +2,6 @@ import { type FormEvent, useEffect, useMemo, useRef, useState, useSyncExternalSt
 import { type Parsed, parseFile } from './parse.ts'
 import Method from './Method.tsx'
 import Report from './Report.tsx'
-import { tone } from './format.ts'
 import { buildReport } from './report.ts'
 import { BROKER } from './schema.ts'
 import Totals from './Totals.tsx'
@@ -153,14 +152,11 @@ export default function App() {
   const totals = useMemo(() => buildTotals(files), [files])
   const ready = totals.stocks.length > 0 || report !== null
   const pending = items.some((it) => !it.result)
-  // 보고서 페이지의 강조색 하나를 손익에 따라 바꾼다. 통화가 여럿이면 무채색.
-  const realized = report?.metrics.realized
-  const accent = realized?.length === 1 ? tone(realized[0].pnl) : undefined
   const unparsed = items.reduce((n, it) => n + (it.parsed?.unparsed.length ?? 0), 0)
 
   if (page === '#report')
     return (
-      <main className="container" data-tone={accent}>
+      <main className="container">
         <nav>
           <a href="#">← 파일 넣기</a>
           <Method />
