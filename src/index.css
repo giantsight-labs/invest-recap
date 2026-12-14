@@ -624,3 +624,55 @@ meter {
 .totals thead th:first-child {
   text-align: left;
 }
+
+/* 계산 방식 화면 */
+.method-open {
+  width: auto;
+  margin: 0;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.875rem;
+}
+
+/* 위에서 article의 상자를 없앴다. 팝업은 바탕 위에 뜨므로 되살린다. */
+.method > article {
+  padding: 1.5rem;
+  border: 1px solid var(--pico-muted-border-color);
+  background: var(--pico-background-color);
+}
+
+.method > article > header {
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+}
+
+.method > article > header button[rel='prev'] {
+  margin-top: 0.25rem;
+}
+
+.method > article > footer {
+  margin: 2rem 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.method footer button {
+  margin: 0;
+  border-radius: 999px;
+}
+
+.method h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.method h3 {
+  margin-top: 2rem;
+  font-size: 1rem;
+}
+
+.method table {
+  font-size: 0.875rem;
+}

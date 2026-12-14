@@ -1,0 +1,69 @@
+// "계산 방식" 화면. 글은 docs/계산-방식.md 하나만 고치면 된다.
+import { useRef } from 'react'
+import doc from '../docs/계산-방식.md?raw'
+import { parseMd } from './md.ts'
+
+const [title, ...blocks] = parseMd(doc)
+
+// **굵게**만 안다.
+const inline = (text: string) => text.split(/\*\*(.+?)\*\*/).map((s, i) => (i % 2 ? <strong key={i}>{s}</strong> : s))
+
+export default function Method() {
+  const dialog = useRef<HTMLDialogElement>(null)
+  return (
+    <>
+      <button type="button" className="outline secondary method-open" onClick={() => dialog.current?.showModal()}>
+        번 돈·수익률은 어떻게 계산하나요?
+      </button>
+      {/* 바깥(어두운 배경)을 누르면 닫는다. Esc는 브라우저가 닫아 준다. */}
+      <dialog ref={dialog} className="method" onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
+        <article>
+          <header>
+            <button type="button" aria-label="닫기" rel="prev" onClick={() => dialog.current?.close()} />
+            <h2>{title.type === 'h' && title.text}</h2>
+          </header>
+          {blocks.map((b, i) =>
+            b.type === 'h' ? (
+              <h3 key={i}>{b.text}</h3>
+            ) : b.type === 'p' ? (
+              <p key={i}>{inline(b.text)}</p>
+            ) : b.type === 'ul' ? (
+              <ul key={i}>
+                {b.items.map((t, j) => (
+                  <li key={j}>{inline(t)}</li>
+                ))}
+              </ul>
+            ) : (
+              <div className="scroll" key={i}>
+                <table>
+                  <thead>
+                    <tr>
+                      {b.head.map((t, j) => (
+                        <th key={j}>{t}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {b.rows.map((r, j) => (
+                      <tr key={j}>
+                        {r.map((t, k) => (
+                          <td key={k}>{inline(t)}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ),
+          )}
+          {/* 글이 길어 위쪽 닫기 버튼이 스크롤로 사라진다. 모바일에는 Esc도 없다. */}
+          <footer>
+            <button type="button" className="secondary" onClick={() => dialog.current?.close()}>
+              닫기
+            </button>
+          </footer>
+        </article>
+      </dialog>
+    </>
+  )
+}
