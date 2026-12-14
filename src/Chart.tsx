@@ -47,6 +47,7 @@ export default function Chart({
       viewBox={`0 0 ${W} ${H}`}
       role="img"
       aria-label={`${from} ~ ${last.date} 누적 실현손익 ${money(last.pnl, currency, true)}`}
+      onPointerDown={move}
       onPointerMove={move}
       onPointerLeave={() => {
         setActive(undefined)

@@ -47,7 +47,7 @@ export default function Totals({ totals }: { totals: T }) {
     })
 
   return (
-    <article className="report totals">
+    <article className="report totals" id="totals" tabIndex={-1}>
       <h2>통합 합계</h2>
       <p className="muted">올린 내역서 전체 기간 · 증권사가 달라도 같은 종목은 한 줄로 묶었어요. 금액은 거래 통화 그대로예요.</p>
 
