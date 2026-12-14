@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { type Parsed, parseFile } from './parse.ts'
+import Method from './Method.tsx'
 import Report from './Report.tsx'
 import { tone } from './format.ts'
 import { buildReport } from './report.ts'
@@ -162,6 +163,7 @@ export default function App() {
       <main className="container" data-tone={accent}>
         <nav>
           <a href="#">← 파일 넣기</a>
+          <Method />
         </nav>
         {!ready && <p>아직 볼 보고서가 없어요. 거래내역서를 먼저 넣어 주세요. 새로고침하면 넣은 파일이 사라져요.</p>}
         {report && <Report report={report} unparsed={unparsed} onYear={setYear} />}
