@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { makeSamplePdf, SAMPLE_PASSWORD } from '../scripts/make-sample.ts'
+import { makeSamplePdf, SAMPLE_PASSWORD } from './make-sample.ts'
 import { extract } from '../src/extract.ts'
 import { buildReport } from '../src/report.ts'
 import { isToss, parseToss } from '../src/toss.ts'

@@ -1,4 +1,4 @@
-import { type FormEvent, useMemo, useRef, useState } from 'react'
+import { type FormEvent, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { type Parsed, parseFile } from './parse.ts'
 import Report from './Report.tsx'
 import { tone } from './format.ts'
@@ -80,7 +80,17 @@ function Result({ result, parsed }: { result: WorkerResponse; parsed?: Parsed | 
   )
 }
 
+// 페이지는 주소의 #만 바꿔 나눈다. 문서를 새로 불러오면 메모리에만 있는 파일이 사라진다.
+const onHash = (cb: () => void) => {
+  addEventListener('hashchange', cb)
+  return () => removeEventListener('hashchange', cb)
+}
+
 export default function App() {
+  const page = useSyncExternalStore(onHash, () => location.hash)
+  useEffect(() => {
+    scrollTo(0, 0)
+  }, [page])
   const worker = useRef<Worker | null>(null)
   const nextId = useRef(0)
   const password = useRef('')
@@ -116,11 +126,6 @@ export default function App() {
     added.forEach(post)
   }
 
-  async function addSample() {
-    const res = await fetch('/sample.pdf')
-    await add([new File([await res.blob()], 'sample.pdf')])
-  }
-
   function retry(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     password.current = String(new FormData(e.currentTarget).get('password') ?? '')
@@ -145,94 +150,78 @@ export default function App() {
   const files = useMemo(() => items.flatMap((it) => (it.parsed ? [it.parsed.trades] : [])), [items])
   const report = useMemo(() => buildReport(files, { year }), [files, year])
   const totals = useMemo(() => buildTotals(files), [files])
-  const empty = !files.some((f) => f.length)
-
-  async function download(ext: 'xlsx' | 'csv') {
-    // xlsx가 커서 누를 때 불러온다. 거래 시트는 전체 기간, 요약 시트는 화면의 보고서(선택한 연도)를 따른다.
-    const file = (await import('./export.ts')).exportFile(files, report, ext)
-    if (!file) return
-    const url = URL.createObjectURL(file.blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = file.name
-    a.click()
-    URL.revokeObjectURL(url)
-  }
-  // 화면 전체의 강조색 하나를 손익에 따라 바꾼다. 통화가 여럿이면 무채색.
+  const ready = totals.stocks.length > 0 || report !== null
+  const pending = items.some((it) => !it.result)
+  // 보고서 페이지의 강조색 하나를 손익에 따라 바꾼다. 통화가 여럿이면 무채색.
   const realized = report?.metrics.realized
   const accent = realized?.length === 1 ? tone(realized[0].pnl) : undefined
   const unparsed = items.reduce((n, it) => n + (it.parsed?.unparsed.length ?? 0), 0)
 
+  if (page === '#report')
+    return (
+      <main className="container" data-tone={accent}>
+        <nav>
+          <a href="#">← 파일 넣기</a>
+        </nav>
+        {!ready && <p>아직 볼 보고서가 없어요. 거래내역서를 먼저 넣어 주세요. 새로고침하면 넣은 파일이 사라져요.</p>}
+        {totals.stocks.length > 0 && <Totals totals={totals} />}
+        {report && <Report report={report} unparsed={unparsed} onYear={setYear} />}
+      </main>
+    )
+
   return (
-    <main className="container" data-tone={accent}>
-      <div className="side">
-        <header>
-          <hgroup>
-            <h1>K-TradeLocal</h1>
-            <p>증권사 거래내역서를 검산하고 엑셀로 정리해요</p>
-          </hgroup>
-          <p className="badge">🔒 파일은 이 브라우저 안에서만 처리되며 어디로도 전송되지 않습니다.</p>
-        </header>
+    <main className="container">
+      <header>
+        <hgroup>
+          <h1>K-TradeLocal</h1>
+          <p>증권사 거래내역서를 검산하고 투자 보고서로 정리해요</p>
+        </hgroup>
+        <p className="badge">🔒 파일은 이 브라우저 안에서만 처리되며 어디로도 전송되지 않습니다.</p>
+      </header>
 
-        <article>
-          <input
-            type="file"
-            multiple
-            accept=".pdf,.xls,.xlsx"
-            aria-label="거래내역서 파일 선택 (여기로 끌어다 놓을 수 있습니다)"
-            onChange={(e) => {
-              void add([...(e.target.files ?? [])])
-              e.target.value = ''
-            }}
-          />
-          <small className="muted">PDF · XLS · XLSX를 여기로 끌어다 놓거나 눌러서 고르세요.</small>
-          <div className="actions">
-            <button type="button" className="secondary" onClick={() => void addSample()}>
-              가상 샘플 체험하기
-            </button>
-            <small className="muted">샘플 비밀번호: 900101</small>
-            <button type="button" className="secondary outline" onClick={purge} disabled={items.length === 0}>
-              메모리 즉시 파기
-            </button>
-          </div>
-
-          {locked && (
-            <form onSubmit={retry}>
-              <label htmlFor="password">PDF 비밀번호 (생년월일 6자리)</label>
-              <fieldset role="group">
-                <input id="password" name="password" type="password" inputMode="numeric" autoComplete="off" autoFocus required />
-                <button type="submit">열기</button>
-              </fieldset>
-              {tried && <p role="alert">비밀번호가 맞지 않는 파일이 있습니다.</p>}
-            </form>
+      <article>
+        <input
+          type="file"
+          multiple
+          accept=".pdf,.xls,.xlsx"
+          aria-label="거래내역서 파일 선택 (여기로 끌어다 놓을 수 있습니다)"
+          onChange={(e) => {
+            void add([...(e.target.files ?? [])])
+            e.target.value = ''
+          }}
+        />
+        <small className="muted">PDF · XLS · XLSX를 여기로 끌어다 놓거나 눌러서 고르세요.</small>
+        <div className="actions">
+          {ready && !pending && (
+            <a href="#report" role="button">
+              보고서 보기
+            </a>
           )}
-        </article>
-
-        <div role="group">
-          <button type="button" onClick={() => void download('xlsx')} disabled={empty}>
-            엑셀로 내보내기
-          </button>
-          <button type="button" className="outline" onClick={() => void download('csv')} disabled={empty}>
-            CSV로 내보내기
+          <button type="button" className="secondary outline" onClick={purge} disabled={items.length === 0}>
+            메모리 즉시 파기
           </button>
         </div>
-      </div>
 
-      <div className="body">
+        {locked && (
+          <form onSubmit={retry}>
+            <label htmlFor="password">PDF 비밀번호 (생년월일 6자리)</label>
+            <fieldset role="group">
+              <input id="password" name="password" type="password" inputMode="numeric" autoComplete="off" autoFocus required />
+              <button type="submit">열기</button>
+            </fieldset>
+            {tried && <p role="alert">비밀번호가 맞지 않는 파일이 있습니다.</p>}
+          </form>
+        )}
+      </article>
 
-        {totals.stocks.length > 0 && <Totals totals={totals} />}
-
-        {report && <Report report={report} unparsed={unparsed} onYear={setYear} />}
-
-        {items.map((it) => (
-          <article key={it.id}>
-            <header>
-              <strong>{it.name}</strong>
-            </header>
-            {it.result ? <Result result={it.result} parsed={it.parsed} /> : <p aria-busy="true">처리 중…</p>}
-          </article>
-        ))}
-      </div>
+      {items.map((it) => (
+        <article key={it.id}>
+          <header>
+            <strong>{it.name}</strong>
+          </header>
+          {it.result ? <Result result={it.result} parsed={it.parsed} /> : <p aria-busy="true">처리 중…</p>}
+        </article>
+      ))}
     </main>
   )
 }
