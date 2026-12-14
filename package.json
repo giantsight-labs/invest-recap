@@ -8,8 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "node --test \"test/*.test.ts\"",
-    "sample": "node scripts/make-sample.ts"
+    "test": "node --test \"test/*.test.ts\""
   },
   "dependencies": {
     "@picocss/pico": "^2.1.1",

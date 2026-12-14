@@ -1,7 +1,6 @@
-// 가상 샘플 PDF 생성: `npm run sample` → public/sample.pdf
+// 테스트용 가상 PDF 생성기.
 // 토스증권 달러 거래내역서 양식을 흉내 낸 가상 데이터다. 성명·계좌·종목·ISIN·금액이 모두 지어낸 값이다.
-// 좌표는 test/fixtures/toss-usd.json(실제 파일의 좌표)을 따른다.
-import { writeFileSync } from 'node:fs'
+// 좌표는 fixtures/toss-usd.json(실제 파일의 좌표)을 따른다.
 import * as mupdf from 'mupdf'
 
 export const SAMPLE_PASSWORD = '900101'
@@ -196,9 +195,4 @@ export function makeSamplePdf(): Uint8Array {
   const pw = SAMPLE_PASSWORD
   // asUint8Array는 WASM 메모리를 가리키는 뷰라서 복사해 둔다.
   return doc.saveToBuffer(`encrypt=aes-256,user-password=${pw},owner-password=${pw}`).asUint8Array().slice()
-}
-
-if (import.meta.main) {
-  writeFileSync('public/sample.pdf', makeSamplePdf())
-  console.log('public/sample.pdf 생성')
 }
