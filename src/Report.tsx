@@ -267,7 +267,7 @@ export default function Report({
         <section>
           <h3>한 해의 리듬</h3>
           <p className="muted">달마다 사고판 횟수예요. 진한 칸이 판 횟수예요.</p>
-          <ol className="months" style={{ gridTemplateColumns: `repeat(${x.byMonth.length}, minmax(1.5rem, 1fr))` }}>
+          <ol className="months" style={{ gridTemplateColumns: `repeat(${x.byMonth.length}, minmax(1.25rem, 1fr))` }}>
             {x.byMonth.map((b) => (
               <li key={b.month} title={`${b.month} · 산 ${b.buys}번 · 판 ${b.sells}번`} data-busy={b.month === x.busiest?.month || undefined}>
                 <span className="col">

@@ -1,80 +1,72 @@
-/* Pico CSS 위에 로빈후드식 규칙만 얹는다: 순백·순흑 바탕, 상자·그림자 없음, 얇은 선, 보통 굵기의 큰 숫자.
-   로빈후드의 초록·주황 대신 한국 관례(이익 빨강·손실 파랑)를 쓴다. 브랜드 라임은 손익과 무관한 곳에만 쓴다. */
+/* Pico CSS 위에 토스증권식 규칙만 얹는다: 옅은 회색 바탕 위 둥근 흰 카드, 선·그림자 없음, 굵은 숫자, 파랑 하나.
+   이익 빨강·손실 파랑(한국 관례). 토스처럼 손실 파랑이 곧 버튼·링크의 파랑이다. */
 :root {
   --pico-font-family: 'Pretendard Variable', Pretendard, system-ui, sans-serif;
   /* Pico는 큰 화면에서 글자를 키우는데, 표가 많은 화면이라 고정한다. */
   --pico-font-size: 100%;
-  /* 한국 관례: 이익은 빨강, 손실은 파랑. 흰 배경 위 글자 대비 4.5:1 이상 */
-  --up: #d32f2f;
-  --down: #1976d2;
-  --on-tone: #fff; /* 빨강·파랑 바탕 위 글자. Pico가 버튼 안에서 --pico-background-color를 바꿔서 따로 둔다 */
+  --pico-border-radius: 0.75rem;
+  --blue: #3182f6; /* 채우는 파랑: 버튼·막대 */
+  /* 글자로 쓰는 빨강·파랑. 흰 카드 위 대비 4.5:1 이상 */
+  --up: #d22030;
+  --down: #1b64da;
+  --card: #fff;
+  --fill: #f2f4f6; /* 카드 안의 회색 칸: 입력창·보조 버튼·성향 칸 */
+  --chip: #fff; /* 기간 버튼에서 고른 칸 */
 }
 
 @media (prefers-color-scheme: dark) {
-  /* 어두운 배경에서는 한 단계 밝게 (대비 6:1 이상) */
   :root {
-    --up: #ff6b6b;
-    --down: #64b5f6;
-    --on-tone: #000;
+    --up: #f04452;
+    --down: #4593fc;
+    --card: #1c1c22;
+    --fill: #2c2c35;
+    --chip: #4a4a57;
   }
 }
 
 /* Pico의 색 변수와 같은 선택자를 써야 덮어쓸 수 있다 */
 :root:not([data-theme]) {
-  --lime: #ccff00;
-  --pico-background-color: #fff;
-  --pico-color: #000;
-  --pico-h1-color: #000;
-  --pico-h2-color: #000;
-  --pico-h3-color: #000;
-  --pico-h4-color: #000;
-  --pico-muted-color: #5f6b73;
-  --pico-muted-border-color: #e3e9ed;
-  --pico-contrast: #000;
-  --pico-contrast-inverse: #fff;
-  --pico-form-element-background-color: #fff;
+  --pico-background-color: #f2f4f6;
+  --pico-color: #191f28;
+  --pico-h1-color: #191f28;
+  --pico-h2-color: #191f28;
+  --pico-h3-color: #191f28;
+  --pico-h4-color: #191f28;
+  --pico-muted-color: #5c6775;
+  --pico-muted-border-color: #e5e8eb;
+  --pico-form-element-background-color: var(--fill);
+  --pico-form-element-active-background-color: var(--fill);
+  --pico-form-element-border-color: transparent;
+  --pico-code-background-color: var(--fill);
+  --pico-primary: var(--down);
+  --pico-primary-background: var(--blue);
+  --pico-primary-border: var(--blue);
+  --pico-primary-underline: color-mix(in srgb, var(--down) 50%, transparent);
+  --pico-primary-hover: var(--down);
+  --pico-primary-hover-background: #2272eb;
+  --pico-primary-hover-border: #2272eb;
+  --pico-primary-hover-underline: var(--down);
+  --pico-primary-focus: color-mix(in srgb, var(--blue) 25%, transparent);
+  --pico-primary-inverse: #fff;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
-    --pico-background-color: #000;
-    --pico-color: #fff;
+    --pico-background-color: #101013;
+    --pico-color: #e4e4e5;
     --pico-h1-color: #fff;
     --pico-h2-color: #fff;
     --pico-h3-color: #fff;
     --pico-h4-color: #fff;
-    --pico-muted-color: #9aa5ac;
-    --pico-muted-border-color: #30363a;
-    --pico-contrast: #fff;
-    --pico-contrast-inverse: #000;
-    --pico-form-element-background-color: #000;
+    --pico-muted-color: #9e9ea4;
+    --pico-muted-border-color: #2c2c35;
   }
 }
 
-/* 강조색 하나: 이익이면 빨강, 손실이면 파랑, 손익이 없으면 무채색. 버튼·링크·선택 표시가 함께 바뀐다. */
-main {
-  --accent: var(--pico-contrast);
-  --accent-inverse: var(--pico-contrast-inverse);
-  --pico-primary: var(--accent);
-  --pico-primary-background: var(--accent);
-  --pico-primary-border: var(--accent);
-  --pico-primary-underline: color-mix(in srgb, var(--accent) 50%, transparent);
-  --pico-primary-hover: var(--accent);
-  --pico-primary-hover-background: color-mix(in srgb, var(--accent) 85%, var(--pico-color));
-  --pico-primary-hover-border: var(--pico-primary-hover-background);
-  --pico-primary-hover-underline: var(--accent);
-  --pico-primary-focus: color-mix(in srgb, var(--accent) 25%, transparent);
-  --pico-primary-inverse: var(--accent-inverse);
-}
-
-main[data-tone='up'] {
-  --accent: var(--up);
-  --accent-inverse: var(--pico-background-color);
-}
-
-main[data-tone='down'] {
-  --accent: var(--down);
-  --accent-inverse: var(--pico-background-color);
+button:focus-visible,
+[role='button']:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
 }
 
 /* 넓은 화면에서도 한 열로 읽게 폭을 묶는다. 넓은 거래 표는 .scroll 안에서 가로로 넘긴다. */
@@ -90,44 +82,85 @@ main > nav {
   padding-block: 1rem;
 }
 
-/* 카드 대신 여백과 얇은 선 */
-article {
-  padding: 0;
-  background: none;
+/* 카드: 둥근 흰 판. 안쪽 표·입력창이 카드 색을 바탕으로 쓰게 Pico 바탕색도 바꾼다 */
+article,
+.report > section,
+.report > .tiles,
+.report > details {
+  --pico-background-color: var(--card);
+  margin: 0 0 0.75rem;
+  padding: 1.5rem 1.25rem;
+  border-radius: 1.25rem;
+  background: var(--card);
   box-shadow: none;
 }
 
-article > header {
-  margin: 0 0 1rem;
-  padding: 1rem 0 0;
-  border-top: 1px solid var(--pico-muted-border-color);
-  border-bottom: 0;
+/* 보고서는 카드 묶음이라 겉 상자가 없다. 통합 합계(.totals)는 그대로 카드 한 장이다 */
+article.report:not(.totals) {
+  --pico-background-color: inherit;
+  padding: 0;
   background: none;
 }
 
-.actions button,
-.actions [role='button'],
-form button {
-  border-radius: 999px;
-  font-weight: 700;
+/* 카드 끝에 Pico의 아래 여백이 겹치지 않게 */
+article > :last-child,
+.report > section > :last-child {
+  margin-bottom: 0;
+}
+
+article > header {
+  margin: 0 0 0.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+button,
+[role='button'] {
+  font-weight: 600;
+}
+
+/* 보조 버튼: 테두리 없이 회색으로 채운다 */
+button.secondary {
+  border-color: transparent;
+  background-color: var(--fill);
+  color: var(--pico-color);
+}
+
+button.secondary:hover {
+  background-color: color-mix(in srgb, var(--fill) 90%, var(--pico-color));
 }
 
 .badge {
   display: inline-block;
-  padding: 0.25rem 0.75rem;
-  border-radius: 999px;
-  background: var(--lime);
-  color: #000;
+  padding: 0.375rem 0.75rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--blue) 14%, transparent);
+  color: var(--down);
   font-size: 0.875rem;
+  font-weight: 600;
 }
 
 input[type='file'] {
   width: 100%;
   height: 7rem; /* Pico가 입력창을 한 줄 높이로 고정해 버튼이 테두리 밖으로 삐져나온다 */
+  margin-left: 0; /* Pico가 왼쪽으로 2px 당겨 놓는다 */
   padding: 2rem 1rem;
-  border: 1px dashed var(--pico-muted-color);
-  border-radius: 0.5rem;
+  border: 1px dashed color-mix(in srgb, var(--pico-muted-color) 50%, transparent);
+  border-radius: 1rem;
   cursor: pointer;
+}
+
+input[type='file']::file-selector-button {
+  border-color: transparent;
+  background-color: color-mix(in srgb, var(--blue) 14%, transparent);
+  color: var(--down);
+  font-weight: 600;
+}
+
+input[type='file'] + small {
+  display: block;
+  margin-top: -0.5rem;
 }
 
 input[type='file']:hover {
@@ -189,55 +222,47 @@ article:not(.report) td:nth-child(-n + 4) {
   color: var(--pico-del-color);
 }
 
-/* 연말 회고 보고서: 표지 한 장 + 이야기 단락. 상자 없이 여백과 얇은 선으로 나눈다 */
+/* 연말 회고 보고서: 표지 + 단락마다 카드 한 장 */
 .report {
   font-variant-numeric: tabular-nums;
 }
 
-.report > section {
-  margin-top: 3.5rem;
-}
-
 .report h3 {
   margin-bottom: 0.5rem;
-  font-size: 1.5rem;
-  font-weight: 500;
-  letter-spacing: -0.02em;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .report h3 + .muted {
   margin-top: -0.25rem;
 }
 
-/* 표지: 브랜드 라임 판 위에 검은 연도 숫자. 두 테마에서 같은 색이다 */
+/* 표지: 카드 없이 회색 바탕 위에 파란 연도 숫자 */
 .report > .cover {
-  margin: 0 calc(var(--pico-spacing) * -1);
-  padding: 1.5rem var(--pico-spacing);
-  border: 0;
-  border-radius: 1rem;
-  background: var(--lime);
-  color: #000;
+  margin: 0;
+  padding: 0.5rem 0.25rem 1.5rem;
 }
 
 .cover .year {
   margin: 0;
-  font-size: clamp(4rem, 19vw, 8rem);
-  font-weight: 500;
+  color: var(--blue);
+  font-size: clamp(3.5rem, 16vw, 6rem);
+  font-weight: 800;
   line-height: 1;
-  letter-spacing: -0.06em;
+  letter-spacing: -0.04em;
 }
 
 .cover h2 {
-  margin: 1rem 0 0.25rem;
-  color: #000;
+  margin: 0.75rem 0 0.25rem;
   font-size: 1.5rem;
-  font-weight: 500;
+  font-weight: 700;
   letter-spacing: -0.02em;
 }
 
 .cover p {
   margin: 0;
-  color: #000;
+  color: var(--pico-muted-color);
   font-size: 0.875rem;
 }
 
@@ -254,10 +279,10 @@ article:not(.report) td:nth-child(-n + 4) {
 
 .hero .big {
   margin: 0.25rem 0;
-  font-size: clamp(2.25rem, 10vw, 3.25rem);
-  font-weight: 500;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
+  font-size: clamp(2rem, 9vw, 2.75rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
 }
 
 /* 통화가 여럿이면 통화마다 한 줄 */
@@ -270,20 +295,11 @@ article:not(.report) td:nth-child(-n + 4) {
   justify-content: space-between;
 }
 
-/* 한 해 요약 숫자: 위아래 얇은 선 사이에 3칸씩 */
-.tiles {
+/* 한 해 요약 숫자: 카드 안에 3칸씩, 선 없이 */
+.report > .tiles {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  margin: 2.5rem 0 0;
-  border-block: 1px solid var(--pico-muted-border-color);
-}
-
-.tiles div {
-  padding: 0.875rem 0.75rem 0.875rem 0;
-}
-
-.tiles div:nth-child(n + 4) {
-  border-top: 1px solid var(--pico-muted-border-color);
+  gap: 1.25rem 0.75rem;
 }
 
 .tiles dt {
@@ -294,9 +310,9 @@ article:not(.report) td:nth-child(-n + 4) {
 
 .tiles dd {
   margin: 0;
-  font-size: 1.375rem;
-  font-weight: 500;
-  letter-spacing: -0.02em;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 /* 한 해의 리듬: 달마다 막대 하나. 아래쪽 진한 부분이 판 횟수 */
@@ -330,31 +346,33 @@ article:not(.report) td:nth-child(-n + 4) {
   flex-direction: column;
   justify-content: flex-end;
   min-height: 2px;
-  border-radius: 4px 4px 0 0;
-  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--blue) 22%, transparent);
   overflow: hidden;
 }
 
 .months .bar span {
-  background: var(--accent);
+  background: var(--blue);
 }
 
 .months [data-busy] .bar {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--blue);
   outline-offset: 2px;
 }
 
 .months small {
   margin-top: 0.375rem;
+  white-space: nowrap;
   color: var(--pico-muted-color);
   font-size: 0.75rem;
 }
 
-/* 기억에 남는 거래: 위쪽 얇은 선으로 나눈 짧은 기록 */
+/* 기억에 남는 거래: 짧은 기록 */
 .records {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  gap: 1rem 1.5rem;
+  gap: 1.25rem 1.5rem;
+  margin-bottom: 0;
   padding: 0;
 }
 
@@ -362,8 +380,6 @@ article:not(.report) td:nth-child(-n + 4) {
   display: flex;
   flex-direction: column;
   margin: 0;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--pico-muted-border-color);
   list-style: none;
 }
 
@@ -373,12 +389,8 @@ article:not(.report) td:nth-child(-n + 4) {
 }
 
 .records b {
-  font-size: 1.25rem;
-  font-weight: 500;
-}
-
-.report details {
-  margin-top: 3.5rem;
+  font-size: 1.125rem;
+  font-weight: 700;
 }
 
 /* 누적 손익 선: 축·격자 없이 선 하나와 0 기준선 */
@@ -417,15 +429,15 @@ article:not(.report) td:nth-child(-n + 4) {
   fill: currentColor;
 }
 
-/* 종목 목록: 이름과 보조 글, 작은 선, 오른쪽 네모 칸 손익 */
+/* 종목 목록: 이름과 보조 글, 작은 선, 오른쪽에 색 글자 손익. 줄 사이 선 없이 누르면 회색으로 뜬다 */
 .stocks {
+  margin-bottom: 0;
   padding: 0;
   font-variant-numeric: tabular-nums;
 }
 
 .stocks li {
-  margin: 0;
-  border-bottom: 1px solid var(--pico-muted-border-color);
+  margin: 0 -0.75rem;
   list-style: none;
 }
 
@@ -436,12 +448,21 @@ article:not(.report) td:nth-child(-n + 4) {
   gap: 1rem;
   width: 100%;
   margin: 0;
-  padding: 0.75rem 0;
+  padding: 0.75rem;
   border: 0;
-  border-radius: 0;
+  border-radius: 0.75rem;
   background: none;
   color: inherit;
+  font-weight: inherit;
   text-align: left;
+}
+
+.stocks button:hover {
+  background: var(--fill);
+}
+
+.stocks strong {
+  font-weight: 600;
 }
 
 .stocks button > span:first-child {
@@ -468,7 +489,8 @@ article:not(.report) td:nth-child(-n + 4) {
 }
 
 .stocks table {
-  margin-bottom: 0.75rem;
+  width: calc(100% - 1.5rem);
+  margin: 0 0.75rem 0.75rem;
 }
 
 .spark {
@@ -486,47 +508,35 @@ article:not(.report) td:nth-child(-n + 4) {
 
 .pill {
   justify-self: end;
-  min-width: 6rem;
-  padding: 0.375rem 0.75rem;
-  border-radius: 4px;
-  background: var(--pico-muted-border-color);
-  font-size: 0.9375rem;
-  font-weight: 600;
+  font-weight: 700;
   text-align: right;
 }
 
-/* 손익 색을 바탕에 깔고 글자는 배경색으로. 빨강·파랑 대비가 흰·검정 배경 위에서 4.5:1 이상이라 뒤집어도 맞다 */
-.report .pill.up {
-  background: var(--up);
-  color: var(--on-tone);
-}
-
-.report .pill.down {
-  background: var(--down);
-  color: var(--on-tone);
-}
-
-/* 차트 아래 기간 버튼. 고른 것만 강조색으로 채운다 */
+/* 차트 아래 기간 버튼: 회색 통 안에서 고른 칸만 떠 있다 */
 .pills {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 2px;
   margin-top: 1rem;
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid var(--pico-muted-border-color);
+  padding: 3px;
+  border-radius: 0.625rem;
+  background: var(--fill);
 }
 
 .pills button {
   margin: 0;
   padding: 0.25rem 0.875rem;
-  border-radius: 999px;
+  border: 0;
+  border-radius: 0.5rem;
+  background: var(--chip);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+  color: var(--pico-color);
   font-size: 0.875rem;
-  font-weight: 700;
 }
 
 .pills button[aria-pressed='false'] {
-  border-color: transparent;
   background: none;
+  box-shadow: none;
   color: var(--pico-muted-color);
 }
 
@@ -545,11 +555,12 @@ article:not(.report) td:nth-child(-n + 4) {
   white-space: normal;
 }
 
-/* 성향: 두 칸 격자. 이름을 크게, 풀이와 근거는 작게 */
+/* 성향: 두 칸 격자의 회색 칸. 이름을 크게, 풀이와 근거는 작게 */
 .traits {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
   gap: 0.75rem;
+  margin-bottom: 0;
   padding: 0;
 }
 
@@ -559,19 +570,21 @@ article:not(.report) td:nth-child(-n + 4) {
   gap: 0.25rem;
   margin: 0;
   padding: 1rem;
-  border: 1px solid var(--pico-muted-border-color);
-  border-radius: 0.5rem;
+  border: 1px dashed transparent;
+  border-radius: 1rem;
+  background: var(--fill);
   list-style: none;
 }
 
 .traits li[data-empty] {
-  border-style: dashed;
+  border-color: var(--pico-muted-color);
+  background: none;
 }
 
 .traits strong {
-  font-size: 1.5rem;
-  font-weight: 500;
-  letter-spacing: -0.02em;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .traits span {
@@ -626,19 +639,17 @@ meter {
 }
 
 /* 계산 방식 화면 */
-.method-open {
+button.method-open {
   width: auto;
   margin: 0;
   padding: 0.25rem 0.75rem;
-  border-radius: 999px;
+  border-radius: 0.5rem;
+  background-color: var(--card); /* 회색 바탕 위라 회색 버튼이 안 보인다 */
   font-size: 0.875rem;
 }
 
-/* 위에서 article의 상자를 없앴다. 팝업은 바탕 위에 뜨므로 되살린다. */
 .method > article {
   padding: 1.5rem;
-  border: 1px solid var(--pico-muted-border-color);
-  background: var(--pico-background-color);
 }
 
 .method > article > header {
@@ -660,7 +671,6 @@ meter {
 
 .method footer button {
   margin: 0;
-  border-radius: 999px;
 }
 
 .method h2 {
