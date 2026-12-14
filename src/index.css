@@ -5,7 +5,7 @@
   /* Pico는 큰 화면에서 글자를 키우는데, 표가 많은 화면이라 고정한다. */
   --pico-font-size: 100%;
   --pico-border-radius: 0.75rem;
-  --blue: #3182f6; /* 채우는 파랑: 버튼·막대 */
+  --blue: #3182f6; /* 채우는 파랑: 막대·테두리 */
   /* 글자로 쓰는 빨강·파랑. 흰 카드 위 대비 4.5:1 이상 */
   --up: #d22030;
   --down: #1b64da;
@@ -39,12 +39,13 @@
   --pico-form-element-border-color: transparent;
   --pico-code-background-color: var(--fill);
   --pico-primary: var(--down);
-  --pico-primary-background: var(--blue);
-  --pico-primary-border: var(--blue);
+  /* 흰 글자와 대비 4.5:1 이상이 되게 --blue보다 진하다 */
+  --pico-primary-background: #1b64da;
+  --pico-primary-border: #1b64da;
   --pico-primary-underline: color-mix(in srgb, var(--down) 50%, transparent);
   --pico-primary-hover: var(--down);
-  --pico-primary-hover-background: #2272eb;
-  --pico-primary-hover-border: #2272eb;
+  --pico-primary-hover-background: #1957c2;
+  --pico-primary-hover-border: #1957c2;
   --pico-primary-hover-underline: var(--down);
   --pico-primary-focus: color-mix(in srgb, var(--blue) 25%, transparent);
   --pico-primary-inverse: #fff;
@@ -124,11 +125,11 @@ button,
 button.secondary {
   border-color: transparent;
   background-color: var(--fill);
-  color: var(--pico-color);
+  color: inherit; /* Pico가 버튼 안에서 --pico-color를 흰색으로 바꿔 그 변수는 쓸 수 없다 */
 }
 
 button.secondary:hover {
-  background-color: color-mix(in srgb, var(--fill) 90%, var(--pico-color));
+  background-color: color-mix(in srgb, var(--fill) 90%, currentColor);
 }
 
 .badge {
@@ -139,47 +140,86 @@ button.secondary:hover {
   color: var(--down);
   font-size: 0.875rem;
   font-weight: 600;
+  word-break: keep-all;
 }
 
-input[type='file'] {
-  width: 100%;
-  height: 7rem; /* Pico가 입력창을 한 줄 높이로 고정해 버튼이 테두리 밖으로 삐져나온다 */
-  margin-left: 0; /* Pico가 왼쪽으로 2px 당겨 놓는다 */
+/* 파일 넣는 칸: 칸 전체가 버튼이다. 진짜 입력창은 숨기되 키보드 초점은 받는다 */
+.drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0;
   padding: 2rem 1rem;
-  border: 1px dashed color-mix(in srgb, var(--pico-muted-color) 50%, transparent);
+  border: 2px dashed color-mix(in srgb, var(--pico-muted-color) 40%, transparent);
   border-radius: 1rem;
+  background: var(--fill);
+  text-align: center;
+  word-break: keep-all;
   cursor: pointer;
 }
 
-input[type='file']::file-selector-button {
-  border-color: transparent;
-  background-color: color-mix(in srgb, var(--blue) 14%, transparent);
+.drop input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+
+.drop strong {
   color: var(--down);
-  font-weight: 600;
+  font-size: 1.125rem;
 }
 
-input[type='file'] + small {
-  display: block;
-  margin-top: -0.5rem;
+.drop:hover,
+.drop[data-dragging] {
+  border-color: var(--blue);
 }
 
-input[type='file']:hover {
-  border-color: var(--pico-primary);
+.drop[data-dragging] {
+  background: color-mix(in srgb, var(--blue) 14%, transparent);
+}
+
+.drop:focus-within {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
 }
 
 .actions {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 0.75rem;
+  margin-top: 1rem;
 }
 
-.actions button {
+.actions > * {
+  width: auto;
   margin: 0;
 }
 
-.actions button:last-child {
-  margin-left: auto;
+.actions [href] {
+  flex: 1;
+}
+
+.file > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.file > header strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.file > header button {
+  flex: none;
+  width: auto;
+  margin: 0;
+  padding: 0.375rem 0.75rem;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
 }
 
 form {
@@ -208,8 +248,10 @@ td {
   text-align: right;
 }
 
-th {
+/* 열 제목만, 따로 스크롤되는 표 안에서만 붙인다 */
+.scroll thead th {
   position: sticky;
+  z-index: 1; /* 월별 매매의 막대(meter)보다 위 */
   top: 0;
 }
 
@@ -220,6 +262,56 @@ article:not(.report) td:nth-child(-n + 4) {
 
 [role='alert'] {
   color: var(--pico-del-color);
+}
+
+/* 보고서 단락 이동: 스크롤해도 위에 붙어 있다 */
+.jump {
+  position: sticky;
+  z-index: 3; /* 표의 붙는 머리글보다 위 */
+  top: 0;
+  justify-content: flex-start;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+  padding-block: 0.5rem;
+  overflow-x: auto;
+  background: var(--pico-background-color);
+}
+
+.jump button {
+  flex: none;
+  width: auto;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-radius: 0.625rem;
+  background: none;
+  color: var(--pico-muted-color);
+  font-size: 0.9375rem;
+}
+
+.jump button:hover {
+  background: var(--card);
+  color: inherit;
+}
+
+.jump button:focus-visible {
+  outline-offset: -2px; /* 가로 스크롤 상자에 잘리지 않게 */
+}
+
+.report[id],
+.report > [id] {
+  scroll-margin-top: 4rem;
+}
+
+.report[id]:focus,
+.report > [id]:focus {
+  outline: none; /* 버튼이 옮긴 초점이라 테두리는 필요 없다 */
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
 }
 
 /* 연말 회고 보고서: 표지 + 단락마다 카드 한 장 */
@@ -283,6 +375,11 @@ article:not(.report) td:nth-child(-n + 4) {
   font-weight: 700;
   line-height: 1.15;
   letter-spacing: -0.02em;
+}
+
+/* 차트를 가리켜 글이 바뀌어도 높이가 같게 */
+.hero .big + p {
+  font-size: 0.9375rem;
 }
 
 /* 통화가 여럿이면 통화마다 한 줄 */
@@ -506,6 +603,10 @@ article:not(.report) td:nth-child(-n + 4) {
   vector-effect: non-scaling-stroke;
 }
 
+button.more {
+  margin-bottom: 1rem;
+}
+
 .pill {
   justify-self: end;
   font-weight: 700;
@@ -530,7 +631,7 @@ article:not(.report) td:nth-child(-n + 4) {
   border-radius: 0.5rem;
   background: var(--chip);
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
-  color: var(--pico-color);
+  color: inherit;
   font-size: 0.875rem;
 }
 
@@ -543,6 +644,7 @@ article:not(.report) td:nth-child(-n + 4) {
 /* 좁은 화면에서 보고서 표가 페이지를 밀어내지 않게 줄바꿈을 허용한다. 넓은 표는 .scroll 안에 있다. */
 .report table {
   white-space: normal;
+  word-break: keep-all;
 }
 
 .report .scroll table {
@@ -609,6 +711,11 @@ meter {
   width: 160px;
 }
 
+/* 월·분기·날짜가 "2025-/01"처럼 접히지 않게 */
+.report:not(.totals) .scroll th[scope='row'] {
+  white-space: nowrap;
+}
+
 /* 통합 합계: 종목 이름 버튼은 글자처럼 보이게, 증권사별 줄은 들여 쓴다 */
 .totals button.link {
   margin: 0;
@@ -631,10 +738,22 @@ meter {
 
 /* 종목 이름 칸이 숫자 칸에 밀려 서너 줄로 접히지 않게 */
 .totals th[scope='row'] {
-  min-width: 14rem;
+  min-width: clamp(8rem, 36vw, 14rem);
+}
+
+/* 숫자를 옆으로 넘겨도 어느 종목인지 보이게 첫 칸을 붙여 둔다 */
+.totals th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--card);
 }
 
 .totals thead th:first-child {
+  z-index: 2;
+}
+
+.report thead th:first-child {
   text-align: left;
 }
 

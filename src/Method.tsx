@@ -13,7 +13,7 @@ export default function Method() {
   return (
     <>
       <button type="button" className="outline secondary method-open" onClick={() => dialog.current?.showModal()}>
-        번 돈·수익률은 어떻게 계산하나요?
+        계산 방식
       </button>
       {/* 바깥(어두운 배경)을 누르면 닫는다. Esc는 브라우저가 닫아 준다. */}
       <dialog ref={dialog} className="method" onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>

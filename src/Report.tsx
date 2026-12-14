@@ -7,6 +7,8 @@ const days = (n?: number) => (n === undefined ? DASH : `${Math.round(n)}일`)
 const ratio = (n?: number) => (n === undefined ? DASH : `${(n * 100).toFixed(1)}%`) // 0~1 비율
 const signed = (n?: number) => (n === undefined ? DASH : `${n > 0 ? '+' : ''}${n.toFixed(1)}%`)
 
+const TOP = 10 // 종목별 손익에서 처음에 보여 주는 종목 수
+
 const [p1, p2] = RULES.perMonth
 const [d1, d2] = RULES.holdDays
 // 성향 이름만으로는 뜻을 알기 어려워 한 줄 풀이를 붙인다.
@@ -120,6 +122,7 @@ export default function Report({
 
   // 종목 줄을 누르면 매도 내역이 펼쳐진다
   const [open, setOpen] = useState<string>()
+  const [allStocks, setAllStocks] = useState(false)
 
   const holdRows: [string, number, Perf][] = [`${d1}일 이내`, `${d1 + 1}~${d2}일`, `${d2}일 넘게`].map((l, i) => [
     l,
@@ -195,35 +198,30 @@ export default function Report({
       </header>
 
       {/* 숫자 하나가 주인공: 실현손익을 가장 크게 */}
-      <section className="hero">
+      <section className="hero" id="money" tabIndex={-1}>
         <h3>{label} 판 주식으로 번 돈</h3>
-        {hover ? (
-          <>
-            <p className="big">
-              <span className={tone(hover.pnl)}>{money(hover.pnl, hover.currency, true)}</span>
-            </p>
-            <p className="muted">{hover.date}까지 누적</p>
-          </>
-        ) : (
-          <>
-            <p className="big">
-              {x.realized.length
-                ? x.realized.map((r) => (
-                    <span key={r.currency} className={tone(r.pnl)}>
-                      {money(r.pnl, r.currency, true)}
-                    </span>
-                  ))
-                : DASH}
-            </p>
-            <p className={one ? tone(one.pnl) : 'muted'}>
-              {one
-                ? `원금 대비 ${signed(cost ? (one.pnl / cost) * 100 : undefined)}`
-                : x.realized.length
-                  ? '통화별 합계'
-                  : '원가를 아는 매도가 없어요'}
-            </p>
-          </>
-        )}
+        {/* 가리킨 통화의 숫자만 바꾼다. 줄 수가 그대로라 차트가 움직이지 않는다 */}
+        <p className="big">
+          {x.realized.length
+            ? x.realized.map((r) => {
+                const pnl = hover?.currency === r.currency ? hover.pnl : r.pnl
+                return (
+                  <span key={r.currency} className={tone(pnl)}>
+                    {money(pnl, r.currency, true)}
+                  </span>
+                )
+              })
+            : DASH}
+        </p>
+        <p className={one && !hover ? tone(one.pnl) : 'muted'}>
+          {hover
+            ? `${hover.date}까지 누적`
+            : one
+              ? `원금 대비 ${signed(cost ? (one.pnl / cost) * 100 : undefined)}`
+              : x.realized.length
+                ? '통화별 합계'
+                : '원가를 아는 매도가 없어요'}
+        </p>
         {priced >= 2 ? (
           x.curves.map((cv) => (
             <figure key={cv.currency}>
@@ -263,6 +261,23 @@ export default function Report({
         ))}
       </dl>
 
+      <section>
+        <h3>얼마나 벌었나</h3>
+        <table>
+          <tbody>
+            {results.map(([k, v, t]) => (
+              <tr key={k}>
+                <th scope="row">{k}</th>
+                <td className={t}>{v}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="muted">
+          판 주식 중 산 값을 아는 {priced}건만 계산했어요. 아직 들고 있는 주식의 손익은 들어 있지 않아요.
+        </p>
+      </section>
+
       {x.byMonth.length > 1 && (
         <section>
           <h3>한 해의 리듬</h3>
@@ -282,7 +297,7 @@ export default function Report({
         </section>
       )}
 
-      <section>
+      <section id="traits" tabIndex={-1}>
         <h3>나는 어떤 투자자일까?</h3>
         <ul className="traits">
           {axes.map((a) => (
@@ -297,10 +312,10 @@ export default function Report({
       </section>
 
       {x.byStock.length > 0 && (
-        <section>
+        <section id="stocks" tabIndex={-1}>
           <h3>종목별 손익</h3>
           <ul className="stocks">
-            {x.byStock.map((s, i) => {
+            {(allStocks ? x.byStock : x.byStock.slice(0, TOP)).map((s, i) => {
               const k = s.name + s.currency
               const expanded = open === k
               return (
@@ -333,7 +348,12 @@ export default function Report({
               )
             })}
           </ul>
-          <p className="muted">산 값을 아는 매도만 셌어요. 종목을 누르면 매도 내역이 펼쳐져요.</p>
+          {x.byStock.length > TOP && (
+            <button type="button" className="secondary more" aria-expanded={allStocks} onClick={() => setAllStocks(!allStocks)}>
+              {allStocks ? '접기' : `${x.byStock.length}개 종목 모두 보기`}
+            </button>
+          )}
+          <p className="muted">번 돈이 큰 순서예요. 산 값을 아는 매도만 셌어요. 종목을 누르면 매도 내역이 펼쳐져요.</p>
         </section>
       )}
 
@@ -351,7 +371,7 @@ export default function Report({
         </ul>
       </section>
 
-      <section>
+      <section id="bought" tabIndex={-1}>
         <h3>무엇을 샀나</h3>
         {bought.length > 0 && (
           <table>
@@ -399,23 +419,6 @@ export default function Report({
         <p className="muted">종목 이름으로 ETF와 레버리지 상품을 가려냈어요. 이름에 표시가 없는 상품은 빠져 있을 수 있어요.</p>
       </section>
 
-      <section>
-        <h3>얼마나 벌었나</h3>
-        <table>
-          <tbody>
-            {results.map(([k, v, t]) => (
-              <tr key={k}>
-                <th scope="row">{k}</th>
-                <td className={t}>{v}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="muted">
-          판 주식 중 산 값을 아는 {priced}건만 계산했어요. 아직 들고 있는 주식의 손익은 들어 있지 않아요.
-        </p>
-      </section>
-
       <details>
         <summary>더 자세한 숫자</summary>
 
@@ -449,20 +452,22 @@ export default function Report({
         {x.byQuarter && (
           <>
             <h4>분기별 변화</h4>
-            <table>
-              <Head cols={['분기', '매매', '보통 보유 기간', '이긴 비율', '수익률']} />
-              <tbody>
-                {x.byQuarter.map((q) => (
-                  <tr key={q.quarter}>
-                    <th scope="row">{q.quarter}</th>
-                    <td>{q.trades}회</td>
-                    <td>{days(q.holdMedian)}</td>
-                    <td>{ratio(q.winRate)}</td>
-                    <td className={tone(q.returnPct)}>{signed(q.returnPct)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="scroll">
+              <table>
+                <Head cols={['분기', '매매', '보통 보유 기간', '이긴 비율', '수익률']} />
+                <tbody>
+                  {x.byQuarter.map((q) => (
+                    <tr key={q.quarter}>
+                      <th scope="row">{q.quarter}</th>
+                      <td>{q.trades}회</td>
+                      <td>{days(q.holdMedian)}</td>
+                      <td>{ratio(q.winRate)}</td>
+                      <td className={tone(q.returnPct)}>{signed(q.returnPct)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </>
         )}
 
