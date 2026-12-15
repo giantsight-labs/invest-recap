@@ -7,7 +7,7 @@ const days = (n?: number) => (n === undefined ? DASH : `${Math.round(n)}일`)
 const ratio = (n?: number) => (n === undefined ? DASH : `${(n * 100).toFixed(1)}%`) // 0~1 비율
 const signed = (n?: number) => (n === undefined ? DASH : `${n > 0 ? '+' : ''}${n.toFixed(1)}%`)
 
-const TOP = 10 // 종목별 손익에서 처음에 보여 주는 종목 수
+const TOP = 10 // 종목이 이보다 많으면 앞(가장 많이 번)과 뒤(가장 많이 잃은) 절반씩만 먼저 보여 준다
 
 const [p1, p2] = RULES.perMonth
 const [d1, d2] = RULES.holdDays
@@ -125,6 +125,40 @@ export default function Report({
   const [open, setOpen] = useState<string>()
   const [allStocks, setAllStocks] = useState(false)
 
+  const many = x.byStock.length > TOP
+  const stockRow = (s: R['metrics']['byStock'][number], i: number) => {
+    const k = s.name + s.currency
+    const expanded = open === k
+    return (
+      <li key={k}>
+        <button type="button" aria-expanded={expanded} aria-controls={`sells-${i}`} onClick={() => setOpen(expanded ? undefined : k)}>
+          <span>
+            <strong>{s.name}</strong>
+            <small>
+              판 {s.sells.length}건 · 수익률 {signed(s.cost ? (s.pnl / s.cost) * 100 : undefined)}
+            </small>
+          </span>
+          {s.sells.length >= 2 ? <Spark pnls={s.sells.map((v) => v.pnl)} /> : <span />}
+          <span className={`pill ${tone(s.pnl) ?? ''}`}>{money(s.pnl, s.currency, true)}</span>
+        </button>
+        {expanded && (
+          <table id={`sells-${i}`}>
+            <Head cols={['매도일', '수익률', '번 돈']} />
+            <tbody>
+              {s.sells.map((v, i) => (
+                <tr key={i}>
+                  <th scope="row">{v.date}</th>
+                  <td className={tone(v.returnPct)}>{signed(v.returnPct)}</td>
+                  <td className={tone(v.pnl)}>{money(v.pnl, s.currency, true)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </li>
+    )
+  }
+
   const holdRows: [string, number, Perf][] = [`${d1}일 이내`, `${d1 + 1}~${d2}일`, `${d2}일 넘게`].map((l, i) => [
     l,
     x.holdBuckets[i],
@@ -135,9 +169,11 @@ export default function Report({
     ['적게 산 거래 (나머지)', x.bySize[1].closes, x.bySize[1]],
   ]
 
+  // 고르는 기준은 수익률이다. 번 돈을 옆에 적어 작은 거래인지 보이게 한다 (번 돈으로 고르면 통화가 다른 금액을 견주게 된다).
+  const pnlOf = (r?: Close) => (r ? `${signed(r.returnPct)} · ${money(r.sell.netAmount - r.cost!, r.sell.currency, true)}` : DASH)
   const records: [string, Close | OpenLot | undefined, string, string?][] = [
-    ['수익률이 가장 높았던 매도', x.best, signed(x.best?.returnPct), tone(x.best?.returnPct)],
-    ['수익률이 가장 낮았던 매도', x.worst, signed(x.worst?.returnPct), tone(x.worst?.returnPct)],
+    ['수익률이 가장 높았던 매도', x.best, pnlOf(x.best), tone(x.best?.returnPct)],
+    ['수익률이 가장 낮았던 매도', x.worst, pnlOf(x.worst), tone(x.worst?.returnPct)],
     ['가장 오래 들고 있다 판 주식', x.longest, days(x.longest?.holdDays)],
     ['가장 빨리 판 주식', x.shortest, days(x.shortest?.holdDays)],
     ['가장 오래 들고 있는 주식', x.oldestOpen, days(x.oldestOpen?.heldDays)],
@@ -223,6 +259,11 @@ export default function Report({
                 ? '통화별 합계'
                 : '원가를 아는 매도가 없어요'}
         </p>
+        {priced > 0 && priced < c.sells && (
+          <p className="muted">
+            판 거래 {c.sells}건 중 {priced}건만 반영했어요.
+          </p>
+        )}
         {priced >= 2 ? (
           x.curves.map((cv) => (
             <figure key={cv.currency}>
@@ -281,7 +322,7 @@ export default function Report({
 
       {x.byMonth.length > 1 && (
         <section>
-          <h3>한 해의 리듬</h3>
+          <h3>{label}의 리듬</h3>
           <p className="muted">달마다 사고판 횟수예요. 진한 칸이 판 횟수예요.</p>
           <ol className="months" style={{ gridTemplateColumns: `repeat(${x.byMonth.length}, minmax(1.25rem, 1fr))` }}>
             {x.byMonth.map((b) => (
@@ -315,43 +356,20 @@ export default function Report({
       {x.byStock.length > 0 && (
         <section id="stocks" tabIndex={-1}>
           <h3>종목별 손익</h3>
-          <ul className="stocks">
-            {(allStocks ? x.byStock : x.byStock.slice(0, TOP)).map((s, i) => {
-              const k = s.name + s.currency
-              const expanded = open === k
-              return (
-                <li key={k}>
-                  <button type="button" aria-expanded={expanded} aria-controls={`sells-${i}`} onClick={() => setOpen(expanded ? undefined : k)}>
-                    <span>
-                      <strong>{s.name}</strong>
-                      <small>
-                        판 {s.sells.length}건 · 수익률 {signed(s.cost ? (s.pnl / s.cost) * 100 : undefined)}
-                      </small>
-                    </span>
-                    {s.sells.length >= 2 ? <Spark pnls={s.sells.map((v) => v.pnl)} /> : <span />}
-                    <span className={`pill ${tone(s.pnl) ?? ''}`}>{money(s.pnl, s.currency, true)}</span>
-                  </button>
-                  {expanded && (
-                    <table id={`sells-${i}`}>
-                      <Head cols={['매도일', '수익률', '번 돈']} />
-                      <tbody>
-                        {s.sells.map((v, i) => (
-                          <tr key={i}>
-                            <th scope="row">{v.date}</th>
-                            <td className={tone(v.returnPct)}>{signed(v.returnPct)}</td>
-                            <td className={tone(v.pnl)}>{money(v.pnl, s.currency, true)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-          {x.byStock.length > TOP && (
-            <button type="button" className="secondary more" aria-expanded={allStocks} onClick={() => setAllStocks(!allStocks)}>
-              {allStocks ? '접기' : `${x.byStock.length}개 종목 모두 보기`}
+          {many && !allStocks ? (
+            <>
+              <ul className="stocks">{x.byStock.slice(0, TOP / 2).map(stockRow)}</ul>
+              <button type="button" className="secondary more" aria-expanded={false} onClick={() => setAllStocks(true)}>
+                {x.byStock.length}개 종목 모두 보기
+              </button>
+              <ul className="stocks">{x.byStock.slice(-TOP / 2).map((s, i) => stockRow(s, x.byStock.length - TOP / 2 + i))}</ul>
+            </>
+          ) : (
+            <ul className="stocks">{x.byStock.map(stockRow)}</ul>
+          )}
+          {many && allStocks && (
+            <button type="button" className="secondary more" aria-expanded onClick={() => setAllStocks(false)}>
+              접기
             </button>
           )}
           <p className="muted">번 돈이 큰 순서예요. 산 값을 아는 매도만 셌어요. 종목을 누르면 매도 내역이 펼쳐져요.</p>
