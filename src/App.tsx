@@ -18,7 +18,6 @@ function rawText(r: WorkerResponse): string {
       .flatMap((lines, p) => lines.map((l) => `p${p + 1} (${Math.round(l.x)}, ${Math.round(l.y)})  ${l.text}`))
       .join('\n')
   }
-  if (r.kind === 'xls') return r.rows.map((row) => row.join(' | ')).join('\n')
   return r.kind === 'error' ? r.message : ''
 }
 
@@ -148,7 +147,13 @@ export default function App() {
         setItems((prev) =>
           prev.map((it) =>
             it.id === r.id
-              ? { ...it, result: r, parsed: r.kind === 'pdf' || r.kind === 'xls' ? parseFile(r, it.name) : null }
+              ? {
+                  ...it,
+                  // 원본 바이트는 비밀번호를 다시 넣을 때만 쓴다. 그 밖의 결과면 놓아 준다.
+                  bytes: r.kind === 'need-password' ? it.bytes : new Uint8Array(),
+                  result: r,
+                  parsed: r.kind === 'pdf' ? parseFile(r, it.name) : null,
+                }
               : it,
           ),
         )
@@ -293,7 +298,7 @@ export default function App() {
           <input
             type="file"
             multiple
-            accept=".pdf,.xls,.xlsx"
+            accept=".pdf"
             onChange={(e) => {
               void add([...(e.target.files ?? [])])
               e.target.value = ''

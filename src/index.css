@@ -87,6 +87,7 @@ main > nav {
 article,
 .report > section,
 .report > .tiles,
+.report > .findings,
 .report > details {
   --pico-background-color: var(--card);
   margin: 0 0 0.75rem;
@@ -392,6 +393,25 @@ article:not(.report) td:nth-child(-n + 4) {
   justify-content: space-between;
 }
 
+/* 표지 제목 아래 유형 한 줄 */
+.cover .type {
+  margin-bottom: 0.25rem;
+  color: var(--pico-color);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+/* 발견 묶음: 큰 숫자 아래 짧은 문장 몇 줄 */
+.report > .findings {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.findings li {
+  margin: 0;
+  list-style: none;
+}
+
 /* 한 해 요약 숫자: 카드 안에 3칸씩, 선 없이 */
 .report > .tiles {
   display: grid;
@@ -455,6 +475,14 @@ article:not(.report) td:nth-child(-n + 4) {
 .months [data-busy] .bar {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
+}
+
+/* 가장 바빴던 달만 막대 위에 매매 횟수 */
+.months .count {
+  margin-bottom: 0.25rem;
+  color: var(--blue);
+  font-size: 0.75rem;
+  font-weight: 700;
 }
 
 .months small {
@@ -583,6 +611,26 @@ article:not(.report) td:nth-child(-n + 4) {
   .stocks button > span:nth-child(2) {
     display: none;
   }
+}
+
+/* 지금 들고 있는 주식: 종목 목록과 같은 줄 모양이지만 누르지 않는다 */
+.held li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem;
+}
+
+.held li > span:first-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.held li > span:last-child {
+  font-weight: 600;
+  text-align: right;
 }
 
 .stocks table {

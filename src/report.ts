@@ -50,8 +50,9 @@ export type Metrics = {
   tradingDays: number
   perMonth: number
   // 금액은 모두 거래 통화 그대로다. 환율은 realizedKrw·buyFx·sellFx에만 쓴다.
-  // ponytail: 원화 거래와 달러 거래가 섞이면 합계·비중·가중치가 단위를 섞는다. 국내 주식을 지원할 때 통화별로 나눈다.
+  // ponytail: 원화 거래와 달러 거래가 섞이면 합계·비중·가중치가 단위를 섞는다. 지금은 mixed로 화면에서 가리고, 국내 주식을 지원할 때 통화별로 나눈다.
   currency: Currency // 금액의 통화 (첫 매매의 통화)
+  mixed: boolean // 매매 거래의 통화가 둘 이상. 통화 구분 없이 더한 금액·비중은 보여 주지 않는다
   byMonth: { month: string; buys: number; sells: number; buy: number; sell: number; netBuy: number }[] // 정산금액. netBuy = buy − sell
   holdMedian?: number // 매도 금액 가중 중앙값
   holdBuckets: [number, number, number] // 7일 이하, 90일 이하, 그 이상
@@ -465,6 +466,7 @@ export function metrics(trades: Trade[], m: Matched, stock = stockKeys(trades)):
     tradingDays: new Set(deals.map((t) => t.tradeDate)).size,
     perMonth: byMonth.length ? (buys + sells) / byMonth.length : 0,
     currency: deals[0]?.currency ?? 'KRW',
+    mixed: new Set(deals.map((t) => t.currency)).size > 1,
     byMonth,
     holdMedian: holdMedian(m.closes),
     holdBuckets: [holds.filter((d) => d <= d1).length, holds.filter((d) => d > d1 && d <= d2).length, holds.filter((d) => d > d2).length],
@@ -527,7 +529,7 @@ export function classify(x: Metrics, m: Matched): Axis[] {
   const adds = m.addDown + m.addUp
 
   const hold: Axis =
-    x.heldRatio >= RULES.accumulate
+    !x.mixed && x.heldRatio >= RULES.accumulate
       ? { axis: '보유 기간', label: '모으기', basis: `산 금액의 ${pct(x.heldRatio)}를 아직 들고 있음` }
       : timed < RULES.minCloses || x.holdMedian === undefined
         ? { axis: '보유 기간', basis: `언제 샀는지 아는 매도 ${timed}건 (${RULES.minCloses}건 이상 필요)` }
@@ -569,11 +571,13 @@ export function classify(x: Metrics, m: Matched): Axis[] {
     hold,
     loss,
     add,
-    {
-      axis: '집중도',
-      label: x.top3Share >= RULES.top3 ? '집중' : '분산',
-      basis: `${x.tickers}개 종목 중 상위 3종목에 산 금액의 ${pct(x.top3Share)}`,
-    },
+    x.mixed
+      ? { axis: '집중도', basis: '원화와 달러 거래가 섞여 있어 비중을 계산하지 않음' }
+      : {
+          axis: '집중도',
+          label: x.top3Share >= RULES.top3 ? '집중' : '분산',
+          basis: `${x.tickers}개 종목 중 상위 3종목에 산 금액의 ${pct(x.top3Share)}`,
+        },
   ]
 }
 
