@@ -361,6 +361,7 @@ export default function Report({
           <ol className="months" style={{ gridTemplateColumns: `repeat(${x.byMonth.length}, minmax(1.25rem, 1fr))` }}>
             {x.byMonth.map((b) => (
               <li key={b.month} title={`${b.month} · 산 ${b.buys}번 · 판 ${b.sells}번`} data-busy={b.month === x.busiest?.month || undefined}>
+                {b.month === x.busiest?.month && <b className="count">{b.buys + b.sells}</b>}
                 <span className="col">
                   <span className="bar" style={{ height: `${((b.buys + b.sells) / max) * 100}%` }}>
                     <span style={{ height: `${b.buys + b.sells ? (b.sells / (b.buys + b.sells)) * 100 : 0}%` }} />

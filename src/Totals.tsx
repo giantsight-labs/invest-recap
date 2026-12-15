@@ -46,10 +46,35 @@ export default function Totals({ totals }: { totals: T }) {
       return next
     })
 
+  const held = totals.stocks.filter((s) => s.heldQty > 0)
+
   return (
     <article className="report totals" id="totals" tabIndex={-1}>
       <h2>통합 합계</h2>
       <p className="muted">올린 내역서 전체 기간 · 증권사가 달라도 같은 종목은 한 줄로 묶었어요. 금액은 거래 통화 그대로예요.</p>
+
+      {held.length > 0 && (
+        <>
+          <h3>지금 들고 있는 주식</h3>
+          <ul className="stocks held">
+            {held.map((s) => {
+              const avg = avgCost(s)
+              return (
+                <li key={`${s.key}|${s.currency}`}>
+                  <span>
+                    <strong>{s.name}</strong>
+                    <small>남은 수량 {qty(s.heldQty)}주</small>
+                  </span>
+                  <span>
+                    <small>평균 매수 단가 </small>
+                    {avg === undefined ? DASH : money(avg, s.currency)}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+        </>
+      )}
 
       <div className="scroll">
         <table>
