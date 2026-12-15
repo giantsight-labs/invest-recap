@@ -7,6 +7,7 @@ const days = (n?: number) => (n === undefined ? DASH : `${Math.round(n)}일`)
 const ratio = (n?: number) => (n === undefined ? DASH : `${(n * 100).toFixed(1)}%`) // 0~1 비율
 const signed = (n?: number) => (n === undefined ? DASH : `${n > 0 ? '+' : ''}${n.toFixed(1)}%`)
 
+const REENTRIES = 3 // 발견 묶음에 "다 판 뒤 다시 산" 문장을 넣는 최소 횟수
 const TOP = 10 // 종목이 이보다 많으면 앞(가장 많이 번)과 뒤(가장 많이 잃은) 절반씩만 먼저 보여 준다
 
 const [p1, p2] = RULES.perMonth
@@ -63,14 +64,15 @@ function PerfTable({ head, rows }: { head: string; rows: [string, number, Perf][
 }
 
 // 수익률이 가장 높은 행을 한 문장으로 짚는다. 비교할 행이 둘 미만이면 말하지 않는다.
-function Best({ rows, say }: { rows: [string, number, Perf][]; say: (label: string) => string }) {
+const canBest = (rows: [string, number, Perf][]) => rows.filter(([, , p]) => p.returnPct !== undefined).length >= 2
+function Best({ rows, say, as: Tag = 'p' }: { rows: [string, number, Perf][]; say: (label: string) => string; as?: 'p' | 'li' }) {
+  if (!canBest(rows)) return null
   const ok = rows.filter(([, , p]) => p.returnPct !== undefined)
-  if (ok.length < 2) return null
   const [label, , p] = ok.reduce((a, b) => (b[2].returnPct! > a[2].returnPct! ? b : a))
   return (
-    <p>
+    <Tag>
       👉 {say(label)} 수익률이 {ok.length > 2 ? '가장' : '더'} 좋았어요 (<span className={tone(p.returnPct)}>{signed(p.returnPct)}</span>).
-    </p>
+    </Tag>
   )
 }
 
@@ -212,6 +214,35 @@ export default function Report({
   ]
 
   const label = c.year ? `${c.year}년` : '그동안'
+  const holdSay = (l: string) => `${l} 들고 있다 팔았을 때`
+  // 발견 묶음: 조건을 만족하는 문장을 앞에서부터 세 줄까지
+  const enough = x.wins >= RULES.minEach && x.cuts >= RULES.minEach
+  const findings = [
+    enough && (
+      <li key="win">
+        {x.wins + x.cuts}번 중 {x.wins}번 이겼어요. 이길 때 평균 <span className={tone(x.avgWinPct)}>{signed(x.avgWinPct)}</span>, 질 때 평균{' '}
+        <span className={tone(x.avgCutPct)}>{signed(x.avgCutPct)}</span>였어요.
+      </li>
+    ),
+    enough && x.waitRatio !== undefined && x.waitRatio > RULES.wait[1] && (
+      <li key="wait">손실 난 주식을 수익 난 주식보다 {x.waitRatio.toFixed(1)}배 오래 들고 있었어요.</li>
+    ),
+    x.reentries >= REENTRIES && (
+      <li key="re">
+        다 판 뒤 {x.reentries}번 다시 샀고, 판 값보다 평균 {signed(x.reentryDiffPct)}에 샀어요.
+      </li>
+    ),
+    x.byLeverage?.every((p) => p.returnPct !== undefined) && (
+      <li key="lev">
+        레버리지 상품 수익률 <span className={tone(x.byLeverage[0].returnPct)}>{signed(x.byLeverage[0].returnPct)}</span>, 그 밖의 종목{' '}
+        <span className={tone(x.byLeverage[1].returnPct)}>{signed(x.byLeverage[1].returnPct)}</span>
+      </li>
+    ),
+    canBest(holdRows) && <Best key="hold" rows={holdRows} say={holdSay} as="li" />,
+  ]
+    .filter(Boolean)
+    .slice(0, 3)
+  const types = axes.flatMap((a) => (a.label ? [a.label] : []))
   const tiles: [string, string][] = [
     ['거래한 날', `${x.tradingDays}일`],
     ['산 횟수 · 판 횟수', `${x.buys} · ${x.sells}번`],
@@ -229,6 +260,7 @@ export default function Report({
           {c.year ?? (c.from.slice(0, 4) === c.to.slice(0, 4) ? c.from.slice(0, 4) : `${c.from.slice(0, 4)}–${c.to.slice(2, 4)}`)}
         </p>
         <h2>{label}의 투자를 돌아봐요</h2>
+        {types.length >= 2 && <p className="type">{types.join(' · ')}</p>}
         <p>
           {c.from} ~ {c.to} · 계좌 {c.accounts}개 · 거래 {c.trades}건
         </p>
@@ -293,6 +325,8 @@ export default function Report({
           </div>
         )}
       </section>
+
+      {findings.length > 0 && <ul className="findings">{findings}</ul>}
 
       <dl className="tiles">
         {tiles.map(([k, v]) => (
@@ -455,7 +489,7 @@ export default function Report({
 
         <h4>얼마나 들고 있다 팔 때 잘 벌었나</h4>
         <PerfTable head="보유 기간" rows={holdRows} />
-        <Best rows={holdRows} say={(l) => `${l} 들고 있다 팔았을 때`} />
+        <Best rows={holdRows} say={holdSay} />
 
         <h4>많이 산 거래 vs 적게 산 거래</h4>
         {sizeRows ? (

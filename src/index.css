@@ -87,6 +87,7 @@ main > nav {
 article,
 .report > section,
 .report > .tiles,
+.report > .findings,
 .report > details {
   --pico-background-color: var(--card);
   margin: 0 0 0.75rem;
@@ -390,6 +391,25 @@ article:not(.report) td:nth-child(-n + 4) {
 .ends {
   display: flex;
   justify-content: space-between;
+}
+
+/* 표지 제목 아래 유형 한 줄 */
+.cover .type {
+  margin-bottom: 0.25rem;
+  color: var(--pico-color);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+/* 발견 묶음: 큰 숫자 아래 짧은 문장 몇 줄 */
+.report > .findings {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.findings li {
+  margin: 0;
+  list-style: none;
 }
 
 /* 한 해 요약 숫자: 카드 안에 3칸씩, 선 없이 */
