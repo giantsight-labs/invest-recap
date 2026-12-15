@@ -2,10 +2,14 @@ import { useState } from 'react'
 import Chart, { type Point, Spark } from './Chart.tsx'
 import { DASH, money, tone } from './format.ts'
 import { type Close, type OpenLot, type Perf, type Report as R, RULES } from './report.ts'
+import Slot from './Slot.tsx'
 
 const days = (n?: number) => (n === undefined ? DASH : `${Math.round(n)}일`)
 const ratio = (n?: number) => (n === undefined ? DASH : `${(n * 100).toFixed(1)}%`) // 0~1 비율
 const signed = (n?: number) => (n === undefined ? DASH : `${n > 0 ? '+' : ''}${n.toFixed(1)}%`)
+
+// 기억에 남는 거래 배지. records와 같은 순서
+const BADGES = ['트로피', '비구름', '모래시계', '스톱워치', '새싹']
 
 const REENTRIES = 3 // 발견 묶음에 "다 판 뒤 다시 산" 문장을 넣는 최소 횟수
 const TOP = 10 // 종목이 이보다 많으면 앞(가장 많이 번)과 뒤(가장 많이 잃은) 절반씩만 먼저 보여 준다
@@ -76,15 +80,7 @@ function Best({ rows, say, as: Tag = 'p' }: { rows: [string, number, Perf][]; sa
   )
 }
 
-export default function Report({
-  report,
-  unparsed,
-  onYear,
-}: {
-  report: R
-  unparsed: number
-  onYear: (year?: number) => void
-}) {
+export default function Report({ report, unparsed }: { report: R; unparsed: number }) {
   const { coverage: c, metrics: x, axes } = report
   const max = Math.max(1, ...x.byMonth.map((b) => b.buys + b.sells))
   const priced = x.cuts + x.wins + x.flats
@@ -183,8 +179,6 @@ export default function Report({
   const trade = (r?: Close | OpenLot) => (r ? ('sell' in r ? r.sell : r.buy) : undefined)
 
   const numbers: [string, string][] = [
-    ['거래한 날', `${x.tradingDays}일`],
-    ['산 횟수 · 판 횟수', `${x.buys}번 · ${x.sells}번`],
     ['수익 · 손실 · 본전 매도', `${x.wins}건 · ${x.cuts}건 · ${x.flats}건 (±${RULES.flatPct}% 이내는 본전)`],
     ['손실 매도 보유 기간 ÷ 수익 매도 보유 기간', x.waitRatio === undefined ? DASH : `${x.waitRatio.toFixed(2)}배`],
     ['추가로 살 때 평균 단가보다 싸게 산 비율', ratio(x.addDownRatio)],
@@ -195,7 +189,6 @@ export default function Report({
     ...(x.mixed ? [] : ([['산 금액 중 아직 들고 있는 비율', ratio(x.heldRatio)]] as [string, string][])),
     ['아직 들고 있는 주식의 보통 보유 기간', days(x.openMedian)],
     ...(x.mixed ? [] : ([['상위 3종목에 쓴 돈의 비중', ratio(x.top3Share)]] as [string, string][])),
-    ['가장 바빴던 달', x.busiest ? `${x.busiest.month} · ${x.busiest.trades}번` : DASH],
   ]
 
   // 무엇을 샀나: [항목, 값, 그 아래 적을 종목 이름]. 매수가 없으면 비중 줄은 뺀다.
@@ -256,6 +249,7 @@ export default function Report({
     <article className="report">
       {/* 표지: 연도 숫자를 크게 두고, 그 아래 한 해의 범위를 적는다 */}
       <header className="cover">
+        <Slot label={`성향 캐릭터: ${axes.find((a) => a.axis === '보유 기간')?.label ?? '기본'}`} width="10rem" />
         <p className="year" aria-hidden="true">
           {c.year ?? (c.from.slice(0, 4) === c.to.slice(0, 4) ? c.from.slice(0, 4) : `${c.from.slice(0, 4)}–${c.to.slice(2, 4)}`)}
         </p>
@@ -264,6 +258,7 @@ export default function Report({
         <p>
           {c.from} ~ {c.to} · 계좌 {c.accounts}개 · 거래 {c.trades}건
         </p>
+        <Slot label="공유 카드 저장 버튼" width="12rem" ratio="4" />
       </header>
 
       {/* 숫자 하나가 주인공: 실현손익을 가장 크게 */}
@@ -315,18 +310,26 @@ export default function Report({
         ) : (
           <p className="muted">원가를 아는 매도가 2건 이상이면 손익이 쌓인 흐름을 그려요.</p>
         )}
-        {c.years.length > 1 && (
-          <div className="pills">
-            {[undefined, ...c.years].map((y) => (
-              <button key={y ?? 'all'} type="button" aria-pressed={c.year === y} onClick={() => onYear(y)}>
-                {y === undefined ? '전체' : `${y}년`}
-              </button>
-            ))}
-          </div>
-        )}
       </section>
 
+      {/* 한 줄 발견: 숫자보다 먼저 읽히는 문장 */}
       {findings.length > 0 && <ul className="findings">{findings}</ul>}
+
+      {/* 공유하고 싶은 것: 나는 어떤 투자자인가 */}
+      <section id="traits" tabIndex={-1}>
+        <h3>나는 어떤 투자자일까?</h3>
+        <ul className="traits">
+          {axes.map((a) => (
+            <li key={a.axis} data-empty={!a.label || undefined}>
+              <Slot label={a.label ?? '?'} width="2.5rem" />
+              <small>{a.axis}</small>
+              <strong>{a.label ?? '아직 몰라요'}</strong>
+              <span>{a.label ? MEANING[a.label] : '판단하기에 거래가 부족해요'}</span>
+              <small>{a.basis}</small>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <dl className="tiles">
         {tiles.map(([k, v]) => (
@@ -337,57 +340,7 @@ export default function Report({
         ))}
       </dl>
 
-      <section>
-        <h3>얼마나 벌었나</h3>
-        <table>
-          <tbody>
-            {results.map(([k, v, t]) => (
-              <tr key={k}>
-                <th scope="row">{k}</th>
-                <td className={t}>{v}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="muted">
-          판 주식 중 산 값을 아는 {priced}건만 계산했어요. 아직 들고 있는 주식의 손익은 들어 있지 않아요.
-        </p>
-      </section>
-
-      {x.byMonth.length > 1 && (
-        <section>
-          <h3>{label}의 리듬</h3>
-          <p className="muted">달마다 사고판 횟수예요. 진한 칸이 판 횟수예요.</p>
-          <ol className="months" style={{ gridTemplateColumns: `repeat(${x.byMonth.length}, minmax(1.25rem, 1fr))` }}>
-            {x.byMonth.map((b) => (
-              <li key={b.month} title={`${b.month} · 산 ${b.buys}번 · 판 ${b.sells}번`} data-busy={b.month === x.busiest?.month || undefined}>
-                {b.month === x.busiest?.month && <b className="count">{b.buys + b.sells}</b>}
-                <span className="col">
-                  <span className="bar" style={{ height: `${((b.buys + b.sells) / max) * 100}%` }}>
-                    <span style={{ height: `${b.buys + b.sells ? (b.sells / (b.buys + b.sells)) * 100 : 0}%` }} />
-                  </span>
-                </span>
-                <small>{b.month.endsWith('-01') ? `${b.month.slice(2, 4)}.1` : Number(b.month.slice(5))}</small>
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
-
-      <section id="traits" tabIndex={-1}>
-        <h3>나는 어떤 투자자일까?</h3>
-        <ul className="traits">
-          {axes.map((a) => (
-            <li key={a.axis} data-empty={!a.label || undefined}>
-              <small>{a.axis}</small>
-              <strong>{a.label ?? '아직 몰라요'}</strong>
-              <span>{a.label ? MEANING[a.label] : '판단하기에 거래가 부족해요'}</span>
-              <small>{a.basis}</small>
-            </li>
-          ))}
-        </ul>
-      </section>
-
+      {/* 번 돈의 근거: 어느 종목에서, 비용은 얼마 */}
       {x.byStock.length > 0 && (
         <section id="stocks" tabIndex={-1}>
           <h3>종목별 손익</h3>
@@ -412,10 +365,28 @@ export default function Report({
       )}
 
       <section>
+        <h3>수익과 비용 자세히</h3>
+        <table>
+          <tbody>
+            {results.map(([k, v, t]) => (
+              <tr key={k}>
+                <th scope="row">{k}</th>
+                <td className={t}>{v}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="muted">
+          판 주식 중 산 값을 아는 {priced}건만 계산했어요. 아직 들고 있는 주식의 손익은 들어 있지 않아요.
+        </p>
+      </section>
+
+      <section>
         <h3>기억에 남는 거래</h3>
         <ul className="records">
-          {records.map(([k, r, v, t]) => (
+          {records.map(([k, r, v, t], i) => (
             <li key={k}>
+              <Slot label={BADGES[i]} width="2.5rem" />
               <small>{k}</small>
               <strong>{trade(r)?.name ?? DASH}</strong>
               <b className={t}>{r ? v : DASH}</b>
@@ -424,6 +395,27 @@ export default function Report({
           ))}
         </ul>
       </section>
+
+      {/* 한 해를 어떻게 보냈나 */}
+      {x.byMonth.length > 1 && (
+        <section>
+          <h3>{label}의 리듬</h3>
+          <p className="muted">달마다 사고판 횟수예요. 진한 칸이 판 횟수예요.</p>
+          <ol className="months" style={{ gridTemplateColumns: `repeat(${x.byMonth.length}, minmax(1.25rem, 1fr))` }}>
+            {x.byMonth.map((b) => (
+              <li key={b.month} title={`${b.month} · 산 ${b.buys}번 · 판 ${b.sells}번`} data-busy={b.month === x.busiest?.month || undefined}>
+                {b.month === x.busiest?.month && <b className="count">{b.buys + b.sells}</b>}
+                <span className="col">
+                  <span className="bar" style={{ height: `${((b.buys + b.sells) / max) * 100}%` }}>
+                    <span style={{ height: `${b.buys + b.sells ? (b.sells / (b.buys + b.sells)) * 100 : 0}%` }} />
+                  </span>
+                </span>
+                <small>{b.month.endsWith('-01') ? `${b.month.slice(2, 4)}.1` : Number(b.month.slice(5))}</small>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
       <section id="bought" tabIndex={-1}>
         <h3>무엇을 샀나</h3>
@@ -576,13 +568,15 @@ export default function Report({
         <h4>이 보고서가 본 데이터</h4>
         <p className="muted">
           계좌 {c.accounts}개 · 판 거래 {c.sells}건 중 {c.analyzed}건의 보유 기간을 계산했어요.
-          {c.analyzed < c.sells && ' 나머지는 조회 기간 전에 산 주식이라 언제 샀는지 몰라요. 이전 연도 내역서를 같이 올리면 더 정확해져요.'}
+          {c.analyzed < c.sells && ` 나머지는 조회 기간 전에 산 주식이라 언제 샀는지 몰라요. ${c.year ? `${c.year - 1}년` : '이전 연도'} 내역서를 같이 올리면 더 정확해져요.`}
           {c.duplicates > 0 && ` 여러 파일에 겹친 거래 ${c.duplicates}건은 한 번만 셌어요.`}
           {unparsed > 0 && ` 읽지 못한 거래가 ${unparsed}건 있어요.`}
           {c.excluded.length > 0 && ` 분석에서 뺀 종목: ${c.excluded.map((e) => `${e.name} (${e.reason})`).join(', ')}.`}
           {' '}"보통"은 중앙값이에요 (큰 금액의 매도를 더 무겁게 셈).
         </p>
       </details>
+
+      <Slot label="공유 카드 저장 버튼" width="12rem" ratio="4" />
     </article>
   )
 }

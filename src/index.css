@@ -508,7 +508,7 @@ article:not(.report) td:nth-child(-n + 4) {
   list-style: none;
 }
 
-.records small:first-child {
+.records small:first-of-type {
   color: var(--pico-muted-color);
   font-size: 0.8125rem;
 }
@@ -659,34 +659,6 @@ button.more {
   justify-self: end;
   font-weight: 700;
   text-align: right;
-}
-
-/* 차트 아래 기간 버튼: 회색 통 안에서 고른 칸만 떠 있다 */
-.pills {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  margin-top: 1rem;
-  padding: 3px;
-  border-radius: 0.625rem;
-  background: var(--fill);
-}
-
-.pills button {
-  margin: 0;
-  padding: 0.25rem 0.875rem;
-  border: 0;
-  border-radius: 0.5rem;
-  background: var(--chip);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
-  color: inherit;
-  font-size: 0.875rem;
-}
-
-.pills button[aria-pressed='false'] {
-  background: none;
-  box-shadow: none;
-  color: var(--pico-muted-color);
 }
 
 /* 좁은 화면에서 보고서 표가 페이지를 밀어내지 않게 줄바꿈을 허용한다. 넓은 표는 .scroll 안에 있다. */
@@ -852,4 +824,21 @@ button.method-open {
 
 .method table {
   font-size: 0.875rem;
+}
+
+/* 이미지 자리 (Slot.tsx). 개발 화면에서만 보인다 */
+.slot {
+  display: grid;
+  flex: none;
+  place-items: center;
+  max-width: 100%;
+  margin-bottom: 0.5rem;
+  padding: 0.25rem;
+  overflow: hidden;
+  border: 1px dashed var(--pico-muted-color);
+  border-radius: 0.5rem;
+  color: var(--pico-muted-color);
+  font-size: 0.6875rem;
+  line-height: 1.2;
+  text-align: center;
 }

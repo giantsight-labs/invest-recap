@@ -39,10 +39,11 @@ const add = (a: Sums, b: Sums) => SUMS.forEach((k) => (a[k] += b[k]))
 const addCost = (a?: number, b?: number) => (a === undefined || b === undefined ? undefined : a + b)
 export const avgCost = (h: Holding) => (h.heldQty > EPS && h.heldCost !== undefined ? h.heldCost / h.heldQty : undefined)
 
-export function buildTotals(files: Trade[][]): Totals {
+// from(YYYY-MM-DD)을 주면 금액·수량 합계와 실현손익은 그날부터 센다. 앞선 거래는 원가와 남은 수량을 맞추는 데만 쓴다.
+export function buildTotals(files: Trade[][], from = ''): Totals {
   const { trades } = dedupe(files)
   const stock = stockKeys(trades)
-  const m = match(trades, '', undefined, stock)
+  const m = match(trades, from, undefined, stock)
 
   // 증권사·계좌·종목·통화 단위로 먼저 합친다. 원가 짝짓기와 같은 단위다.
   const accounts = new Map<string, AccountTotal & { trades: Trade[] }>()
@@ -59,11 +60,12 @@ export function buildTotals(files: Trade[][]): Totals {
   for (const t of trades) {
     if (t.side === 'ETC') continue
     const a = at(t)
+    if (t.side !== 'DIVIDEND') a.trades.push(t) // 남은 수량은 앞선 거래까지 모두 이어서 센다
+    if (t.tradeDate < from) continue
     if (t.side === 'DIVIDEND') {
       a.dividends += t.netAmount
       continue
     }
-    a.trades.push(t)
     if (t.side === 'BUY') {
       a.buyQty = r6(a.buyQty + t.qty)
       a.buyAmount += t.netAmount
@@ -114,8 +116,9 @@ export function buildTotals(files: Trade[][]): Totals {
   const names = new Map<string, string>()
   for (const t of trades) if (t.ticker && !names.has(stock(t))) names.set(stock(t), t.name)
   const stocks = new Map<string, StockTotal>()
-  for (const { trades: deals, ...a } of accounts.values()) {
-    if (!deals.length && !a.dividends) continue
+  for (const { trades: _, ...a } of accounts.values()) {
+    // 그 기간에 사고판 것도, 배당도, 남은 주식도 없으면 뺀다
+    if (!a.buyQty && !a.sellQty && !a.dividends && a.heldQty <= EPS) continue
     const k = `${a.key}|${a.currency}`
     const s = stocks.get(k) ?? {
       key: a.key, name: names.get(a.key) ?? a.name, currency: a.currency, heldQty: 0, heldCost: 0, mismatch: false, brokers: [], accounts: [], ...zero(),

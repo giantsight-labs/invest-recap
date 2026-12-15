@@ -105,3 +105,25 @@ test('보고서도 통합 종목 키로 센다', () => {
   assert.equal(r.metrics.tickers, 1)
   assert.equal(r.metrics.top3Share, 1)
 })
+
+test('기간을 주면 그 전 거래는 원가와 남은 수량에만 쓴다', () => {
+  const files = [
+    [
+      t('01-02', 'BUY', 10, 1000, { tradeDate: '2025-06-01', balanceQty: 10 }),
+      t('01-03', 'DIVIDEND', 0, 5, { tradeDate: '2025-07-01' }),
+      t('02-02', 'SELL', 4, 480, { balanceQty: 6 }),
+      t('01-05', 'BUY', 1, 50, { tradeDate: '2025-06-01', name: '다른주식', ticker: 'US0000000002', balanceQty: 1 }),
+      t('01-06', 'SELL', 1, 60, { tradeDate: '2025-08-01', name: '다른주식', ticker: 'US0000000002', balanceQty: 0 }),
+    ],
+  ]
+  const { stocks } = buildTotals(files, '2026-01-01')
+  assert.deepEqual(stocks.map((s) => s.name), ['가상전자']) // 2025년에 다 판 종목은 빠진다
+  const [s] = stocks
+  assert.equal(s.buyQty, 0) // 2025년 매수는 합계에 넣지 않고
+  assert.equal(s.dividends, 0)
+  assert.equal(s.sellAmount, 480)
+  assert.equal(s.realized, 80) // 원가는 2025년 매수로 계산한다
+  assert.equal(s.unknownSells, 0)
+  assert.equal(s.heldQty, 6)
+  assert.equal(avgCost(s), 100)
+})

@@ -4,6 +4,11 @@ import { type Product, productOf } from './product.ts'
 import { stockKeys } from './stock.ts'
 import { verify } from './verify.ts'
 
+// MVP는 이 해의 결산 보고서만 만든다. 보고서·합계·거래 표에는 이 해 거래만 나오고,
+// 그 전 거래는 이 해에 판 주식의 원가와 보유 기간을 아는 데만 쓴다.
+// 전체 기간 보고서는 buildReport(files)·buildTotals(files)로 그대로 만들 수 있다.
+export const YEAR = 2026
+
 // 유형 구간. 실제 내역서를 돌려 본 뒤 이 값만 고친다. [a, b] = a 이하 | b 이하 | 그 초과
 export const RULES = {
   flatPct: 1, // 수익률 ±1% 이내는 본전

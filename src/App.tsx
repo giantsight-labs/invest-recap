@@ -2,8 +2,9 @@ import { type FormEvent, useEffect, useEffectEvent, useMemo, useRef, useState, u
 import { parseFile } from './brokers/index.ts'
 import Method from './Method.tsx'
 import Report from './Report.tsx'
-import { buildReport, overlap } from './report.ts'
-import { BROKER, type Parsed } from './schema.ts'
+import Slot from './Slot.tsx'
+import { buildReport, overlap, YEAR } from './report.ts'
+import { BROKER, type Parsed, type Trade } from './schema.ts'
 import Story from './Story.tsx'
 import { buildStory } from './story.ts'
 import Totals from './Totals.tsx'
@@ -12,6 +13,8 @@ import { verify } from './verify.ts'
 import type { WorkerRequest, WorkerResponse } from './worker.ts'
 
 type Item = { id: number; name: string; bytes: Uint8Array; result?: WorkerResponse; parsed?: Parsed | null }
+
+const inYear = (t: Trade) => t.tradeDate.startsWith(`${YEAR}-`)
 
 // 모르는 양식에서 뽑은 글자. 무엇이 들어 있었는지 확인할 때만 펼쳐 본다.
 function rawText(r: WorkerResponse): string {
@@ -44,14 +47,20 @@ function Result({ result, parsed }: { result: WorkerResponse; parsed?: Parsed | 
       </>
     )
 
-  const rows = parsed.trades.map((t) => ({ t, v: verify(t) }))
+  const rows = parsed.trades.filter(inYear).map((t) => ({ t, v: verify(t) }))
+  const before = parsed.trades.length - rows.length
   const count = (status: keyof typeof STATUS) => rows.filter((r) => r.v.status === status).length
   const fails = count('FAIL')
   const skips = count('SKIP')
   return (
     <>
       <p>
-        {rows[0] ? `${BROKER[rows[0].t.broker]} · 거래 ${rows.length}건을 읽었어요.` : '이 파일에서 읽은 거래가 없어요.'}
+        {rows[0]
+          ? `${BROKER[rows[0].t.broker]} · ${YEAR}년 거래 ${rows.length}건을 읽었어요.`
+          : before
+            ? `이 파일에는 ${YEAR}년 거래가 없어요.`
+            : '이 파일에서 읽은 거래가 없어요.'}
+        {before > 0 && ` 다른 해 거래 ${before}건은 ${YEAR}년에 판 주식의 원가를 계산하는 데만 써요.`}
         {fails > 0 && <strong> 금액이 맞지 않는 거래가 {fails}건 있어요.</strong>}
       </p>
       {rows.length > 0 && (
@@ -136,7 +145,6 @@ export default function App() {
   const password = useRef('')
   const [items, setItems] = useState<Item[]>([])
   const [tried, setTried] = useState(false)
-  const [year, setYear] = useState<number>()
   const [dragging, setDragging] = useState(false)
 
   function post(item: Item) {
@@ -237,20 +245,20 @@ export default function App() {
     password.current = ''
     setItems([])
     setTried(false)
-    setYear(undefined)
   }
 
   const locked = items.some((it) => it.result?.kind === 'need-password')
   // 파기(setItems([]))하면 보고서도 함께 사라진다.
   const files = useMemo(() => items.flatMap((it) => (it.parsed ? [it.parsed.trades] : [])), [items])
-  const report = useMemo(() => buildReport(files, { year }), [files, year])
-  const totals = useMemo(() => buildTotals(files), [files])
-  // 연말결산은 한 해를 본다. 보고서에서 고른 해가 없으면 거래가 있는 마지막 해.
-  const story = useMemo(() => {
-    const r = report && buildReport(files, { year: year ?? Math.max(...report.coverage.years) })
-    return r && buildStory(r)
-  }, [files, report, year])
-  const ready = totals.stocks.length > 0 || report !== null
+  // 2026년 매매가 없으면 buildReport가 전체 기간으로 돌아가므로 보고서를 만들지 않는다.
+  const report = useMemo(() => {
+    const r = buildReport(files, { year: YEAR })
+    return r?.coverage.year === YEAR ? r : null
+  }, [files])
+  const totals = useMemo(() => buildTotals(files, `${YEAR}-01-01`), [files])
+  // 연말결산 스토리도 같은 2026년 보고서로 만든다.
+  const story = useMemo(() => report && buildStory(report), [report])
+  const ready = report !== null
   const pending = items.some((it) => !it.result)
   // 거래처럼 여러 파일에 겹친 것은 한 번만 센다. 쪽 번호는 파일마다 달라서 원문 줄만 비교한다.
   const unparsed = useMemo(
@@ -271,7 +279,7 @@ export default function App() {
         {!ready && (
           <article>
             <h2>아직 볼 보고서가 없어요</h2>
-            <p>거래내역서를 먼저 넣어 주세요. 파일을 어디에도 저장하지 않아서 새로고침하면 다시 넣어야 해요.</p>
+            <p>{YEAR}년 거래가 담긴 거래내역서를 먼저 넣어 주세요. 파일을 어디에도 저장하지 않아서 새로고침하면 다시 넣어야 해요.</p>
             <a href="#" role="button">
               파일 넣으러 가기
             </a>
@@ -288,8 +296,8 @@ export default function App() {
             ]}
           />
         )}
-        {report && <Report report={report} unparsed={unparsed} onYear={setYear} />}
-        {totals.stocks.length > 0 && <Totals totals={totals} />}
+        {report && <Report report={report} unparsed={unparsed} />}
+        {report && totals.stocks.length > 0 && <Totals totals={totals} />}
       </main>
     )
 
@@ -316,12 +324,14 @@ export default function App() {
           />
           <strong>{dragging ? '여기에 놓으세요' : items.length ? '거래내역서 더 넣기' : '거래내역서 넣기'}</strong>
           <span className="muted">눌러서 고르거나 끌어다 놓으세요. 여러 개도 돼요.</span>
-          <span className="muted">{BROKERS} PDF</span>
+          <span className="muted">{BROKERS} PDF · {YEAR}년 결산이에요. 2025년에 산 주식을 팔았다면 2025년 내역서도 같이 넣어 주세요</span>
         </label>
+        {items.length === 0 && <Slot label="증권사별 내역서 받는 법 (토스 · 키움 · 메리츠 앱 화면 2~3컷)" width="100%" ratio="16 / 5" />}
 
         {locked && (
           <form onSubmit={retry}>
             <label htmlFor="password">PDF 비밀번호 (보통 생년월일 6자리)</label>
+            <Slot label="비밀번호 안내가 적힌 내역서 화면" width="14rem" ratio="16 / 9" />
             <fieldset role="group">
               <input id="password" name="password" type="password" inputMode="numeric" autoComplete="off" autoFocus required />
               <button type="submit">열기</button>
@@ -343,6 +353,8 @@ export default function App() {
           </div>
         )}
       </article>
+
+      {items.length === 0 && <Slot label="예시 보고서 미리보기 (가짜 데이터로 만든 표지 · 성향 카드)" width="22rem" ratio="4 / 5" />}
 
       {items.map((it) => (
         <article key={it.id} className="file">
