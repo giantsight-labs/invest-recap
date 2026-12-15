@@ -1,0 +1,353 @@
+/* 연말결산 스토리. 테마는 나중에 바꿀 예정이라 색·글자 크기는 아래 변수에만 둔다.
+   강조색은 손익 빨강·파랑과 겹치지 않게 고른다. */
+.story {
+  --s-bg: #0c0c10;
+  --s-fg: #f4f4f5;
+  --s-muted: #c3c3cf;
+  --s-line: #ffffff2e;
+  --s-accent: #c8f560;
+  --s-accent-light: #efffb0;
+  --s-accent-dark: #8fb53a;
+  --s-accent-ink: #3d5a0c;
+  --s-glow-1: #7b5cff;
+  --s-glow-2: #5ce0ff;
+  --s-card: linear-gradient(160deg, #22222b, #121217);
+  --s-big: clamp(3.5rem, 18vw, 6rem);
+  --s-text: clamp(2rem, 9vw, 3rem); /* 종목 이름처럼 긴 글자 */
+  --s-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.story {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  overflow: hidden;
+  background: var(--s-bg);
+  color: var(--s-fg);
+}
+/* Pico의 버튼·제목·문단 모양을 걷어 낸다 */
+.story button {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+.story h1,
+.story p {
+  margin: 0;
+  color: inherit;
+}
+.story :focus-visible {
+  outline: 2px solid var(--s-accent);
+  outline-offset: 2px;
+}
+
+/* 배경 */
+.blob {
+  position: absolute;
+  z-index: -2;
+  width: 80vmin;
+  height: 80vmin;
+  border-radius: 50%;
+  filter: blur(12vmin);
+  animation: drift 9s ease-in-out infinite alternate;
+}
+.blob.one {
+  top: -30vmin;
+  left: -25vmin;
+  background: var(--s-glow-1);
+  opacity: 0.7;
+}
+.blob.two {
+  right: -30vmin;
+  bottom: -40vmin;
+  background: var(--s-accent);
+  opacity: 0.35;
+  animation-delay: -4s;
+}
+.blob.three {
+  top: 35%;
+  right: -55vmin;
+  background: var(--s-glow-2);
+  opacity: 0.25;
+  animation-delay: -7s;
+}
+.grain {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  opacity: 0.2;
+  mix-blend-mode: overlay;
+  pointer-events: none;
+}
+@keyframes drift {
+  to {
+    transform: translate(12vmin, 15vmin) scale(1.25);
+  }
+}
+
+/* 진행 막대와 닫기 */
+.story .top {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: min(100%, 30rem);
+  margin-inline: auto;
+  padding: 1rem 1.25rem;
+}
+.story .top a {
+  color: var(--s-fg);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+.bars {
+  flex: 1;
+  display: flex;
+  gap: 0.25rem;
+}
+.bars span {
+  flex: 1;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--s-line);
+}
+.bars span[data-on] {
+  background: var(--s-accent);
+}
+
+/* 화면 왼쪽을 누르면 이전, 나머지를 누르면 다음 */
+.story .go {
+  position: absolute;
+  inset-block: 0;
+  z-index: 1;
+}
+.story .prev {
+  left: 0;
+  width: 30%;
+}
+.story .next {
+  right: 0;
+  width: 70%;
+}
+.story .go:disabled {
+  cursor: default;
+}
+.story .go:focus-visible {
+  outline-offset: -4px;
+}
+
+/* 장면 */
+.slide {
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: min(100%, 30rem);
+  margin: 0;
+  padding: 1.5rem;
+  pointer-events: none; /* 글자 위를 눌러도 장면이 넘어간다 */
+}
+.slide > * {
+  animation: rise 0.7s var(--s-ease) backwards;
+}
+.slide > :nth-child(2) {
+  animation-delay: 0.12s;
+}
+.slide > :nth-child(3) {
+  animation-delay: 0.24s;
+}
+.slide > :nth-child(4) {
+  animation-delay: 0.36s;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(2rem);
+  }
+}
+.story .kicker {
+  color: var(--s-accent);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.slide h1 {
+  font-size: var(--s-big);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.slide h1[data-text] {
+  font-size: var(--s-text);
+  line-height: 1.15;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.slide .sub {
+  color: var(--s-muted);
+}
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* 도는 동전. 원판 다섯 장을 겹쳐 두께를 만든다 */
+.coin-stage {
+  align-self: flex-start; /* 소실점을 동전 한가운데에 둔다 */
+  perspective: 700px;
+  padding-block: 1rem;
+}
+.coin {
+  position: relative;
+  display: block;
+  width: 7rem;
+  height: 7rem;
+  transform-style: preserve-3d;
+  animation: spin 4.5s linear infinite;
+}
+.coin i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--s-accent-dark);
+}
+.coin i:nth-child(1) {
+  transform: translateZ(-4px);
+}
+.coin i:nth-child(2) {
+  transform: translateZ(-2px);
+}
+.coin i:nth-child(4) {
+  transform: translateZ(2px);
+}
+.coin i:nth-child(5) {
+  transform: translateZ(4px);
+}
+.coin .side {
+  display: grid;
+  place-items: center;
+  transform: translateZ(6px);
+  background: radial-gradient(circle at 35% 30%, var(--s-accent-light), var(--s-accent) 50%);
+  box-shadow: inset 0 0 0 6px var(--s-accent-dark);
+  color: var(--s-accent-ink);
+  font-size: 3.25rem;
+  font-style: normal;
+  font-weight: 900;
+  line-height: 1;
+}
+.coin .side.rear {
+  transform: translateZ(-6px) rotateY(180deg);
+}
+@keyframes spin {
+  from {
+    transform: rotateX(12deg) rotateY(0);
+  }
+  to {
+    transform: rotateX(12deg) rotateY(360deg);
+  }
+}
+
+/* 유형 카드: 포인터를 따라 기울고, 누르면 뒤집힌다 */
+.card-stage {
+  align-self: center;
+  perspective: 900px;
+  pointer-events: auto;
+}
+.story .card {
+  position: relative;
+  display: block;
+  width: min(70vw, 17rem);
+  aspect-ratio: 5 / 7;
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transform-style: preserve-3d;
+  transition: transform 0.5s var(--s-ease);
+}
+.story .card[aria-pressed='true'] {
+  transform: rotateX(var(--rx, 0deg)) rotateY(calc(var(--ry, 0deg) + 180deg));
+}
+.face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 1.5rem;
+  overflow: hidden;
+  border: 1px solid var(--s-line);
+  border-radius: 1.5rem;
+  background: var(--s-card);
+  backface-visibility: hidden;
+  isolation: isolate;
+}
+.face.rear {
+  justify-content: center;
+  gap: 1rem;
+  transform: rotateY(180deg);
+}
+.face strong {
+  color: var(--s-fg);
+  font-size: 2rem;
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  word-break: keep-all;
+}
+.face .ring {
+  position: absolute;
+  top: 1.5rem;
+  left: 1.5rem;
+  width: 6.5rem;
+  height: 6.5rem;
+  border: 14px solid var(--s-accent);
+  border-right-color: var(--s-glow-1);
+  border-radius: 50%;
+}
+.face .row {
+  display: flex;
+  justify-content: space-between;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--s-line);
+  color: var(--s-muted);
+  font-size: 0.875rem;
+}
+.face .row b {
+  color: var(--s-fg);
+}
+.foil {
+  position: absolute;
+  inset: 0;
+  z-index: -1; /* 글자 밑에서만 빛난다 */
+  background: linear-gradient(115deg, transparent 20%, var(--s-accent) 38%, var(--s-glow-1) 50%, var(--s-glow-2) 60%, transparent 78%);
+  background-position: var(--fx, 30%) var(--fy, 30%);
+  background-size: 250% 250%;
+  mix-blend-mode: screen;
+  opacity: 0.45;
+  pointer-events: none;
+}
+.slide[data-slide='type'] .sub {
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blob,
+  .coin,
+  .slide > * {
+    animation: none;
+  }
+  .story .card {
+    transition: none;
+  }
+}

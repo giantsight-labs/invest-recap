@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { buildReport } from '../src/report.ts'
+import type { Trade } from '../src/schema.ts'
+import { buildStory } from '../src/story.ts'
+
+let n = 0
+const t = (tradeDate: string, side: Trade['side'], qty: number, net: number, name = '가상주식'): Trade => ({
+  id: `t#${n++}`,
+  tradeDate,
+  broker: 'TOSS',
+  accountMasked: 'A',
+  ticker: name,
+  name,
+  side,
+  qty,
+  price: net / qty,
+  currency: 'USD',
+  grossAmount: net,
+  fee: 0,
+  tax: 0,
+  netAmount: net,
+  source: { file: 't', page: 1, row: n },
+})
+const story = (trades: Trade[]) => buildStory(buildReport([trades], { year: 2026 })!)
+
+test('값이 있는 장면만 순서대로 만든다', () => {
+  const s = story([
+    t('2026-01-05', 'BUY', 10, 1000),
+    t('2026-02-04', 'SELL', 10, 1200),
+    t('2026-02-14', 'BUY', 10, 1100),
+  ])
+  assert.deepEqual(s.map((x) => x.id), ['cover', 'return', 'best', 'hold', 'win', 'reentry', 'type'])
+  const big = Object.fromEntries(s.map((x) => [x.id, x.big]))
+  assert.equal(big.cover, '2026')
+  assert.equal(big.return, '+20.0%')
+  assert.equal(big.best, '가상주식')
+  assert.equal(big.win, '100%')
+  assert.equal(big.reentry, '1번')
+  for (const x of s) if (x.count) assert.equal(x.count.fmt(x.count.to), x.big, x.id)
+})
+
+test('손실만 있으면 번 종목 장면을 빼고, 팔지 않았으면 수익률·승률 장면을 뺀다', () => {
+  const loss = story([t('2026-01-05', 'BUY', 10, 1000), t('2026-02-04', 'SELL', 10, 900)])
+  assert.deepEqual(loss.map((x) => x.id), ['cover', 'return', 'hold', 'win', 'type'])
+  assert.equal(loss[1].big, '-10.0%')
+
+  const kept = story([t('2026-01-05', 'BUY', 10, 1000), t('2026-02-04', 'BUY', 1, 100, '다른주식')])
+  assert.deepEqual(kept.map((x) => x.id), ['cover', 'hold', 'type'])
+})

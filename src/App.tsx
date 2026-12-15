@@ -4,6 +4,8 @@ import Method from './Method.tsx'
 import Report from './Report.tsx'
 import { buildReport, overlap } from './report.ts'
 import { BROKER, type Parsed } from './schema.ts'
+import Story from './Story.tsx'
+import { buildStory } from './story.ts'
 import Totals from './Totals.tsx'
 import { buildTotals } from './totals.ts'
 import { verify } from './verify.ts'
@@ -243,6 +245,11 @@ export default function App() {
   const files = useMemo(() => items.flatMap((it) => (it.parsed ? [it.parsed.trades] : [])), [items])
   const report = useMemo(() => buildReport(files, { year }), [files, year])
   const totals = useMemo(() => buildTotals(files), [files])
+  // 연말결산은 한 해를 본다. 보고서에서 고른 해가 없으면 거래가 있는 마지막 해.
+  const story = useMemo(() => {
+    const r = report && buildReport(files, { year: year ?? Math.max(...report.coverage.years) })
+    return r && buildStory(r)
+  }, [files, report, year])
   const ready = totals.stocks.length > 0 || report !== null
   const pending = items.some((it) => !it.result)
   // 거래처럼 여러 파일에 겹친 것은 한 번만 센다. 쪽 번호는 파일마다 달라서 원문 줄만 비교한다.
@@ -251,11 +258,14 @@ export default function App() {
     [items],
   )
 
-  if (page === '#report')
+  if (page === '#story' && story) return <Story slides={story} />
+
+  if (page === '#report' || page === '#story')
     return (
       <main className="container">
         <nav>
           <a href="#">← 파일 넣기</a>
+          {story && <a href="#story">연말결산 보기</a>}
           <Method />
         </nav>
         {!ready && (
