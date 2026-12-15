@@ -2,10 +2,14 @@ import { useState } from 'react'
 import Chart, { type Point, Spark } from './Chart.tsx'
 import { DASH, money, tone } from './format.ts'
 import { type Close, type OpenLot, type Perf, type Report as R, RULES } from './report.ts'
+import Slot from './Slot.tsx'
 
 const days = (n?: number) => (n === undefined ? DASH : `${Math.round(n)}일`)
 const ratio = (n?: number) => (n === undefined ? DASH : `${(n * 100).toFixed(1)}%`) // 0~1 비율
 const signed = (n?: number) => (n === undefined ? DASH : `${n > 0 ? '+' : ''}${n.toFixed(1)}%`)
+
+// 기억에 남는 거래 배지. records와 같은 순서
+const BADGES = ['트로피', '비구름', '모래시계', '스톱워치', '새싹']
 
 const REENTRIES = 3 // 발견 묶음에 "다 판 뒤 다시 산" 문장을 넣는 최소 횟수
 const TOP = 10 // 종목이 이보다 많으면 앞(가장 많이 번)과 뒤(가장 많이 잃은) 절반씩만 먼저 보여 준다
@@ -245,6 +249,7 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
     <article className="report">
       {/* 표지: 연도 숫자를 크게 두고, 그 아래 한 해의 범위를 적는다 */}
       <header className="cover">
+        <Slot label={`성향 캐릭터: ${axes.find((a) => a.axis === '보유 기간')?.label ?? '기본'}`} width="10rem" />
         <p className="year" aria-hidden="true">
           {c.year ?? (c.from.slice(0, 4) === c.to.slice(0, 4) ? c.from.slice(0, 4) : `${c.from.slice(0, 4)}–${c.to.slice(2, 4)}`)}
         </p>
@@ -253,6 +258,7 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
         <p>
           {c.from} ~ {c.to} · 계좌 {c.accounts}개 · 거래 {c.trades}건
         </p>
+        <Slot label="공유 카드 저장 버튼" width="12rem" ratio="4" />
       </header>
 
       {/* 숫자 하나가 주인공: 실현손익을 가장 크게 */}
@@ -315,6 +321,7 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
         <ul className="traits">
           {axes.map((a) => (
             <li key={a.axis} data-empty={!a.label || undefined}>
+              <Slot label={a.label ?? '?'} width="2.5rem" />
               <small>{a.axis}</small>
               <strong>{a.label ?? '아직 몰라요'}</strong>
               <span>{a.label ? MEANING[a.label] : '판단하기에 거래가 부족해요'}</span>
@@ -377,8 +384,9 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
       <section>
         <h3>기억에 남는 거래</h3>
         <ul className="records">
-          {records.map(([k, r, v, t]) => (
+          {records.map(([k, r, v, t], i) => (
             <li key={k}>
+              <Slot label={BADGES[i]} width="2.5rem" />
               <small>{k}</small>
               <strong>{trade(r)?.name ?? DASH}</strong>
               <b className={t}>{r ? v : DASH}</b>
@@ -568,6 +576,7 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
         </p>
       </details>
 
+      <Slot label="공유 카드 저장 버튼" width="12rem" ratio="4" />
     </article>
   )
 }

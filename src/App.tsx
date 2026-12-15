@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useEffectEvent, useMemo, useRef, useState, u
 import { parseFile } from './brokers/index.ts'
 import Method from './Method.tsx'
 import Report from './Report.tsx'
+import Slot from './Slot.tsx'
 import { buildReport, overlap, YEAR } from './report.ts'
 import { BROKER, type Parsed, type Trade } from './schema.ts'
 import Totals from './Totals.tsx'
@@ -318,10 +319,12 @@ export default function App() {
           <span className="muted">눌러서 고르거나 끌어다 놓으세요. 여러 개도 돼요.</span>
           <span className="muted">{BROKERS} PDF · {YEAR}년 결산이에요. 2025년에 산 주식을 팔았다면 2025년 내역서도 같이 넣어 주세요</span>
         </label>
+        {items.length === 0 && <Slot label="증권사별 내역서 받는 법 (토스 · 키움 · 메리츠 앱 화면 2~3컷)" width="100%" ratio="16 / 5" />}
 
         {locked && (
           <form onSubmit={retry}>
             <label htmlFor="password">PDF 비밀번호 (보통 생년월일 6자리)</label>
+            <Slot label="비밀번호 안내가 적힌 내역서 화면" width="14rem" ratio="16 / 9" />
             <fieldset role="group">
               <input id="password" name="password" type="password" inputMode="numeric" autoComplete="off" autoFocus required />
               <button type="submit">열기</button>
@@ -344,6 +347,7 @@ export default function App() {
         )}
       </article>
 
+      {items.length === 0 && <Slot label="예시 보고서 미리보기 (가짜 데이터로 만든 표지 · 성향 카드)" width="22rem" ratio="4 / 5" />}
 
       {items.map((it) => (
         <article key={it.id} className="file">

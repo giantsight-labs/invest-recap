@@ -508,7 +508,7 @@ article:not(.report) td:nth-child(-n + 4) {
   list-style: none;
 }
 
-.records small:first-child {
+.records small:first-of-type {
   color: var(--pico-muted-color);
   font-size: 0.8125rem;
 }
@@ -824,4 +824,21 @@ button.method-open {
 
 .method table {
   font-size: 0.875rem;
+}
+
+/* 이미지 자리 (Slot.tsx). 개발 화면에서만 보인다 */
+.slot {
+  display: grid;
+  flex: none;
+  place-items: center;
+  max-width: 100%;
+  margin-bottom: 0.5rem;
+  padding: 0.25rem;
+  overflow: hidden;
+  border: 1px dashed var(--pico-muted-color);
+  border-radius: 0.5rem;
+  color: var(--pico-muted-color);
+  font-size: 0.6875rem;
+  line-height: 1.2;
+  text-align: center;
 }
