@@ -2,7 +2,7 @@ import { type FormEvent, useEffect, useEffectEvent, useMemo, useRef, useState, u
 import { type Parsed, parseFile } from './parse.ts'
 import Method from './Method.tsx'
 import Report from './Report.tsx'
-import { buildReport } from './report.ts'
+import { buildReport, overlap } from './report.ts'
 import { BROKER } from './schema.ts'
 import Totals from './Totals.tsx'
 import { buildTotals } from './totals.ts'
@@ -240,7 +240,11 @@ export default function App() {
   const totals = useMemo(() => buildTotals(files), [files])
   const ready = totals.stocks.length > 0 || report !== null
   const pending = items.some((it) => !it.result)
-  const unparsed = items.reduce((n, it) => n + (it.parsed?.unparsed.length ?? 0), 0)
+  // 거래처럼 여러 파일에 겹친 것은 한 번만 센다. 쪽 번호는 파일마다 달라서 원문 줄만 비교한다.
+  const unparsed = useMemo(
+    () => overlap(items.flatMap((it) => (it.parsed ? [it.parsed.unparsed] : [])), (u) => u.lines.join('\n')).kept.length,
+    [items],
+  )
 
   if (page === '#report')
     return (
