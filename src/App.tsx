@@ -1,9 +1,9 @@
 import { type FormEvent, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { type Parsed, parseFile } from './parse.ts'
+import { parseFile } from './brokers/index.ts'
 import Method from './Method.tsx'
 import Report from './Report.tsx'
 import { buildReport, overlap } from './report.ts'
-import { BROKER } from './schema.ts'
+import { BROKER, type Parsed } from './schema.ts'
 import Totals from './Totals.tsx'
 import { buildTotals } from './totals.ts'
 import { verify } from './verify.ts'
@@ -152,7 +152,7 @@ export default function App() {
                   // 원본 바이트는 비밀번호를 다시 넣을 때만 쓴다. 그 밖의 결과면 놓아 준다.
                   bytes: r.kind === 'need-password' ? it.bytes : new Uint8Array(),
                   result: r,
-                  parsed: r.kind === 'pdf' ? parseFile(r, it.name) : null,
+                  parsed: r.kind === 'pdf' ? parseFile(r.pages, it.name) : null,
                 }
               : it,
           ),

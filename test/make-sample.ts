@@ -70,7 +70,7 @@ const fmt = (n: number, min: number, max: number) =>
 const qtyText = (n: number) => fmt(n, 0, 6)
 const usdText = (n: number) => `($${NBSP}${fmt(n, 2, 6)})`
 
-// 거래 한 줄의 원화 10칸과 달러 7칸 (src/toss.ts의 열 순서).
+// 거래 한 줄의 원화 10칸과 달러 7칸 (src/brokers/toss.ts의 열 순서).
 function cells(rows: Row[]) {
   const held: Record<string, number> = { ...PRIOR }
   let cash = START_CASH

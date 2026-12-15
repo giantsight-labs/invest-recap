@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import type { Line } from '../src/extract.ts'
-import type { Trade } from '../src/schema.ts'
-import { isToss, parseToss } from '../src/toss.ts'
+import type { Line, Trade } from '../src/schema.ts'
+import { isToss, parseToss } from '../src/brokers/toss.ts'
 import { verify } from '../src/verify.ts'
 
 // 좌표와 줄 구조는 실제 토스증권 달러 거래내역서를 따르고, 성명·계좌·종목·금액은 가상이다.

@@ -1,9 +1,5 @@
 // 토스증권 거래내역서(달러 주식거래) → Trade[]. 실제 파일 1개(2025년, 6쪽, 69건)로 확인한 양식만 다룬다.
-import type { Line } from './extract.ts'
-import type { Trade } from './schema.ts'
-
-// 숫자 개수가 맞지 않아 값을 추측하지 않고 돌려주는 거래.
-export type Unparsed = { page: number; lines: string[] }
+import { type Line, maskAccount, type Parsed, type Trade, type Unparsed } from '../schema.ts'
 
 // 열 경계(x). 거래일자 57, 거래구분 108, 종목명 173, 숫자 297 이상에서 시작한다.
 const SIDE_X = 100
@@ -31,18 +27,13 @@ export function isToss(pages: Line[][]): boolean {
   return texts.has('거래내역서') && texts.has('변제/연체합')
 }
 
-export function maskAccount(account: string): string {
-  // 앞 3자리와 끝 2자리만 남긴다: 123-45-678989 → 123-**-****89
-  return account.replace(/\d/g, (d, i: number) => (i < 3 || i >= account.length - 2 ? d : '*'))
-}
-
 function findAccount(pages: Line[][]): string {
   const first = pages[0] ?? []
   const i = first.findIndex((l) => clean(l.text) === '계좌 번호')
   return i < 0 ? '' : maskAccount(clean(first[i + 1]?.text ?? ''))
 }
 
-export function parseToss(pages: Line[][], file: string): { trades: Trade[]; unparsed: Unparsed[] } {
+export function parseToss(pages: Line[][], file: string): Parsed {
   const trades: Trade[] = []
   const unparsed: Unparsed[] = []
   const accountMasked = findAccount(pages)

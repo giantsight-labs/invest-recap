@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import type { Line } from '../src/extract.ts'
-import { isKiwoom } from '../src/kiwoom.ts'
-import { isMeritz, parseMeritz } from '../src/meritz.ts'
-import { parseFile } from '../src/parse.ts'
-import type { Trade } from '../src/schema.ts'
+import { isKiwoom } from '../src/brokers/kiwoom.ts'
+import { isMeritz, parseMeritz } from '../src/brokers/meritz.ts'
+import { parseFile } from '../src/brokers/index.ts'
+import type { Line, Trade } from '../src/schema.ts'
 import { stockKeys } from '../src/stock.ts'
-import { isToss } from '../src/toss.ts'
+import { isToss } from '../src/brokers/toss.ts'
 import { verify } from '../src/verify.ts'
 
 // 좌표와 줄 구조는 실제 메리츠증권 거래내역 증명서를 따르고, 성명·계좌·종목·금액은 가상이다.
@@ -51,7 +50,7 @@ test('매매와 배당을 Trade로 바꾸고, 모르는 적요와 짝 없는 입
 })
 
 test('매매와 배당은 반영금액으로 검산을 통과한다', () => {
-  const { trades } = parseFile({ kind: 'pdf', pages }, FILE)!
+  const { trades } = parseFile(pages, FILE)!
   assert.deepEqual(trades.map((t) => verify(t).status), ['PASS', 'PASS', 'PASS', 'PASS'])
 })
 
