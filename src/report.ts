@@ -173,18 +173,29 @@ function extreme<T>(xs: T[], value: (x: T) => number | undefined, sign: 1 | -1):
   return best
 }
 
-export function dedupe(files: Trade[][]): { trades: Trade[]; duplicates: number } {
-  const seen = new Set<string>()
-  const trades: Trade[] = []
-  let duplicates = 0
+// 여러 파일에 겹친 항목을 뺀다. 한 파일 안의 같은 키는 실제로 두 번 체결된 거래일 수 있어서,
+// 키마다 앞선 파일 중 한 파일에 가장 많이 나온 횟수까지만 뺀다. 앞 파일에 1건, 뒤 파일에 2건이면 2건이 남는다.
+export function overlap<T>(files: T[][], key: (x: T) => string): { kept: T[]; dropped: T[] } {
+  const seen = new Map<string, number>()
+  const kept: T[] = []
+  const dropped: T[] = []
   for (const file of files) {
-    const keys = file.map((t) =>
-      [t.broker, t.accountMasked, t.tradeDate, t.ticker ?? t.name, t.side, t.qty, t.netAmount, t.balanceQty].join('|'),
-    )
-    // 앞선 파일에 있던 거래만 뺀다. 한 파일 안의 같은 키는 실제로 두 번 체결된 거래일 수 있다.
-    file.forEach((t, i) => (seen.has(keys[i]) ? duplicates++ : trades.push(t)))
-    keys.forEach((k) => seen.add(k))
+    const count = new Map<string, number>()
+    for (const x of file) {
+      const k = key(x)
+      const n = (count.get(k) ?? 0) + 1
+      count.set(k, n)
+      ;(n <= (seen.get(k) ?? 0) ? dropped : kept).push(x)
+    }
+    for (const [k, n] of count) seen.set(k, Math.max(n, seen.get(k) ?? 0))
   }
+  return { kept, dropped }
+}
+
+export function dedupe(files: Trade[][]): { trades: Trade[]; duplicates: Trade[] } {
+  const { kept: trades, dropped: duplicates } = overlap(files, (t) =>
+    [t.broker, t.accountMasked, t.tradeDate, t.ticker ?? t.name, t.side, t.qty, t.netAmount, t.balanceQty].join('|'),
+  )
   trades.sort((a, b) => a.tradeDate.localeCompare(b.tradeDate)) // 안정 정렬: 같은 날은 파일·행 순서 유지
   return { trades, duplicates }
 }
@@ -591,7 +602,7 @@ export function buildReport(files: Trade[][], options: { year?: number } = {}): 
       to: deals.at(-1)!.tradeDate,
       accounts: new Set(deals.map((t) => `${t.broker}|${t.accountMasked}`)).size,
       trades: trades.length,
-      duplicates,
+      duplicates: (year === undefined ? duplicates : duplicates.filter((t) => t.tradeDate.startsWith(`${year}-`))).length,
       sells: deals.filter((t) => t.side === 'SELL').length,
       analyzed: m.closes.filter((c) => c.holdDays !== undefined).length,
       excluded: m.excluded,

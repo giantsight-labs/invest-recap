@@ -77,14 +77,30 @@ test('6 파일 간 중복', () => {
   const a = t('01-01', 'BUY', 1, 100)
   const r = dedupe([[a], [{ ...a, id: 'other#1' }]])
   assert.equal(r.trades.length, 1)
-  assert.equal(r.duplicates, 1)
+  assert.equal(r.duplicates.length, 1)
+})
+
+test('6-1 뒤 파일에 같은 거래가 더 많음: 많은 쪽만큼 남긴다', () => {
+  const a = t('01-01', 'BUY', 1, 100)
+  assert.deepEqual(
+    [dedupe([[a], [a, a]]), dedupe([[a, a], [a]]), dedupe([[a, a], [a, a]])].map((r) => [r.trades.length, r.duplicates.length]),
+    [[2, 1], [2, 1], [2, 2]],
+  )
+})
+
+test('6-2 연도를 고르면 그해에 겹친 거래만 센다', () => {
+  const a = t('2024-01-02', 'BUY', 1, 100)
+  const b = t('2025-01-02', 'BUY', 1, 100)
+  assert.equal(buildReport([[a, b], [b]], { year: 2024 })!.coverage.duplicates, 0)
+  assert.equal(buildReport([[a, b], [b]], { year: 2025 })!.coverage.duplicates, 1)
+  assert.equal(buildReport([[a, b], [b]])!.coverage.duplicates, 1)
 })
 
 test('7 파일 안의 동일 거래', () => {
   const a = t('01-01', 'BUY', 1, 100)
   const r = dedupe([[a, { ...a, id: 'same#2' }]])
   assert.equal(r.trades.length, 2)
-  assert.equal(r.duplicates, 0)
+  assert.equal(r.duplicates.length, 0)
 })
 
 test('8 두 계좌의 같은 종목', () => {
