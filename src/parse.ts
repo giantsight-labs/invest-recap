@@ -1,10 +1,8 @@
 import type { Extracted } from './extract.ts'
 import { isKiwoom, parseKiwoom } from './kiwoom.ts'
 import { isMeritz, parseMeritz } from './meritz.ts'
-import type { Trade } from './schema.ts'
-import { isToss, parseToss, type Unparsed } from './toss.ts'
-
-export type Parsed = { trades: Trade[]; unparsed: Unparsed[] }
+import type { Parsed } from './schema.ts'
+import { isToss, parseToss } from './toss.ts'
 
 // 자기 양식이 아니면 null을 돌려준다. 증권사 추가 = 파서 파일 하나 + 여기 한 줄.
 const PARSERS: ((x: Extracted, file: string) => Parsed | null)[] = [

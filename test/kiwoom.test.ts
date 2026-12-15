@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import type { Line } from '../src/extract.ts'
 import { isKiwoom, parseKiwoom } from '../src/kiwoom.ts'
 import { parseFile } from '../src/parse.ts'
-import type { Trade } from '../src/schema.ts'
+import type { Line, Trade } from '../src/schema.ts'
 import { isToss } from '../src/toss.ts'
 import { verify } from '../src/verify.ts'
 

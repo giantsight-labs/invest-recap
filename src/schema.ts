@@ -26,4 +26,18 @@ export type Trade = {
 // 검산 결과는 저장하지 않고 verify()로 매번 계산한다 (인라인 수정 후 값이 어긋나지 않게).
 export type Verify = { status: 'PASS' | 'FAIL' | 'SKIP'; diff: number }
 
+// PDF 한 쪽의 텍스트 한 줄과 그 좌표. 파서가 MuPDF를 올리는 extract.ts에 기대지 않게 여기에 둔다.
+export type Line = { x: number; y: number; w: number; h: number; text: string }
+
+// 숫자 개수가 맞지 않아 값을 추측하지 않고 돌려주는 거래.
+export type Unparsed = { page: number; lines: string[] }
+
+// 파서의 반환 값.
+export type Parsed = { trades: Trade[]; unparsed: Unparsed[] }
+
+export function maskAccount(account: string): string {
+  // 앞 3자리와 끝 2자리만 남긴다: 123-45-678989 → 123-**-****89
+  return account.replace(/\d/g, (d, i: number) => (i < 3 || i >= account.length - 2 ? d : '*'))
+}
+
 export const BROKER: Record<Trade['broker'], string> = { TOSS: '토스증권', KIWOOM: '키움증권', MERITZ: '메리츠증권' }

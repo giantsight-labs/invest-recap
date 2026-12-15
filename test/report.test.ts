@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import type { Line } from '../src/extract.ts'
 import { buildReport, dedupe, match, metrics } from '../src/report.ts'
-import type { Trade } from '../src/schema.ts'
+import type { Line, Trade } from '../src/schema.ts'
 import { parseToss } from '../src/toss.ts'
 
 let n = 0

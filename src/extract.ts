@@ -1,7 +1,6 @@
 // 파일 바이트 → 원시 텍스트 추출. DOM을 쓰지 않으므로 Worker와 Node 양쪽에서 돈다.
 import * as mupdf from 'mupdf'
-
-export type Line = { x: number; y: number; w: number; h: number; text: string }
+import type { Line } from './schema.ts'
 
 export type Extracted =
   | { kind: 'pdf'; pages: Line[][] }
