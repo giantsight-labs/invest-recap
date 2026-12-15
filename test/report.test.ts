@@ -481,3 +481,15 @@ test('32 연도를 고르면 새 지표는 그해 거래만 본다', () => {
   assert.deepEqual(all.dividends, [{ currency: 'USD', net: 7 }])
   close(all.leverage.x3, 3000 / 3200)
 })
+
+test('33 통화 섞임', () => {
+  const usd = ['01-01', '02-01', '03-01', '04-01', '05-01', '06-01'].map((d) => t(d, 'BUY', 1, 100))
+  const one = buildReport([usd])!
+  assert.equal(one.metrics.mixed, false)
+  assert.equal(one.axes.find((a) => a.axis === '보유 기간')?.label, '모으기')
+  const r = buildReport([[...usd, t('07-01', 'BUY', 1, 100000, { ticker: 'K', currency: 'KRW' })]])!
+  assert.equal(r.metrics.mixed, true)
+  assert.equal(r.metrics.heldRatio, 1) // 산 것을 모두 들고 있지만
+  assert.notEqual(r.axes.find((a) => a.axis === '보유 기간')?.label, '모으기')
+  assert.equal(r.axes.find((a) => a.axis === '집중도')?.label, undefined)
+})

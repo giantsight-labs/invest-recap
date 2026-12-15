@@ -110,7 +110,8 @@ export default function Report({
       undefined,
     ]),
     ...x.dividends.map((d): [string, string, string | undefined] => [`받은 배당금 (${d.currency})`, money(d.net, d.currency), undefined]),
-    ['거래 금액 중 비용', `${(x.feeRatio * 100).toFixed(2)}%`, undefined],
+    // 통화가 섞이면 통화 구분 없이 더한 금액·비중은 뺀다 (x.mixed).
+    ...(x.mixed ? [] : ([['거래 금액 중 비용', `${(x.feeRatio * 100).toFixed(2)}%`, undefined]] as [string, string, undefined][])),
     ...(x.buyFx !== undefined
       ? ([['살 때 · 팔 때 평균 환율', `${x.buyFx.toFixed(1)}원 · ${x.sellFx ? `${x.sellFx.toFixed(1)}원` : DASH}`, undefined]] as [
           string,
@@ -153,21 +154,21 @@ export default function Report({
       '다 판 뒤 다시 산 횟수',
       x.reentries ? `${x.reentries}회 · 보통 ${days(x.reentryGap)} 뒤 · 판 값보다 ${signed(x.reentryDiffPct)}에 다시 삼` : '0회',
     ],
-    ['산 금액 중 아직 들고 있는 비율', ratio(x.heldRatio)],
+    ...(x.mixed ? [] : ([['산 금액 중 아직 들고 있는 비율', ratio(x.heldRatio)]] as [string, string][])),
     ['아직 들고 있는 주식의 보통 보유 기간', days(x.openMedian)],
-    ['상위 3종목에 쓴 돈의 비중', ratio(x.top3Share)],
+    ...(x.mixed ? [] : ([['상위 3종목에 쓴 돈의 비중', ratio(x.top3Share)]] as [string, string][])),
     ['가장 바빴던 달', x.busiest ? `${x.busiest.month} · ${x.busiest.trades}번` : DASH],
   ]
 
   // 무엇을 샀나: [항목, 값, 그 아래 적을 종목 이름]. 매수가 없으면 비중 줄은 뺀다.
   const bought: [string, string, string[]?][] = [
-    ...(x.buys
+    ...(x.buys && !x.mixed
       ? ([
           ['산 돈 중 ETF 비중', ratio(x.etf.share), x.etf.names],
           ['산 돈 중 2배 · 3배 레버리지 비중', `2배 ${ratio(x.leverage.x2)} · 3배 ${ratio(x.leverage.x3)}`, x.leverage.names],
         ] as [string, string, string[]][])
       : []),
-    ...(x.avgBuy !== undefined ? ([['한 번 살 때 평균 금액', money(x.avgBuy, x.currency)]] as [string, string][]) : []),
+    ...(x.avgBuy !== undefined && !x.mixed ? ([['한 번 살 때 평균 금액', money(x.avgBuy, x.currency)]] as [string, string][]) : []),
   ]
   const levRows: [string, number, Perf][] | undefined = x.byLeverage && [
     ['레버리지 상품', x.byLeverage[0].closes, x.byLeverage[0]],
@@ -417,6 +418,7 @@ export default function Report({
           </>
         )}
         <p className="muted">종목 이름으로 ETF와 레버리지 상품을 가려냈어요. 이름에 표시가 없는 상품은 빠져 있을 수 있어요.</p>
+        {x.mixed && <p className="muted">원화와 달러 거래가 섞여 있어 금액을 합친 숫자는 뺐어요.</p>}
       </section>
 
       <details>
@@ -474,7 +476,7 @@ export default function Report({
         <h4>월별 매매</h4>
         <div className="scroll">
           <table>
-            <Head cols={['달', '산 횟수', '판 횟수', '', '산 금액', '판 금액', '산 금액 − 판 금액']} />
+            <Head cols={['달', '산 횟수', '판 횟수', '', ...(x.mixed ? [] : ['산 금액', '판 금액', '산 금액 − 판 금액'])]} />
             <tbody>
               {x.byMonth.map((b) => (
                 <tr key={b.month}>
@@ -484,9 +486,13 @@ export default function Report({
                   <td>
                     <meter min={0} max={max} value={b.buys + b.sells} aria-label={`${b.month} 매매 ${b.buys + b.sells}회`} />
                   </td>
-                  <td>{money(b.buy, x.currency)}</td>
-                  <td>{money(b.sell, x.currency)}</td>
-                  <td>{money(b.netBuy, x.currency)}</td>
+                  {!x.mixed && (
+                    <>
+                      <td>{money(b.buy, x.currency)}</td>
+                      <td>{money(b.sell, x.currency)}</td>
+                      <td>{money(b.netBuy, x.currency)}</td>
+                    </>
+                  )}
                 </tr>
               ))}
             </tbody>
