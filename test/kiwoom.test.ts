@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { isKiwoom, parseKiwoom } from '../src/kiwoom.ts'
-import { parseFile } from '../src/parse.ts'
+import { isKiwoom, parseKiwoom } from '../src/brokers/kiwoom.ts'
+import { parseFile } from '../src/brokers/index.ts'
 import type { Line, Trade } from '../src/schema.ts'
-import { isToss } from '../src/toss.ts'
+import { isToss } from '../src/brokers/toss.ts'
 import { verify } from '../src/verify.ts'
 
 // 좌표와 줄 구조는 실제 키움증권 잔고 및 거래 명세서를 따르고, 성명·계좌·종목·금액은 가상이다.
@@ -46,6 +46,6 @@ test('거래를 Trade로 바꾸고, 숫자가 모자란 거래는 미해석으�
 })
 
 test('매매와 배당은 검산을 통과한다', () => {
-  const { trades } = parseFile({ kind: 'pdf', pages }, FILE)!
+  const { trades } = parseFile(pages, FILE)!
   assert.deepEqual(trades.map((t) => verify(t).status), ['PASS', 'PASS', 'PASS', 'PASS', 'SKIP'])
 })

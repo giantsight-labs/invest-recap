@@ -1,5 +1,5 @@
 // 메리츠증권 "거래내역 증명서"(국문 PDF) → Trade[]. 실제 파일 1개(2026년, 77쪽, 607건, 미국 주식만)로 확인한 양식만 다룬다.
-import { type Line, maskAccount, type Parsed, type Trade, type Unparsed } from './schema.ts'
+import { type Line, maskAccount, type Parsed, type Trade, type Unparsed } from '../schema.ts'
 
 // 한 거래는 두 줄이다. 윗줄은 거래일자(x 27)로 시작하고, 아랫줄은 16~19pt 아래, 다음 거래는 33pt 아래다.
 const DATE_X = 60

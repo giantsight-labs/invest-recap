@@ -1,5 +1,5 @@
 // 토스증권 거래내역서(달러 주식거래) → Trade[]. 실제 파일 1개(2025년, 6쪽, 69건)로 확인한 양식만 다룬다.
-import { type Line, maskAccount, type Parsed, type Trade, type Unparsed } from './schema.ts'
+import { type Line, maskAccount, type Parsed, type Trade, type Unparsed } from '../schema.ts'
 
 // 열 경계(x). 거래일자 57, 거래구분 108, 종목명 173, 숫자 297 이상에서 시작한다.
 const SIDE_X = 100

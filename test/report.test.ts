@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { buildReport, dedupe, match, metrics } from '../src/report.ts'
 import type { Line, Trade } from '../src/schema.ts'
-import { parseToss } from '../src/toss.ts'
+import { parseToss } from '../src/brokers/toss.ts'
 
 let n = 0
 // 검산을 통과하는 거래: 단가 = 정산금액 ÷ 수량, 수수료·세금 0. 날짜는 MM-DD만 주면 2025년.

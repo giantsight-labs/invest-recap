@@ -1,5 +1,5 @@
 // 키움증권 "잔고 및 거래 명세서" → Trade[]. 실제 파일 1개(2026년, 64쪽, 809건, 미국 주식만)로 확인한 양식만 다룬다.
-import type { Line, Parsed, Trade, Unparsed } from './schema.ts'
+import type { Line, Parsed, Trade, Unparsed } from '../schema.ts'
 
 // 열 경계(x). 거래일자·통화 22, 종목명·거래구분 73, 숫자는 오른쪽 정렬이라 221 이상에서 시작한다.
 const NAME_X = 60

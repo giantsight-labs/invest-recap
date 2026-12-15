@@ -17,6 +17,10 @@ npm test          # 검산·추출·증권사 파서 테스트 (Node 22.18 이�
 npm run build && npm run preview   # vercel.json과 같은 CSP 헤더로 로컬 확인
 ```
 
+## 증권사 추가
+
+파서는 `src/brokers/`에 증권사마다 파일 하나로 둡니다. 새 증권사는 판별 함수(`is`)와 파서(`parse`)를 담은 파일을 만들고 `src/brokers/index.ts`의 `PARSERS`에 한 줄을 더한 뒤, 실제 양식의 좌표를 따른 가상 픽스처를 `test/fixtures/<broker 소문자>-*.json`(예: `toss-usd.json`)으로 넣습니다. 그러면 공통 테스트(`test/brokers.test.ts`)가 판별 겹침·검산·id·날짜·계좌 가림을 자동으로 확인합니다. `src/brokers/` 안의 파일은 `src/schema.ts`와 같은 폴더의 파일만 가져옵니다.
+
 ## 보안
 
 - CSP는 `vercel.json`의 응답 헤더로 적용합니다. `<meta>` CSP는 Worker에 적용되지 않기 때문입니다.

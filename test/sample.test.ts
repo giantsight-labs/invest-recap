@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { makeSamplePdf, SAMPLE_PASSWORD } from './make-sample.ts'
 import { extract } from '../src/extract.ts'
 import { buildReport } from '../src/report.ts'
-import { isToss, parseToss } from '../src/toss.ts'
+import { isToss, parseToss } from '../src/brokers/toss.ts'
 import { verify } from '../src/verify.ts'
 
 test('가상 샘플: 토스 파서가 읽고, 보고서의 유형 축을 채운다', () => {
