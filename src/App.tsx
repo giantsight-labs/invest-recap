@@ -147,7 +147,13 @@ export default function App() {
         setItems((prev) =>
           prev.map((it) =>
             it.id === r.id
-              ? { ...it, result: r, parsed: r.kind === 'pdf' ? parseFile(r, it.name) : null }
+              ? {
+                  ...it,
+                  // 원본 바이트는 비밀번호를 다시 넣을 때만 쓴다. 그 밖의 결과면 놓아 준다.
+                  bytes: r.kind === 'need-password' ? it.bytes : new Uint8Array(),
+                  result: r,
+                  parsed: r.kind === 'pdf' ? parseFile(r, it.name) : null,
+                }
               : it,
           ),
         )
