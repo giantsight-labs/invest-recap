@@ -76,15 +76,7 @@ function Best({ rows, say, as: Tag = 'p' }: { rows: [string, number, Perf][]; sa
   )
 }
 
-export default function Report({
-  report,
-  unparsed,
-  onYear,
-}: {
-  report: R
-  unparsed: number
-  onYear: (year?: number) => void
-}) {
+export default function Report({ report, unparsed }: { report: R; unparsed: number }) {
   const { coverage: c, metrics: x, axes } = report
   const max = Math.max(1, ...x.byMonth.map((b) => b.buys + b.sells))
   const priced = x.cuts + x.wins + x.flats
@@ -314,15 +306,6 @@ export default function Report({
           ))
         ) : (
           <p className="muted">원가를 아는 매도가 2건 이상이면 손익이 쌓인 흐름을 그려요.</p>
-        )}
-        {c.years.length > 1 && (
-          <div className="pills">
-            {[undefined, ...c.years].map((y) => (
-              <button key={y ?? 'all'} type="button" aria-pressed={c.year === y} onClick={() => onYear(y)}>
-                {y === undefined ? '전체' : `${y}년`}
-              </button>
-            ))}
-          </div>
         )}
       </section>
 
@@ -576,7 +559,7 @@ export default function Report({
         <h4>이 보고서가 본 데이터</h4>
         <p className="muted">
           계좌 {c.accounts}개 · 판 거래 {c.sells}건 중 {c.analyzed}건의 보유 기간을 계산했어요.
-          {c.analyzed < c.sells && ' 나머지는 조회 기간 전에 산 주식이라 언제 샀는지 몰라요. 이전 연도 내역서를 같이 올리면 더 정확해져요.'}
+          {c.analyzed < c.sells && ` 나머지는 조회 기간 전에 산 주식이라 언제 샀는지 몰라요. ${c.year ? `${c.year - 1}년` : '이전 연도'} 내역서를 같이 올리면 더 정확해져요.`}
           {c.duplicates > 0 && ` 여러 파일에 겹친 거래 ${c.duplicates}건은 한 번만 셌어요.`}
           {unparsed > 0 && ` 읽지 못한 거래가 ${unparsed}건 있어요.`}
           {c.excluded.length > 0 && ` 분석에서 뺀 종목: ${c.excluded.map((e) => `${e.name} (${e.reason})`).join(', ')}.`}
