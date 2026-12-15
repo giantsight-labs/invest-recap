@@ -175,8 +175,6 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
   const trade = (r?: Close | OpenLot) => (r ? ('sell' in r ? r.sell : r.buy) : undefined)
 
   const numbers: [string, string][] = [
-    ['거래한 날', `${x.tradingDays}일`],
-    ['산 횟수 · 판 횟수', `${x.buys}번 · ${x.sells}번`],
     ['수익 · 손실 · 본전 매도', `${x.wins}건 · ${x.cuts}건 · ${x.flats}건 (±${RULES.flatPct}% 이내는 본전)`],
     ['손실 매도 보유 기간 ÷ 수익 매도 보유 기간', x.waitRatio === undefined ? DASH : `${x.waitRatio.toFixed(2)}배`],
     ['추가로 살 때 평균 단가보다 싸게 산 비율', ratio(x.addDownRatio)],
@@ -187,7 +185,6 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
     ...(x.mixed ? [] : ([['산 금액 중 아직 들고 있는 비율', ratio(x.heldRatio)]] as [string, string][])),
     ['아직 들고 있는 주식의 보통 보유 기간', days(x.openMedian)],
     ...(x.mixed ? [] : ([['상위 3종목에 쓴 돈의 비중', ratio(x.top3Share)]] as [string, string][])),
-    ['가장 바빴던 달', x.busiest ? `${x.busiest.month} · ${x.busiest.trades}번` : DASH],
   ]
 
   // 무엇을 샀나: [항목, 값, 그 아래 적을 종목 이름]. 매수가 없으면 비중 줄은 뺀다.
@@ -309,54 +306,10 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
         )}
       </section>
 
+      {/* 한 줄 발견: 숫자보다 먼저 읽히는 문장 */}
       {findings.length > 0 && <ul className="findings">{findings}</ul>}
 
-      <dl className="tiles">
-        {tiles.map(([k, v]) => (
-          <div key={k}>
-            <dt>{k}</dt>
-            <dd>{v}</dd>
-          </div>
-        ))}
-      </dl>
-
-      <section>
-        <h3>얼마나 벌었나</h3>
-        <table>
-          <tbody>
-            {results.map(([k, v, t]) => (
-              <tr key={k}>
-                <th scope="row">{k}</th>
-                <td className={t}>{v}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="muted">
-          판 주식 중 산 값을 아는 {priced}건만 계산했어요. 아직 들고 있는 주식의 손익은 들어 있지 않아요.
-        </p>
-      </section>
-
-      {x.byMonth.length > 1 && (
-        <section>
-          <h3>{label}의 리듬</h3>
-          <p className="muted">달마다 사고판 횟수예요. 진한 칸이 판 횟수예요.</p>
-          <ol className="months" style={{ gridTemplateColumns: `repeat(${x.byMonth.length}, minmax(1.25rem, 1fr))` }}>
-            {x.byMonth.map((b) => (
-              <li key={b.month} title={`${b.month} · 산 ${b.buys}번 · 판 ${b.sells}번`} data-busy={b.month === x.busiest?.month || undefined}>
-                {b.month === x.busiest?.month && <b className="count">{b.buys + b.sells}</b>}
-                <span className="col">
-                  <span className="bar" style={{ height: `${((b.buys + b.sells) / max) * 100}%` }}>
-                    <span style={{ height: `${b.buys + b.sells ? (b.sells / (b.buys + b.sells)) * 100 : 0}%` }} />
-                  </span>
-                </span>
-                <small>{b.month.endsWith('-01') ? `${b.month.slice(2, 4)}.1` : Number(b.month.slice(5))}</small>
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
-
+      {/* 공유하고 싶은 것: 나는 어떤 투자자인가 */}
       <section id="traits" tabIndex={-1}>
         <h3>나는 어떤 투자자일까?</h3>
         <ul className="traits">
@@ -371,6 +324,16 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
         </ul>
       </section>
 
+      <dl className="tiles">
+        {tiles.map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+
+      {/* 번 돈의 근거: 어느 종목에서, 비용은 얼마 */}
       {x.byStock.length > 0 && (
         <section id="stocks" tabIndex={-1}>
           <h3>종목별 손익</h3>
@@ -395,6 +358,23 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
       )}
 
       <section>
+        <h3>수익과 비용 자세히</h3>
+        <table>
+          <tbody>
+            {results.map(([k, v, t]) => (
+              <tr key={k}>
+                <th scope="row">{k}</th>
+                <td className={t}>{v}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="muted">
+          판 주식 중 산 값을 아는 {priced}건만 계산했어요. 아직 들고 있는 주식의 손익은 들어 있지 않아요.
+        </p>
+      </section>
+
+      <section>
         <h3>기억에 남는 거래</h3>
         <ul className="records">
           {records.map(([k, r, v, t]) => (
@@ -407,6 +387,27 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
           ))}
         </ul>
       </section>
+
+      {/* 한 해를 어떻게 보냈나 */}
+      {x.byMonth.length > 1 && (
+        <section>
+          <h3>{label}의 리듬</h3>
+          <p className="muted">달마다 사고판 횟수예요. 진한 칸이 판 횟수예요.</p>
+          <ol className="months" style={{ gridTemplateColumns: `repeat(${x.byMonth.length}, minmax(1.25rem, 1fr))` }}>
+            {x.byMonth.map((b) => (
+              <li key={b.month} title={`${b.month} · 산 ${b.buys}번 · 판 ${b.sells}번`} data-busy={b.month === x.busiest?.month || undefined}>
+                {b.month === x.busiest?.month && <b className="count">{b.buys + b.sells}</b>}
+                <span className="col">
+                  <span className="bar" style={{ height: `${((b.buys + b.sells) / max) * 100}%` }}>
+                    <span style={{ height: `${b.buys + b.sells ? (b.sells / (b.buys + b.sells)) * 100 : 0}%` }} />
+                  </span>
+                </span>
+                <small>{b.month.endsWith('-01') ? `${b.month.slice(2, 4)}.1` : Number(b.month.slice(5))}</small>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
       <section id="bought" tabIndex={-1}>
         <h3>무엇을 샀나</h3>
@@ -566,6 +567,7 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
           {' '}"보통"은 중앙값이에요 (큰 금액의 매도를 더 무겁게 셈).
         </p>
       </details>
+
     </article>
   )
 }
