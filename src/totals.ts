@@ -40,9 +40,11 @@ const addCost = (a?: number, b?: number) => (a === undefined || b === undefined 
 export const avgCost = (h: Holding) => (h.heldQty > EPS && h.heldCost !== undefined ? h.heldCost / h.heldQty : undefined)
 
 // from(YYYY-MM-DD)을 주면 금액·수량 합계와 실현손익은 그날부터 센다. 앞선 거래는 원가와 남은 수량을 맞추는 데만 쓴다.
-export function buildTotals(files: Trade[][], from = ''): Totals {
-  const { trades } = dedupe(files)
-  const stock = stockKeys(trades)
+// to를 주면 그 뒤 거래는 없는 것으로 본다. 남은 수량도 to 기준이다.
+export function buildTotals(files: Trade[][], from = '', to = '9999-12-31'): Totals {
+  const { trades: all } = dedupe(files)
+  const stock = stockKeys(all) // 보고서와 같은 키를 쓰도록 자르기 전의 거래로 정한다
+  const trades = all.filter((t) => t.tradeDate <= to)
   const m = match(trades, from, undefined, stock)
 
   // 증권사·계좌·종목·통화 단위로 먼저 합친다. 원가 짝짓기와 같은 단위다.
@@ -97,17 +99,15 @@ export function buildTotals(files: Trade[][], from = ''): Totals {
   for (const a of accounts.values()) {
     const first = a.trades[0]
     // 토스는 거래마다 잔고가 적혀 있다. 첫 거래에서 기초 보유분을 역산하고 매 거래의 잔고와 맞춰 본다.
-    // ponytail: 키움은 잔고를 주지 않아 기초 보유분을 모른다. 산 수량 − 판 수량(0 아래는 0)으로 두고, 4단계에서 1쪽 잔고 현황으로 채운다.
-    if (first?.balanceQty !== undefined) {
-      let held = r6(first.balanceQty - (first.side === 'BUY' ? first.qty : -first.qty))
-      for (const t of a.trades) {
-        held = t.side === 'BUY' ? r6(held + t.qty) : Math.max(0, r6(held - t.qty))
-        if (t.balanceQty === undefined) continue
-        if (Math.abs(held - t.balanceQty) > EPS) a.mismatch = true
-        held = t.balanceQty // 어긋나면 내역서의 잔고를 믿고 이어 간다
-      }
-      a.heldQty = held
-    } else a.heldQty = Math.max(0, r6(a.buyQty - a.sellQty))
+    // ponytail: 키움은 잔고를 주지 않아 기초 보유분을 모른다. 0에서 시작해 거래 순서대로 더하고 빼며(0 아래는 0), 4단계에서 1쪽 잔고 현황으로 채운다.
+    let held = first?.balanceQty === undefined ? 0 : r6(first.balanceQty - (first.side === 'BUY' ? first.qty : -first.qty))
+    for (const t of a.trades) {
+      held = t.side === 'BUY' ? r6(held + t.qty) : Math.max(0, r6(held - t.qty))
+      if (t.balanceQty === undefined) continue
+      if (Math.abs(held - t.balanceQty) > EPS) a.mismatch = true
+      held = t.balanceQty // 어긋나면 내역서의 잔고를 믿고 이어 간다
+    }
+    a.heldQty = held
     const o = open.get(a)
     a.heldCost = a.heldQty <= EPS ? 0 : o && o.known && Math.abs(o.qty - a.heldQty) <= EPS ? o.cost : undefined
   }

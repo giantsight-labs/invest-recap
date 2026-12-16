@@ -60,3 +60,14 @@ test('B안 답은 표지만 빼고 A안과 장면·숫자가 같다', () => {
     assert.equal(b.find((x) => x.id === 'return')!.mood, sell > 1000 ? 'happy' : 'cry')
   }
 })
+
+test('통화가 섞이면 가장 많이 번 종목 장면을 뺀다', () => {
+  const won = (x: Trade): Trade => ({ ...x, currency: 'KRW' })
+  const s = story([
+    t('2026-01-05', 'BUY', 1, 1000),
+    won(t('2026-01-05', 'BUY', 1, 100000, '원화주식')),
+    t('2026-02-04', 'SELL', 1, 2000),
+    won(t('2026-02-04', 'SELL', 1, 150000, '원화주식')),
+  ])
+  assert.ok(!s.some((x) => x.id === 'best'))
+})

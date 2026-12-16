@@ -72,7 +72,7 @@ export type Metrics = {
   flats: number
   avgCutPct?: number // 매도 금액 가중 평균. 소수점 매도 한 건이 큰 매도와 같은 한 표가 되지 않게 한다
   avgWinPct?: number
-  waitRatio?: number // 손절 평균 보유일 ÷ 익절 평균 보유일 (매도 금액 가중)
+  waitRatio?: number // 손절 평균 보유일 ÷ 익절 평균 보유일 (매도 금액 가중). 익절만 모두 당일이면 Infinity, 둘 다 당일이면 1
   addDownRatio?: number
   tickers: number
   top3Share: number
@@ -295,7 +295,8 @@ export function match(
             cost: priced ? costSum : undefined,
             costKrw: priced && knowKrw ? krwSum : undefined,
           })
-        lastSell = t
+        // 산 기록보다 많이 팔았고 잔고도 모르면 다 팔았는지 알 수 없어 재진입으로 세지 않는다.
+        lastSell = left > EPS && t.balanceQty === undefined ? undefined : t
       }
       held = after
     }
@@ -486,7 +487,7 @@ export function metrics(trades: Trade[], m: Matched, stock = stockKeys(trades)):
     flats: priced.length - cutCloses.length - winCloses.length,
     avgCutPct: wavg(cutCloses, (c) => c.returnPct),
     avgWinPct: wavg(winCloses, (c) => c.returnPct),
-    waitRatio: cutHold !== undefined && winHold ? cutHold / winHold : undefined,
+    waitRatio: cutHold === undefined || winHold === undefined ? undefined : cutHold === winHold ? 1 : cutHold / winHold,
     addDownRatio: adds ? m.addDown / adds : undefined,
     tickers: new Set(deals.map(stock)).size,
     top3Share: bought ? top3 / bought : 0,
@@ -555,7 +556,10 @@ export function classify(x: Metrics, m: Matched): Axis[] {
       : {
           axis: '손실 대응',
           label: band(x.waitRatio, RULES.wait, ['칼손절', '균형', '버티기']),
-          basis: `손실 난 주식을 수익 난 주식의 ${x.waitRatio.toFixed(2)}배 기간 들고 있었음${stale}`,
+          basis:
+            x.waitRatio === Infinity
+              ? `수익 난 주식은 모두 산 날 팔고 손실 난 주식은 더 오래 들고 있었음${stale}`
+              : `손실 난 주식을 수익 난 주식의 ${x.waitRatio.toFixed(2)}배 기간 들고 있었음${stale}`,
         }
 
   const add: Axis =
