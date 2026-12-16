@@ -1,11 +1,8 @@
 // 연말결산 스토리 (#story). 한 화면에 숫자 하나씩 넘겨 본다. 무엇을 보여 줄지는 story.ts가 정한다.
 import { type CSSProperties, type PointerEvent, useEffect, useRef, useState } from 'react'
-import Candle from './Candle.tsx'
 import { FOIL, METAL, paint, type Shape, SHAPES, still } from './metal.ts'
 import type { Slide } from './story.ts'
-import type { SlideB } from './storyB.ts'
 import './story.css'
-import './b.css'
 
 // 손실이 난 해에는 방울이 떠오르지 않고 가라앉는다. 유형 장면은 카드가 금속이라 덩어리가 없다.
 function shapeOf(s: Slide): Shape | undefined {
@@ -74,18 +71,16 @@ function Count({ to, fmt }: NonNullable<Slide['count']>) {
   return <Num text={fmt(n)} />
 }
 
-function TypeCard({ slide, b }: { slide: Slide; b?: SlideB }) {
+function TypeCard({ slide }: { slide: Slide }) {
   const card = useRef<HTMLButtonElement>(null)
   const foil = useRef<HTMLSpanElement>(null)
   const pointer = useRef([0, 0])
   const [flipped, setFlipped] = useState(false)
 
-  const plain = !!b
   useEffect(() => {
-    if (plain) return
     const p = paint(foil.current!, FOIL, (set) => set('M', pointer.current[0], pointer.current[1]))
     return () => p.stop()
-  }, [plain])
+  }, [])
 
   // x, y는 카드 가운데가 0, 끝이 ±1
   function tilt(x: number, y: number) {
@@ -105,7 +100,6 @@ function TypeCard({ slide, b }: { slide: Slide; b?: SlideB }) {
         <span className="face" aria-hidden={flipped}>
           <span ref={foil} className="foil" />
           <span className="label">{slide.kicker}</span>
-          {b && <Candle mood={b.mood} />}
           <strong>
             {slide.big.split(' ').map((w) => (
               <span key={w}>{w} </span>
@@ -124,13 +118,10 @@ function TypeCard({ slide, b }: { slide: Slide; b?: SlideB }) {
   )
 }
 
-// quip이 있는 장면이면 B안(storyB.ts)이다
-export default function Story({ slides }: { slides: (Slide | SlideB)[] }) {
+export default function Story({ slides }: { slides: Slide[] }) {
   const [at, setAt] = useState(0)
   const last = slides.length - 1
   const s = slides[Math.min(at, last)]
-  const b = 'quip' in s ? s : undefined
-  const loss = s.id === 'return' && s.count!.to < 0
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -143,8 +134,8 @@ export default function Story({ slides }: { slides: (Slide | SlideB)[] }) {
   }, [last])
 
   return (
-    <main className={b ? 'story b' : 'story'}>
-      {b ? !s.card && <Candle key={`candle-${s.id}`} mood={b.mood} down={b.mood === 'cry'} /> : <Metal shape={shapeOf(s)} />}
+    <main className="story">
+      <Metal shape={shapeOf(s)} />
 
       <div className="top">
         <div className="bars" aria-hidden="true">
@@ -161,16 +152,12 @@ export default function Story({ slides }: { slides: (Slide | SlideB)[] }) {
       {/* key가 바뀌면 다시 그려져 등장·카운트업이 장면마다 처음부터 돈다 */}
       <section key={s.id} className="slide" data-slide={s.id}>
         {s.card ? (
-          <TypeCard slide={s} b={b} />
+          <TypeCard slide={s} />
         ) : (
           <>
             <p className="kicker">{s.kicker}</p>
             {/* 글자 수로 크기를 정해 긴 수익률도 한 줄에 들어간다 */}
-            <h1
-              data-text={s.id === 'best' || undefined}
-              data-sign={s.id === 'return' ? (loss ? 'down' : 'up') : undefined}
-              style={{ '--len': s.big.length } as CSSProperties}
-            >
+            <h1 data-text={s.id === 'best' || undefined} style={{ '--len': s.big.length } as CSSProperties}>
               {s.count ? (
                 <>
                   <span aria-hidden="true">
@@ -185,7 +172,6 @@ export default function Story({ slides }: { slides: (Slide | SlideB)[] }) {
           </>
         )}
         <p className="sub">{s.sub}</p>
-        {b && <p className="quip">{b.quip}</p>}
       </section>
     </main>
   )
