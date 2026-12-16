@@ -172,7 +172,7 @@ export default function App() {
     const r = buildReport(files, { year: YEAR })
     return r?.coverage.year === YEAR ? r : null
   }, [files])
-  const totals = useMemo(() => buildTotals(files, `${YEAR}-01-01`), [files])
+  const totals = useMemo(() => buildTotals(files, `${YEAR}-01-01`, `${YEAR}-12-31`), [files])
   // 연말결산 스토리도 같은 2026년 보고서로 만든다.
   const story = useMemo(() => report && buildStory(report), [report])
   const answers = useMemo(() => report && buildAnswers(report), [report])

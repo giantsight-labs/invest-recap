@@ -127,3 +127,27 @@ test('기간을 주면 그 전 거래는 원가와 남은 수량에만 쓴다', 
   assert.equal(s.heldQty, 6)
   assert.equal(avgCost(s), 100)
 })
+
+test('잔고를 주지 않는 키움도 기간 전에 산 주식을 남은 수량에 넣는다', () => {
+  const old = { tradeDate: '2025-06-01' }
+  const { stocks } = buildTotals(
+    [
+      [
+        k('', 'BUY', 10, 1000, old),
+        k('02-01', 'SELL', 4, 480),
+        k('', 'BUY', 3, 300, { ...old, name: '그대로 든 주식' }),
+        k('01-05', 'SELL', 10, 900, { name: '산 기록 없는 주식' }),
+        k('02-01', 'BUY', 5, 600, { name: '산 기록 없는 주식' }),
+      ],
+    ],
+    '2026-01-01',
+  )
+  const held = Object.fromEntries(stocks.map((s) => [s.name, [s.heldQty, avgCost(s)]]))
+  assert.deepEqual(held, { '가상 전자': [6, 100], '그대로 든 주식': [3, 100], '산 기록 없는 주식': [5, 120] })
+})
+
+test('끝 날짜 뒤의 거래는 합계와 남은 수량에 넣지 않는다', () => {
+  const files = [[t('02-01', 'BUY', 10, 1000, { balanceQty: 10 }), t('', 'SELL', 10, 1500, { tradeDate: '2027-01-05', balanceQty: 0 })]]
+  const [s] = buildTotals(files, '2026-01-01', '2026-12-31').stocks
+  assert.deepEqual([s.sellQty, s.realized, s.heldQty], [0, 0, 10])
+})
