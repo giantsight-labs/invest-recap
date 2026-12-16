@@ -8,12 +8,13 @@ import Result, { type Item } from './Result.tsx'
 import Slot from './Slot.tsx'
 import { buildReport, overlap, YEAR } from './report.ts'
 import { BROKERS } from './schema.ts'
-import Story from './Story.tsx'
+import Story, { Metal } from './Story.tsx'
 import { buildStory } from './story.ts'
 import { buildAnswers } from './storyB.ts'
 import Totals from './Totals.tsx'
 import { buildTotals } from './totals.ts'
 import { B } from './variant.ts'
+import './night.css'
 import type { WorkerRequest, WorkerResponse } from './worker.ts'
 
 // 페이지는 주소의 #만 바꿔 나눈다. 문서를 새로 불러오면 메모리에만 있는 파일이 사라진다.
@@ -61,13 +62,14 @@ export default function App() {
     if (B && landing && page === '#report') location.replace('#')
   }, [page, landing])
 
-  function post(item: Item) {
+  function reader() {
     if (!worker.current) {
       // 첫 파일이 들어올 때 Worker(와 10MB WASM)를 올린다.
       worker.current = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
       // 파싱은 가벼워서 메인 스레드에서 응답을 받을 때 한 번만 한다.
       worker.current.onmessage = (e: MessageEvent<WorkerResponse>) => {
         const r = e.data
+        if (r.kind === 'ready') return
         setItems((prev) =>
           prev.map((it) =>
             it.id === r.id
@@ -92,8 +94,27 @@ export default function App() {
         )
       }
     }
+    return worker.current
+  }
+
+  function post(item: Item) {
     const req: WorkerRequest = { id: item.id, bytes: item.bytes, password: password.current || undefined }
-    worker.current.postMessage(req)
+    reader().postMessage(req)
+  }
+
+  // 인터넷을 끊고 해 보기 전에 읽는 프로그램을 받아 둔다. 파일 id와 겹치지 않게 -1로 묻는다.
+  function warm() {
+    const w = reader()
+    return new Promise<boolean>((done) => {
+      const on = (e: MessageEvent<WorkerResponse>) => {
+        if (e.data.id !== -1) return
+        w.removeEventListener('message', on)
+        done(e.data.kind === 'ready')
+      }
+      w.addEventListener('message', on)
+      w.addEventListener('error', () => done(false), { once: true })
+      w.postMessage({ id: -1 } satisfies WorkerRequest)
+    })
   }
 
   async function add(files: File[]) {
@@ -239,6 +260,7 @@ export default function App() {
         onPassword={retry}
         onRemove={(id) => (items.length > 1 ? setItems(items.filter((it) => it.id !== id)) : purge())}
         onPurge={purge}
+        onWarm={warm}
       />
     )
 
@@ -246,10 +268,10 @@ export default function App() {
 
   if (page === '#report' || page === '#story')
     return (
-      <main className="container">
+      <main className="container night">
         <nav>
           <a href="#">← 파일 넣기</a>
-          {story && <a href="#story">연말결산 보기</a>}
+          {story && <a href="#story" className="foil-button">연말결산 보기</a>}
           <Method />
         </nav>
         {!ready && (
@@ -266,16 +288,17 @@ export default function App() {
       </main>
     )
 
-  if (landing) return <Landing picker={picker} dragging={dragging} />
+  if (landing) return <Landing picker={picker} dragging={dragging} warm={warm} />
 
   return (
-    <main className="container">
+    <main className="container night">
       <header>
+        <Metal shape={pending ? 'hourglass' : ready && !locked ? 'star' : 'orb'} />
+        <p className="name">K-TradeLocal</p>
         <hgroup>
-          <h1>K-TradeLocal</h1>
-          <p>증권사 거래내역서를 검산하고 투자 보고서로 정리해요</p>
+          <h1>{pending ? '읽고 있어요' : locked ? '잠긴 파일이 있어요' : ready ? `${YEAR}년 결산이 준비됐어요` : '거래내역서를 더 넣어 주세요'}</h1>
         </hgroup>
-        <p className="badge">🔒 파일은 이 브라우저 안에서만 읽고 어디로도 보내지 않아요</p>
+        <p className="badge">파일은 이 브라우저 안에서만 읽고 어디로도 보내지 않아요</p>
       </header>
 
       <article>
@@ -300,7 +323,7 @@ export default function App() {
 
         <div className="actions">
           {ready && !pending && (
-            <a href="#report" role="button">
+            <a href="#report" role="button" className="foil-button">
               보고서 보기
             </a>
           )}

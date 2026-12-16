@@ -183,6 +183,43 @@
 .said details {
   margin: 0;
 }
+.said .promises,
+.said .offline {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+}
+/* 아래 .said dl은 숫자 표 모양이라 약속 목록에서는 걷어 낸다 */
+.said .promises {
+  max-width: none;
+}
+.said .promises > div {
+  display: block;
+  padding: 0;
+  border: 0;
+}
+.said .promises dt {
+  color: inherit;
+  font-weight: 600;
+}
+.said .promises dd {
+  margin: 0.125rem 0 0;
+  font-weight: 400;
+  text-align: left;
+}
+.said .offline :is(h3, p, ol, button) {
+  margin: 0;
+}
+.said .offline h3 {
+  font-size: 1rem;
+}
+.said .offline ol {
+  padding-left: 1.125rem;
+}
+.said .offline button {
+  justify-self: start;
+  width: auto;
+}
 .said .big {
   font-size: clamp(2.25rem, 11vw, 3.25rem);
   font-weight: 800;
