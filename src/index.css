@@ -9,6 +9,7 @@
   /* 글자로 쓰는 빨강·파랑. 흰 카드 위 대비 4.5:1 이상 */
   --up: #d22030;
   --down: #1b64da;
+  --link: var(--down); /* 링크·강조 글자 */
   --card: #fff;
   --fill: #f2f4f6; /* 카드 안의 회색 칸: 입력창·보조 버튼·성향 칸 */
   --chip: #fff; /* 기간 버튼에서 고른 칸 */
@@ -38,15 +39,15 @@
   --pico-form-element-active-background-color: var(--fill);
   --pico-form-element-border-color: transparent;
   --pico-code-background-color: var(--fill);
-  --pico-primary: var(--down);
+  --pico-primary: var(--link);
   /* 흰 글자와 대비 4.5:1 이상이 되게 --blue보다 진하다 */
   --pico-primary-background: #1b64da;
   --pico-primary-border: #1b64da;
-  --pico-primary-underline: color-mix(in srgb, var(--down) 50%, transparent);
-  --pico-primary-hover: var(--down);
+  --pico-primary-underline: color-mix(in srgb, var(--link) 50%, transparent);
+  --pico-primary-hover: var(--link);
   --pico-primary-hover-background: #1957c2;
   --pico-primary-hover-border: #1957c2;
-  --pico-primary-hover-underline: var(--down);
+  --pico-primary-hover-underline: var(--link);
   --pico-primary-focus: color-mix(in srgb, var(--blue) 25%, transparent);
   --pico-primary-inverse: #fff;
 }
@@ -137,7 +138,7 @@ button.secondary:hover {
   padding: 0.375rem 0.75rem;
   border-radius: 0.5rem;
   background: color-mix(in srgb, var(--blue) 14%, transparent);
-  color: var(--down);
+  color: var(--link);
   font-size: 0.875rem;
   font-weight: 600;
   word-break: keep-all;
@@ -168,7 +169,7 @@ button.secondary:hover {
 }
 
 .drop strong {
-  color: var(--down);
+  color: var(--link);
   font-size: 1.125rem;
 }
 
@@ -715,6 +716,12 @@ button.more {
 .report table {
   white-space: normal;
   word-break: keep-all;
+}
+
+@media (max-width: 400px) {
+  .report :is(th, td) {
+    padding-inline: 0.5rem;
+  }
 }
 
 .report .scroll table {

@@ -8,12 +8,13 @@ import Result, { type Item } from './Result.tsx'
 import Slot from './Slot.tsx'
 import { buildReport, overlap, YEAR } from './report.ts'
 import { BROKERS } from './schema.ts'
-import Story from './Story.tsx'
+import Story, { Metal } from './Story.tsx'
 import { buildStory } from './story.ts'
 import { buildAnswers } from './storyB.ts'
 import Totals from './Totals.tsx'
 import { buildTotals } from './totals.ts'
 import { B } from './variant.ts'
+import './night.css'
 import type { WorkerRequest, WorkerResponse } from './worker.ts'
 
 // 페이지는 주소의 #만 바꿔 나눈다. 문서를 새로 불러오면 메모리에만 있는 파일이 사라진다.
@@ -267,10 +268,10 @@ export default function App() {
 
   if (page === '#report' || page === '#story')
     return (
-      <main className="container">
+      <main className="container night">
         <nav>
           <a href="#">← 파일 넣기</a>
-          {story && <a href="#story">연말결산 보기</a>}
+          {story && <a href="#story" className="foil-button">연말결산 보기</a>}
           <Method />
         </nav>
         {!ready && (
@@ -290,13 +291,14 @@ export default function App() {
   if (landing) return <Landing picker={picker} dragging={dragging} warm={warm} />
 
   return (
-    <main className="container">
+    <main className="container night">
       <header>
+        <Metal shape={pending ? 'hourglass' : ready && !locked ? 'star' : 'orb'} />
+        <p className="name">K-TradeLocal</p>
         <hgroup>
-          <h1>K-TradeLocal</h1>
-          <p>증권사 거래내역서를 검산하고 투자 보고서로 정리해요</p>
+          <h1>{pending ? '읽고 있어요' : locked ? '잠긴 파일이 있어요' : ready ? `${YEAR}년 결산이 준비됐어요` : '거래내역서를 더 넣어 주세요'}</h1>
         </hgroup>
-        <p className="badge">🔒 파일은 이 브라우저 안에서만 읽고 어디로도 보내지 않아요</p>
+        <p className="badge">파일은 이 브라우저 안에서만 읽고 어디로도 보내지 않아요</p>
       </header>
 
       <article>
@@ -321,7 +323,7 @@ export default function App() {
 
         <div className="actions">
           {ready && !pending && (
-            <a href="#report" role="button">
+            <a href="#report" role="button" className="foil-button">
               보고서 보기
             </a>
           )}

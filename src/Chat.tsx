@@ -6,6 +6,7 @@ import Method from './Method.tsx'
 import { YEAR } from './report.ts'
 import Result, { type Item } from './Result.tsx'
 import { DevTools, Offline, Promises } from './Safe.tsx'
+import { SOON } from './schema.ts'
 import type { Answer, Mood } from './storyB.ts'
 import './chat.css'
 
@@ -49,6 +50,7 @@ const faq = (warm: () => Promise<boolean>): { ask: string; mood: Mood; answer: R
             <dd>거래내역 증명서 (국문)</dd>
           </div>
         </dl>
+        <p>{SOON}은 준비 중이에요.</p>
         <p>
           지금은 해외주식 거래를 읽어요. {YEAR - 1}년에 산 주식을 올해 팔았다면 {YEAR - 1}년 내역서도 같이 넣어 주세요. 여러 개를 한꺼번에
           넣어도 돼요.

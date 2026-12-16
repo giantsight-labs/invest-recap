@@ -4,6 +4,7 @@ import { type Shape, still } from './metal.ts'
 import Method from './Method.tsx'
 import { YEAR } from './report.ts'
 import { DevTools, Offline, Promises } from './Safe.tsx'
+import { SOON } from './schema.ts'
 import Slot from './Slot.tsx'
 import { Metal } from './Story.tsx'
 import './landing.css'
@@ -103,6 +104,7 @@ export default function Landing({
                 </div>
               ))}
             </dl>
+            <p>{SOON}은 준비 중이에요.</p>
             <p>
               지금은 해외주식 거래를 읽어요. {YEAR - 1}년에 산 주식을 올해 팔았다면 {YEAR - 1}년 내역서도 함께 준비해 주세요.
             </p>
