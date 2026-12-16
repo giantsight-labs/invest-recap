@@ -1,18 +1,19 @@
 // B안: 소개부터 결과까지 대화 한 화면. AI는 없다. 정해진 질문을 누르면 정해진 답이 나오고, 아래 입력창은 파일과 비밀번호만 받는다.
-// 안전 문구는 A안(Landing.tsx)과 같은 사실이어야 한다. 고치면 둘 다 고친다.
 import { type FormEvent, type ReactNode, useEffect, useRef } from 'react'
 import Candle from './Candle.tsx'
 import { tone } from './format.ts'
 import Method from './Method.tsx'
 import { YEAR } from './report.ts'
 import Result, { type Item } from './Result.tsx'
+import { DevTools, Offline, Promises } from './Safe.tsx'
 import type { Answer, Mood } from './storyB.ts'
 import './chat.css'
 
 // 내가 한 일 하나. 답은 저장하지 않고 지금 상태에서 만들어, 파일이 늘면 숫자도 함께 맞춰진다.
 export type Entry = { ids: number[]; password?: boolean } | { ask: string }
 
-const FAQ: { ask: string; mood: Mood; answer: ReactNode }[] = [
+// 안전 답에 인터넷을 끊고 해 보기 버튼이 있어서 warm을 받아 만든다.
+const faq = (warm: () => Promise<boolean>): { ask: string; mood: Mood; answer: ReactNode }[] => [
   {
     ask: '여기 뭐 하는 데야?',
     mood: 'happy',
@@ -61,19 +62,9 @@ const FAQ: { ask: string; mood: Mood; answer: ReactNode }[] = [
     answer: (
       <>
         <p>네, 거래내역서는 내 기기를 떠나지 않아요.</p>
-        <ul>
-          <li>업로드하지 않아요. 파일을 받는 서버가 없고, 읽기와 계산을 모두 지금 쓰는 브라우저가 해요.</li>
-          <li>저장하지 않아요. 새로고침하거나 창을 닫으면 사라져요. 보던 중에도 ‘모두 지우기’로 비울 수 있어요.</li>
-          <li>이 페이지가 다른 서버와 통신하지 못하도록 브라우저 보안 설정을 걸어 뒀어요.</li>
-          <li>가입도, 증권사 로그인도 없어요. PDF 비밀번호는 파일을 여는 데만 써요.</li>
-        </ul>
-        <details>
-          <summary>직접 확인하는 방법</summary>
-          <p>
-            컴퓨터 브라우저에서 개발자 도구의 네트워크 탭을 열고 파일을 넣어 보세요. 파일을 읽는 프로그램을 이 사이트에서 내려받는 요청만
-            있고, 내역서를 보내는 요청은 없어요.
-          </p>
-        </details>
+        <Promises />
+        <Offline warm={warm} />
+        <DevTools />
       </>
     ),
   },
@@ -132,6 +123,7 @@ export default function Chat({
   onPassword,
   onRemove,
   onPurge,
+  onWarm,
 }: {
   items: Item[]
   log: Entry[]
@@ -142,7 +134,9 @@ export default function Chat({
   onPassword: (e: FormEvent<HTMLFormElement>) => void
   onRemove: (id: number) => void
   onPurge: () => void
+  onWarm: () => Promise<boolean>
 }) {
+  const FAQ = faq(onWarm)
   const last = useRef<HTMLLIElement>(null)
   const pending = items.some((it) => !it.result)
   const locked = items.some((it) => it.result?.kind === 'need-password')

@@ -61,13 +61,14 @@ export default function App() {
     if (B && landing && page === '#report') location.replace('#')
   }, [page, landing])
 
-  function post(item: Item) {
+  function reader() {
     if (!worker.current) {
       // 첫 파일이 들어올 때 Worker(와 10MB WASM)를 올린다.
       worker.current = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
       // 파싱은 가벼워서 메인 스레드에서 응답을 받을 때 한 번만 한다.
       worker.current.onmessage = (e: MessageEvent<WorkerResponse>) => {
         const r = e.data
+        if (r.kind === 'ready') return
         setItems((prev) =>
           prev.map((it) =>
             it.id === r.id
@@ -92,8 +93,27 @@ export default function App() {
         )
       }
     }
+    return worker.current
+  }
+
+  function post(item: Item) {
     const req: WorkerRequest = { id: item.id, bytes: item.bytes, password: password.current || undefined }
-    worker.current.postMessage(req)
+    reader().postMessage(req)
+  }
+
+  // 인터넷을 끊고 해 보기 전에 읽는 프로그램을 받아 둔다. 파일 id와 겹치지 않게 -1로 묻는다.
+  function warm() {
+    const w = reader()
+    return new Promise<boolean>((done) => {
+      const on = (e: MessageEvent<WorkerResponse>) => {
+        if (e.data.id !== -1) return
+        w.removeEventListener('message', on)
+        done(e.data.kind === 'ready')
+      }
+      w.addEventListener('message', on)
+      w.addEventListener('error', () => done(false), { once: true })
+      w.postMessage({ id: -1 } satisfies WorkerRequest)
+    })
   }
 
   async function add(files: File[]) {
@@ -239,6 +259,7 @@ export default function App() {
         onPassword={retry}
         onRemove={(id) => (items.length > 1 ? setItems(items.filter((it) => it.id !== id)) : purge())}
         onPurge={purge}
+        onWarm={warm}
       />
     )
 
@@ -266,7 +287,7 @@ export default function App() {
       </main>
     )
 
-  if (landing) return <Landing picker={picker} dragging={dragging} />
+  if (landing) return <Landing picker={picker} dragging={dragging} warm={warm} />
 
   return (
     <main className="container">
