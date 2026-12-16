@@ -15,7 +15,7 @@ export const RULES = {
   minCloses: 5, // 보유 기간 축 판정에 필요한 매도 수
   minEach: 3, // 손실 대응 축 판정에 필요한 손절·익절 각각의 수
   minAdds: 5, // 매수 방식 축 판정에 필요한 추가 매수 수 (종목마다 하루 한 번)
-  minDeals: 5, // 매매 빈도·집중도 판정에 필요한 사고판 횟수
+  minDeals: 5, // 매매 빈도 판정에 필요한 사고판 횟수, 집중도·모으는 판정에 필요한 산 횟수
   perMonth: [2, 10], // 느긋한 | 꾸준한 | 활발한
   holdDays: [7, 90], // 단기 | 중기 | 장기
   wait: [0.7, 1.5], // 빠른 손절 | 균형 | 느린 손절
@@ -562,8 +562,6 @@ export function metrics(trades: Trade[], m: Matched, stock = stockKeys(trades)):
   }
 }
 
-const pct = (n: number) => `${(n * 100).toFixed(1)}%`
-
 // 구간이 셋인 축. 경계가 눈금 1/3, 2/3에 오도록 조각마다 직선으로 잇고, 끝값 이상은 1에 붙인다.
 function banded(axis: keyof typeof BANDS, v: number, basis: string, sample: string, value = BANDS[axis].text(v)): Axis {
   const {
@@ -576,6 +574,7 @@ function banded(axis: keyof typeof BANDS, v: number, basis: string, sample: stri
 }
 
 // 표본은 매매 결정 단위로 센다. 나눠 체결된 5건은 한 번의 결정이다.
+// 판정은 화면에 보이는 자릿수로 반올림한 값으로 한다. "7일"로 보이는데 중기가 되는 일이 없게 한다.
 export function classify(x: Metrics, m: Matched, stock: (t: Trade) => string): Axis[] {
   const count = (cs: Close[]) => new Set(cs.map((c) => decision(c.sell, stock))).size
   const timed = count(m.closes.filter((c) => c.holdDays !== undefined))
@@ -585,25 +584,26 @@ export function classify(x: Metrics, m: Matched, stock: (t: Trade) => string): A
   const wins = count(winCs)
   const adds = m.addDown + m.addUp
   const deals = x.buys + x.sells
-  const few = `사고판 횟수 ${deals}번 (${RULES.minDeals}번 이상 필요)`
+  const holdDays = x.holdMedian === undefined ? undefined : Math.round(x.holdMedian)
+  const wait = x.waitRatio === undefined ? undefined : Number(x.waitRatio.toFixed(2))
+  const top3 = Number(x.top3Share.toFixed(3))
 
   const hold: Axis =
     !x.mixed && x.heldRatio >= RULES.accumulate && x.buys >= RULES.minDeals && x.sells <= x.buys * RULES.fewSells
       ? {
           axis: '보유 기간',
           label: '모으는',
-          basis: `산 금액의 ${pct(x.heldRatio)}를 아직 들고 있음`,
+          basis: `산 금액의 ${rate(x.heldRatio)}를 아직 들고 있음`,
           value: rate(x.heldRatio),
           sample: `산 ${x.buys}번`,
         }
-      : timed < RULES.minCloses || x.holdMedian === undefined
+      : timed < RULES.minCloses || holdDays === undefined
         ? { axis: '보유 기간', basis: `언제 샀는지 아는 매도 ${timed}번 (${RULES.minCloses}번 이상 필요)` }
         : banded(
             '보유 기간',
-            x.holdMedian,
-            `판 주식 ${timed}번을 보통 ${Math.round(x.holdMedian)}일 들고 있었음`,
+            holdDays,
+            `판 주식 ${timed}번을 보통 ${holdDays}일 들고 있었음`,
             `판 ${timed}번`,
-            `${Math.round(x.holdMedian)}일`,
           )
 
   // 손실 대응은 판 것만 본다. 팔지 않고 오래 든 매수분이 많으면 근거에 적어 둔다 (현재가가 없어 손익은 모른다).
@@ -612,16 +612,16 @@ export function classify(x: Metrics, m: Matched, stock: (t: Trade) => string): A
       ? ` · 아직 안 판 주식은 보통 ${Math.round(x.openMedian)}일째 들고 있음`
       : ''
   const loss: Axis =
-    cuts < RULES.minEach || wins < RULES.minEach || x.waitRatio === undefined
+    cuts < RULES.minEach || wins < RULES.minEach || wait === undefined
       ? { axis: '손실 대응', basis: `손실 매도 ${cuts}번, 수익 매도 ${wins}번 (각 ${RULES.minEach}번 이상 필요)${stale}` }
       : banded(
           '손실 대응',
-          x.waitRatio,
-          x.waitRatio === Infinity
+          wait,
+          wait === Infinity
             ? `수익 난 주식은 모두 산 날 팔고 손실 난 주식은 더 오래 들고 있었음${stale}`
-            : `손실 난 주식을 수익 난 주식의 ${x.waitRatio.toFixed(2)}배 기간 들고 있었음${stale}`,
+            : `손실 난 주식을 수익 난 주식의 ${wait.toFixed(2)}배 기간 들고 있었음${stale}`,
           `수익·손실로 판 ${count([...cutCs, ...winCs])}번`,
-          x.waitRatio === Infinity ? `${BANDS['손실 대응'].end}배 넘음` : `${x.waitRatio.toFixed(2)}배`,
+          wait === Infinity ? `${BANDS['손실 대응'].end}배 넘음` : `${wait.toFixed(2)}배`,
         )
 
   const add: Axis =
@@ -629,28 +629,28 @@ export function classify(x: Metrics, m: Matched, stock: (t: Trade) => string): A
       ? { axis: '매수 방식', basis: `추가로 산 횟수 ${adds}번 (${RULES.minAdds}번 이상 필요)` }
       : banded(
           '매수 방식',
-          x.addDownRatio,
-          `추가로 산 ${adds}번 중 ${pct(x.addDownRatio)}를 평균 단가보다 싸게 삼`,
+          Number(x.addDownRatio.toFixed(3)),
+          `추가로 산 ${adds}번 중 ${rate(x.addDownRatio)}를 평균 단가보다 싸게 삼`,
           `추가로 산 ${adds}번`,
         )
 
   return [
     deals < RULES.minDeals
-      ? { axis: '매매 빈도', basis: few }
-      : banded('매매 빈도', x.perMonth, `한 달에 평균 ${x.perMonth.toFixed(1)}번 매매`, `사고판 ${deals}번`, `${x.perMonth.toFixed(1)}번`),
+      ? { axis: '매매 빈도', basis: `사고판 횟수 ${deals}번 (${RULES.minDeals}번 이상 필요)` }
+      : banded('매매 빈도', Number(x.perMonth.toFixed(1)), `한 달에 평균 ${x.perMonth.toFixed(1)}번 매매`, `사고판 ${deals}번`, `${x.perMonth.toFixed(1)}번`),
     hold,
     loss,
     add,
     x.mixed
       ? { axis: '집중도', basis: '원화와 달러 거래가 섞여 있어 비중을 계산하지 않음' }
-      : deals < RULES.minDeals
-        ? { axis: '집중도', basis: few }
+      : x.buys < RULES.minDeals
+        ? { axis: '집중도', basis: `산 횟수 ${x.buys}번 (${RULES.minDeals}번 이상 필요)` }
         : {
             axis: '집중도',
-            label: SCALES['집중도'].zones[x.top3Share >= RULES.top3 ? 1 : 0],
-            basis: `${x.tickers}개 종목 중 상위 3종목에 산 금액의 ${pct(x.top3Share)}`,
-            pos: x.top3Share,
-            value: rate(x.top3Share),
+            label: SCALES['집중도'].zones[top3 >= RULES.top3 ? 1 : 0],
+            basis: x.tickers <= 3 ? `거래한 종목이 ${x.tickers}개` : `${x.tickers}개 종목 중 상위 3종목에 산 금액의 ${rate(top3)}`,
+            pos: top3,
+            value: rate(top3),
             sample: `산 ${x.buys}번`,
           },
   ]

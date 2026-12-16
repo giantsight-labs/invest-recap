@@ -67,7 +67,7 @@ export default function Method({ label = '계산 방식', at }: { label?: string
               </div>
             ),
           )}
-          {/* 글이 길어 위쪽 닫기 버튼이 스크롤로 사라진다. 모바일에는 Esc도 없다. */}
+          {/* 끝까지 읽은 자리에서 바로 닫는다. 모바일에는 Esc가 없다. */}
           <footer>
             <button type="button" className="secondary" onClick={() => dialog.current?.close()}>
               닫기

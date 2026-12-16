@@ -657,3 +657,37 @@ test('42 경계 값과 무한대', () => {
   assert.deepEqual(SCALES['보유 기간'], { zones: ['단기', '중기', '장기'], cuts: ['7일', '90일'], ticks: [1 / 3, 2 / 3] })
   assert.deepEqual(SCALES['집중도'].ticks, [0.7])
 })
+
+test('43 화면에 보이는 값과 구간이 어긋나지 않는다', () => {
+  // 2주를 d일, 1주를 d+2일에 사서 d+8일에 모두 판다: 보유일 7.33은 7일로 보이므로 단기다
+  const r = buildReport([
+    byDate(
+      ['A', 'B', 'C', 'D', 'E'].flatMap((ticker, i) => [
+        t(day(i), 'BUY', 2, 100, { ticker }),
+        t(day(i + 2), 'BUY', 1, 100, { ticker }),
+        t(day(i + 8), 'SELL', 3, 100, { ticker }),
+      ]),
+    ),
+  ])!
+  close(r.metrics.holdMedian, 22 / 3)
+  assert.equal(axis(r, '보유 기간').value, '7일')
+  assert.equal(axis(r, '보유 기간').label, '단기')
+
+  // 상위 3종목 69.96%는 70%로 보이므로 집중이다
+  const top = buildReport([[2332, 2332, 2332, 1502, 1502].map((a, i) => t('01-05', 'BUY', 1, a, { ticker: `S${i}` }))])!
+  close(top.metrics.top3Share, 0.6996)
+  assert.equal(axis(top, '집중도').value, '70%')
+  assert.equal(axis(top, '집중도').label, '집중')
+})
+
+test('44 습관 둘이 똑같이 치우치면 손실 대응이 이름이 된다', () => {
+  const r = habits(() => 90, 60, 12)
+  assert.equal(axis(r, '손실 대응').pos, axis(r, '매수 방식').pos)
+  assert.equal(typeName(r.type), '느린 손절 투자자')
+})
+
+test('45 산 횟수가 적으면 집중도를 정하지 않는다', () => {
+  const r = buildReport([[t('01-01', 'BUY', 9, 100), ...[2, 3, 4, 5, 6].map((d) => t(`0${d}-01`, 'SELL', 1, 100))]])!
+  assert.equal(axis(r, '집중도').label, undefined)
+  assert.equal(axis(r, '집중도').basis, '산 횟수 1번 (5번 이상 필요)')
+})

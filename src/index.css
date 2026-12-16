@@ -760,7 +760,6 @@ button.more {
   gap: 0.5rem 1.5rem;
   margin: 0;
   padding: 1rem 0.75rem;
-  border-radius: 0.75rem;
   list-style: none;
   word-break: keep-all;
 }
@@ -853,9 +852,10 @@ button.more {
   background: var(--card);
 }
 
+/* 경계 숫자는 세로선 바로 아래, 구간 이름은 그 아랫줄. 한 줄에 두면 좁은 화면에서 한 낱말처럼 읽힌다 */
 .scale .marks {
   position: relative;
-  height: 1.25rem;
+  height: 2.5rem;
 }
 
 .scale .marks small {
@@ -866,6 +866,7 @@ button.more {
 }
 
 .scale .zone {
+  top: 1.25rem;
   color: inherit;
 }
 
@@ -960,10 +961,15 @@ button.method-open {
   padding: 1.5rem;
 }
 
+/* 글 중간에서 열려도 닫기 버튼이 보이게 붙여 둔다 */
 .method > article > header {
-  margin: 0 0 1rem;
-  padding: 0;
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  margin: -1.5rem -1.5rem 1rem;
+  padding: 1rem 1.5rem;
   border: 0;
+  background: var(--pico-card-background-color);
 }
 
 .method > article > header button[rel='prev'] {
@@ -989,7 +995,7 @@ button.method-open {
 .method h3 {
   margin-top: 2rem;
   font-size: 1rem;
-  scroll-margin-top: 1rem;
+  scroll-margin-top: 5rem; /* 위에 붙은 머리글 높이만큼 */
 }
 
 .method h3:focus {
