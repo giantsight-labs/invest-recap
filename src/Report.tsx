@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { type CSSProperties, useState } from 'react'
 import Chart, { type Point, Spark } from './Chart.tsx'
 import { DASH, money, tone } from './format.ts'
-import { type Close, type OpenLot, type Perf, type Report as R, RULES } from './report.ts'
+import Method from './Method.tsx'
+import { type Close, type OpenLot, type Perf, type Report as R, RULES, SCALES, typeName } from './report.ts'
 import Slot from './Slot.tsx'
 import Title from './Title.tsx'
 
@@ -17,23 +18,19 @@ const TOP = 10 // 종목이 이보다 많으면 앞(가장 많이 번)과 뒤(�
 
 const [p1, p2] = RULES.perMonth
 const [d1, d2] = RULES.holdDays
-// 성향 이름만으로는 뜻을 알기 어려워 한 줄 풀이를 붙인다.
+// 이름만으로는 뜻을 알기 어려워 이름 아래에 한 문장을 붙인다. 이름이 될 수 있는 라벨만 둔다 (report.ts typeOf).
 const MEANING: Record<string, string> = {
   느긋한: `한 달에 ${p1}번 이하로 가끔 매매해요`,
   꾸준한: `한 달에 ${p1}~${p2}번 정도 매매해요`,
   활발한: `한 달에 ${p2}번 넘게 자주 매매해요`,
-  단타: `산 주식을 보통 ${d1}일 안에 팔아요`,
-  스윙: `산 주식을 보통 ${d1 + 1}~${d2}일 들고 있다 팔아요`,
+  단기: `산 주식을 보통 ${d1}일 안에 팔아요`,
   장기: `산 주식을 보통 ${d2}일 넘게 들고 있어요`,
-  모으기: '산 주식을 대부분 팔지 않고 모으고 있어요',
-  칼손절: '손실 난 주식을 수익 난 주식보다 빨리 정리해요',
-  균형: '손실 난 주식과 수익 난 주식을 비슷하게 들고 있어요',
-  버티기: '손실 난 주식을 수익 난 주식보다 오래 들고 버텨요',
-  불타기: '오른 주식을 더 사는 편이에요',
-  혼합: '오를 때도 내릴 때도 더 사요',
-  물타기: '내린 주식을 더 사서 평균 단가를 낮추는 편이에요',
+  모으는: '산 주식을 대부분 팔지 않고 모으고 있어요',
+  '빠른 손절': '손실 난 주식을 수익 난 주식보다 빨리 정리해요',
+  '느린 손절': '손실 난 주식을 수익 난 주식보다 오래 들고 있어요',
+  '상승 매수': '오른 주식을 더 사는 편이에요',
+  '하락 매수': '내린 주식을 더 사서 평균 단가를 낮추는 편이에요',
   집중: '몇 종목에 돈을 몰아서 사요',
-  분산: '여러 종목에 돈을 나눠서 사요',
 }
 
 function Head({ cols }: { cols: string[] }) {
@@ -76,13 +73,14 @@ function Best({ rows, say, as: Tag = 'p' }: { rows: [string, number, Perf][]; sa
   const [label, , p] = ok.reduce((a, b) => (b[2].returnPct! > a[2].returnPct! ? b : a))
   return (
     <Tag>
-      👉 {say(label)} 수익률이 {ok.length > 2 ? '가장' : '더'} 좋았어요 (<span className={tone(p.returnPct)}>{signed(p.returnPct)}</span>).
+      {say(label)} 수익률이 {ok.length > 2 ? '가장' : '더'} 좋았어요 (<span className={tone(p.returnPct)}>{signed(p.returnPct)}</span>).
     </Tag>
   )
 }
 
 export default function Report({ report, unparsed }: { report: R; unparsed: number }) {
-  const { coverage: c, metrics: x, axes } = report
+  const { coverage: c, metrics: x, axes, type } = report
+  const meaning = type ? MEANING[type.label!] : `사고판 횟수가 ${RULES.minDeals}번 이상이면 알려 드려요`
   const max = Math.max(1, ...x.byMonth.map((b) => b.buys + b.sells))
   const priced = x.cuts + x.wins + x.flats
   const foreign = x.realized.some((r) => r.currency !== 'KRW')
@@ -240,7 +238,6 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
   ]
     .filter(Boolean)
     .slice(0, 3)
-  const axisOf = (name: string) => axes.find((a) => a.axis === name)?.label
   const tiles: [string, string][] = [
     ['거래한 날', `${x.tradingDays}일`],
     ['한 달 매매', `${x.perMonth.toFixed(1)}회`],
@@ -259,15 +256,7 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
   const lines: [string, string, string, string?][] = [
     ...(top && top.pnl > 0 ? ([['가장 많이 번 종목', top.name, money(top.pnl, top.currency, true), 'up']] as [string, string, string, string][]) : []),
     ...(low && low.pnl < 0 ? ([['가장 많이 잃은 종목', low.name, money(low.pnl, low.currency, true), 'down']] as [string, string, string, string][]) : []),
-    [
-      '투자 성향',
-      [axisOf('매매 빈도'), axisOf('보유 기간'), '투자자'].filter(Boolean).join(' '),
-      axes
-        .slice(2)
-        .flatMap((a) => (a.label ? [`${a.axis} ${a.label}`] : []))
-        .join(' · '),
-      'muted',
-    ],
+    ['투자 성향', typeName(type), meaning, 'muted'],
   ]
 
   return (
@@ -280,7 +269,6 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
         <p className="muted">
           {c.from} ~ {c.to} · 계좌 {c.accounts}개 · 거래 {c.trades}건
         </p>
-        <Slot label={`성향 캐릭터: ${axisOf('보유 기간') ?? '기본'}`} width="5rem" />
         <p className="label">판 주식으로 번 돈</p>
         <p className="big">
           {x.realized.length
@@ -380,20 +368,67 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
 
       {/* 공유하고 싶은 것: 나는 어떤 투자자인가 */}
       <section id="traits" tabIndex={-1}>
-        <Title ask="나 어떤 개미야?" say="사고파는 습관 다섯 가지로 봤어요." mood="star">
+        <Title ask="나 어떤 투자자야?" say="사고파는 습관 다섯 가지로 봤어요." mood="star">
           나는 어떤 투자자일까?
         </Title>
+        <p className="type-name">{typeName(type)}</p>
+        <p>{meaning}</p>
+        {type && <p className="muted">{type.sample}의 기록으로 정했어요</p>}
         <ul className="traits">
-          {axes.map((a) => (
-            <li key={a.axis} data-empty={!a.label || undefined}>
-              <Slot label={a.label ?? '?'} width="2.5rem" />
-              <small>{a.axis}</small>
-              <strong>{a.label ?? '아직 몰라요'}</strong>
-              <span>{a.label ? MEANING[a.label] : '판단하기에 거래가 부족해요'}</span>
-              <small>{a.basis}</small>
-            </li>
-          ))}
+          {axes.map((a) => {
+            const s = SCALES[a.axis]
+            const edges = [0, ...s.ticks, 1]
+            const k = s.zones.indexOf(a.label!)
+            const at = (n: number) => ({ '--at': n }) as CSSProperties
+            return (
+              <li key={a.axis} data-type={a === type || undefined}>
+                <div>
+                  <strong>{a.axis}</strong>
+                  {a === type && <span className="tag">이름에 쓰임</span>}
+                  {/* 모으는: 눈금이 없어 라벨 옆에 근거를 적는다 */}
+                  {(a.pos !== undefined || !a.label) && <small>{a.basis}</small>}
+                </div>
+                {a.pos === undefined ? (
+                  <p>{a.label ? <><b>{a.label}</b> · {a.basis}</> : <b>아직 몰라요</b>}</p>
+                ) : (
+                  <>
+                    <p className="unseen">
+                      {a.label}, 내 값 {a.value}. 구간 {s.zones.join(', ')}, 경계 {s.cuts.join(', ')}
+                    </p>
+                    <div className="scale" aria-hidden style={{ '--pos': a.pos } as CSSProperties}>
+                      <b>{a.value}</b>
+                      <div className="bar">
+                        <span style={{ '--from': edges[k], '--to': edges[k + 1] } as CSSProperties} />
+                        {s.ticks.map((t) => (
+                          <i key={t} style={at(t)} />
+                        ))}
+                        <span className="dot" />
+                      </div>
+                      <div className="marks">
+                        {s.cuts.map((t, i) => (
+                          <small key={t} style={at(s.ticks[i])}>
+                            {t}
+                          </small>
+                        ))}
+                        {s.zones.map((z, i) => (
+                          <small key={z} className="zone" data-mine={i === k || undefined} style={at((edges[i] + edges[i + 1]) / 2)}>
+                            {z}
+                          </small>
+                        ))}
+                      </div>
+                    </div>
+                  </>
+                )}
+              </li>
+            )
+          })}
         </ul>
+        <p className="muted">
+          올린 거래내역서만 보고 정했어요. 아직 들고 있는 주식의 손익은 넣지 않았어요.
+          <br />
+          금융회사의 투자성향 진단이나 투자 권유가 아니에요.
+        </p>
+        <Method label="이 유형은 어떻게 정했나요?" at="투자자 유형은 이렇게 정해요" />
       </section>
 
       <Title ask="나 너무 자주 사고팔았나?" say="판단은 맡길게요. 숫자는 이래요." mood="oops" />
