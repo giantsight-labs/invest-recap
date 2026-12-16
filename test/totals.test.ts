@@ -151,3 +151,8 @@ test('끝 날짜 뒤의 거래는 합계와 남은 수량에 넣지 않는다', 
   const [s] = buildTotals(files, '2026-01-01', '2026-12-31').stocks
   assert.deepEqual([s.sellQty, s.realized, s.heldQty], [0, 0, 10])
 })
+
+test('액면분할·입출고가 있던 키움 종목은 수량 불일치로 표시한다', () => {
+  const [s] = buildTotals([[k('01-02', 'BUY', 100, 100), k('02-01', 'ETC', 10, 0, { moved: true }), k('03-01', 'SELL', 10, 100)]]).stocks
+  assert.deepEqual([s.mismatch, s.realized, avgCost(s)], [true, 0, undefined])
+})

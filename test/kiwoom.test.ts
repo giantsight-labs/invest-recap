@@ -49,3 +49,10 @@ test('매매와 배당은 검산을 통과한다', () => {
   const { trades } = parseFile(pages, FILE)!
   assert.deepEqual(trades.map((t) => verify(t).status), ['PASS', 'PASS', 'PASS', 'PASS', 'SKIP'])
 })
+
+test('수량이 있는 매매 아닌 행은 수량 변화로 표시하고, 온주 전환은 표시하지 않는다', () => {
+  const as = (kind: string) =>
+    parseKiwoom(pages.map((ls) => ls.map((l) => (l.text === '대체온주전환입고' ? { ...l, text: kind } : l))), FILE).trades.at(-1)!
+  assert.equal(as('대체온주전환입고').moved, undefined)
+  assert.equal(as('주식병합입고').moved, true)
+})

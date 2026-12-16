@@ -513,12 +513,27 @@ test('35 수익 매도가 모두 당일이어도 손실 대응을 정한다', ()
   assert.equal(loss('01-02').label, '균형')
 })
 
+test('36 잔고를 주지 않는 증권사의 액면병합: 그날부터 빼고 앞선 매도는 살린다', () => {
+  const trades = [
+    t('01-01', 'BUY', 110, 110),
+    t('01-11', 'SELL', 10, 12),
+    t('02-01', 'ETC', 10, 0, { moved: true }), // 100주 → 10주
+    t('03-01', 'SELL', 10, 100), // 빼지 않으면 원가 10으로 +900%가 된다
+  ]
+  const r = buildReport([trades])!
+  assert.deepEqual(r.coverage.excluded, [{ name: '가상주식', reason: '2025-02-01에 액면분할·입출고로 수량이 바뀜' }])
+  assert.equal(r.metrics.realized.length, 1)
+  close(r.metrics.realized[0].pnl, 2)
+  // 표시가 없는 ETC(온주 전환)는 계산을 끊지 않는다
+  assert.deepEqual(match(trades.map((x) => ({ ...x, moved: undefined }))).excluded, [])
+})
+
 // n일 뒤 날짜 (2025-01-01부터)
 const day = (n: number) => new Date(Date.UTC(2025, 0, 1 + n)).toISOString().slice(0, 10)
 const byDate = (ts: Trade[]) => ts.sort((a, b) => a.tradeDate.localeCompare(b.tradeDate))
 const axis = (r: ReturnType<typeof buildReport>, name: string) => r!.axes.find((a) => a.axis === name)!
 
-test('36 거래가 적으면 이름이 없다', () => {
+test('37 거래가 적으면 이름이 없다', () => {
   const one = buildReport([[t('01-01', 'BUY', 1, 100)]])!
   assert.equal(one.type, undefined)
   assert.equal(typeName(one.type), '아직 몰라요')
@@ -531,14 +546,14 @@ test('36 거래가 적으면 이름이 없다', () => {
   assert.equal(axis(split, '보유 기간').label, undefined)
 })
 
-test('37 하루에 나눠 더 산 것은 추가 매수 한 번', () => {
+test('38 하루에 나눠 더 산 것은 추가 매수 한 번', () => {
   const trades = [t('01-01', 'BUY', 1, 100), ...[90, 91, 92, 93, 94].map((p) => t('01-10', 'BUY', 1, p))]
   const m = match(trades)
   assert.equal(m.addDown + m.addUp, 1)
   assert.equal(axis(buildReport([trades]), '매수 방식').label, undefined)
 })
 
-test('38 보유 기간으로 정한 이름', () => {
+test('39 보유 기간으로 정한 이름', () => {
   const quick = buildReport([
     byDate([
       ...Array.from({ length: 40 }, (_, i) => [t(day(2 * i), 'BUY', 1, 100), t(day(2 * i + 1), 'SELL', 1, 101)]).flat(),
@@ -579,7 +594,7 @@ const habits = (add: (i: number) => number, cutDays: number, winDays: number) =>
     ),
   ])!
 
-test('39 손실 대응과 매수 방식으로 정한 이름', () => {
+test('40 손실 대응과 매수 방식으로 정한 이름', () => {
   assert.equal(typeName(habits(() => 90, 60, 12).type), '느린 손절 투자자')
   const fast = habits((i) => (i < 4 ? 90 : 110), 10, 50)
   assert.equal(axis(fast, '매수 방식').label, '혼합')
@@ -587,7 +602,7 @@ test('39 손실 대응과 매수 방식으로 정한 이름', () => {
   assert.equal(typeName(habits(() => 110, 10, 50).type), '상승 매수 투자자')
 })
 
-test('40 가운데에서 더 먼 습관이 이름이 된다', () => {
+test('41 가운데에서 더 먼 습관이 이름이 된다', () => {
   const r = habits(() => 90, 32, 20)
   const loss = axis(r, '손실 대응')
   assert.equal(loss.label, '느린 손절')
@@ -598,7 +613,7 @@ test('40 가운데에서 더 먼 습관이 이름이 된다', () => {
   assert.equal(typeName(r.type), '하락 매수 투자자')
 })
 
-test('41 집중도와 매매 빈도로 정한 이름', () => {
+test('42 집중도와 매매 빈도로 정한 이름', () => {
   // 1월에 10종목을 사고 2월에 작은 3종목을 판다: 보유 기간·손실 대응·매수 방식은 표본 부족
   const trades = (amounts: number[]) =>
     byDate([
@@ -614,7 +629,7 @@ test('41 집중도와 매매 빈도로 정한 이름', () => {
   assert.equal(typeName(even.type), '꾸준한 투자자')
 })
 
-test('42 경계 값과 무한대', () => {
+test('43 경계 값과 무한대', () => {
   const held = (d: number) =>
     axis(
       buildReport([
@@ -658,7 +673,7 @@ test('42 경계 값과 무한대', () => {
   assert.deepEqual(SCALES['집중도'].ticks, [0.7])
 })
 
-test('43 화면에 보이는 값과 구간이 어긋나지 않는다', () => {
+test('44 화면에 보이는 값과 구간이 어긋나지 않는다', () => {
   // 2주를 d일, 1주를 d+2일에 사서 d+8일에 모두 판다: 보유일 7.33은 7일로 보이므로 단기다
   const r = buildReport([
     byDate(
@@ -680,13 +695,13 @@ test('43 화면에 보이는 값과 구간이 어긋나지 않는다', () => {
   assert.equal(axis(top, '집중도').label, '집중')
 })
 
-test('44 습관 둘이 똑같이 치우치면 손실 대응이 이름이 된다', () => {
+test('45 습관 둘이 똑같이 치우치면 손실 대응이 이름이 된다', () => {
   const r = habits(() => 90, 60, 12)
   assert.equal(axis(r, '손실 대응').pos, axis(r, '매수 방식').pos)
   assert.equal(typeName(r.type), '느린 손절 투자자')
 })
 
-test('45 산 횟수가 적으면 집중도를 정하지 않는다', () => {
+test('46 산 횟수가 적으면 집중도를 정하지 않는다', () => {
   const r = buildReport([[t('01-01', 'BUY', 9, 100), ...[2, 3, 4, 5, 6].map((d) => t(`0${d}-01`, 'SELL', 1, 100))]])!
   assert.equal(axis(r, '집중도').label, undefined)
   assert.equal(axis(r, '집중도').basis, '산 횟수 1번 (5번 이상 필요)')

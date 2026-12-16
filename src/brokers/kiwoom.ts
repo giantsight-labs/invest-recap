@@ -18,6 +18,9 @@ const SIDES: Record<string, Trade['side']> = {
   배당금입금: 'DIVIDEND', // ponytail: 원화 배당은 실제 파일로 확인하지 못했다.
 }
 
+// 소수점 주식을 온주로 바꾼 행(대체온주전환입고). 이미 산 주식이라 보유 수량은 그대로다.
+const SAME_QTY = /온주전환/
+
 // 한 거래는 두 줄이고 줄마다 숫자가 5개다.
 // 윗줄: 거래일자, 종목명, 수량, 거래금액, 수수료, 변제/연체합, 예수금
 // 아랫줄: 통화, 거래구분, 단가, 거래금액(외), 거래세및농특세, 소득/주민세, 예수금(외)
@@ -62,6 +65,10 @@ export function parseKiwoom(pages: Line[][], file: string): Parsed {
         const grossAmount = num(ccy === 'USD' ? bottom[1] : top[1])
         const fee = num(top[2])
         const tax = num(bottom[2]) + num(bottom[3])
+        const qty = num(top[0])
+        // ponytail: 분할·병합·입출고 행의 실제 이름은 확인하지 못했다. 수량이 있는 모르는 구분은 모두 수량 변화로 본다.
+        // 수량이 그대로인 구분이 더 나오면 SAME_QTY에 더한다.
+        const moved = side === 'ETC' && qty !== 0 && !SAME_QTY.test(kind)
         trades.push({
           id: `${file}#${page}-${row}`,
           tradeDate: cur.date.replaceAll('/', '-'),
@@ -69,7 +76,7 @@ export function parseKiwoom(pages: Line[][], file: string): Parsed {
           accountMasked,
           name,
           side,
-          qty: num(top[0]),
+          qty,
           price: num(bottom[0]),
           currency: ccy,
           grossAmount,
@@ -77,6 +84,7 @@ export function parseKiwoom(pages: Line[][], file: string): Parsed {
           tax,
           // 원본에 정산금액 열이 없어서 계산한다. 그래서 검산은 거래금액과 수량×단가를 비교하는 셈이다.
           netAmount: Math.round((grossAmount + (side === 'BUY' ? fee + tax : -fee - tax)) * 100) / 100,
+          ...(moved ? { moved } : {}),
           source: { file, page, row },
         })
       }
