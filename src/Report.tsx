@@ -3,6 +3,7 @@ import Chart, { type Point, Spark } from './Chart.tsx'
 import { DASH, money, tone } from './format.ts'
 import { type Close, type OpenLot, type Perf, type Report as R, RULES } from './report.ts'
 import Slot from './Slot.tsx'
+import Title from './Title.tsx'
 
 const days = (n?: number) => (n === undefined ? DASH : `${Math.round(n)}일`)
 const ratio = (n?: number) => (n === undefined ? DASH : `${(n * 100).toFixed(1)}%`) // 0~1 비율
@@ -269,7 +270,9 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
     <article className="report">
       {/* 첫 카드: 여기만 봐도 한 해를 알 수 있게 핵심 숫자와 분석을 모은다 */}
       <section className="summary">
-        <h2>{label} 투자 한눈에 보기</h2>
+        <Title as="h2" ask="올해 내 계좌, 한 번에 요약해 줘" say={`${label} 투자를 한 장으로 정리했어요.`} mood={one && one.pnl < 0 ? 'cry' : 'happy'}>
+          {label} 투자 한눈에 보기
+        </Title>
         <p className="muted">
           {c.from} ~ {c.to} · 계좌 {c.accounts}개 · 거래 {c.trades}건
         </p>
@@ -317,7 +320,12 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
 
       {/* 숫자 하나가 주인공: 실현손익을 가장 크게 */}
       <section className="hero" id="money" tabIndex={-1}>
-        <h3>{label} 판 주식으로 번 돈</h3>
+        <Title
+          ask="번 돈은 어떻게 쌓였어?"
+          say={priced >= 2 ? '판 날마다 번 돈을 더해 봤어요. 선을 짚으면 그날까지의 금액이 보여요.' : '판 주식으로 번 돈이에요.'}
+        >
+          {label} 판 주식으로 번 돈
+        </Title>
         {/* 가리킨 통화의 숫자만 바꾼다. 줄 수가 그대로라 차트가 움직이지 않는다 */}
         <p className="big">
           {x.realized.length
@@ -368,7 +376,9 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
 
       {/* 공유하고 싶은 것: 나는 어떤 투자자인가 */}
       <section id="traits" tabIndex={-1}>
-        <h3>나는 어떤 투자자일까?</h3>
+        <Title ask="나 어떤 개미야?" say="사고파는 습관 다섯 가지로 봤어요." mood="star">
+          나는 어떤 투자자일까?
+        </Title>
         <ul className="traits">
           {axes.map((a) => (
             <li key={a.axis} data-empty={!a.label || undefined}>
@@ -382,6 +392,7 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
         </ul>
       </section>
 
+      <Title ask="나 너무 자주 사고팔았나?" say="판단은 맡길게요. 숫자는 이래요." mood="oops" />
       <dl className="tiles">
         {tiles.map(([k, v]) => (
           <div key={k}>
@@ -394,7 +405,9 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
       {/* 번 돈의 근거: 어느 종목에서, 비용은 얼마 */}
       {x.byStock.length > 0 && (
         <section id="stocks" tabIndex={-1}>
-          <h3>종목별 손익</h3>
+          <Title ask="종목별로는 어땠어?" say="효자부터 아픈 손가락까지 줄 세워 봤어요.">
+            종목별 손익
+          </Title>
           {many && !allStocks ? (
             <>
               <ul className="stocks">{x.byStock.slice(0, TOP / 2).map(stockRow)}</ul>
@@ -416,7 +429,9 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
       )}
 
       <section>
-        <h3>수익과 비용 자세히</h3>
+        <Title ask="수수료랑 세금도 떼였지?" say="네, 나간 돈까지 다 적었어요." mood="oops">
+          수익과 비용 자세히
+        </Title>
         <table>
           <tbody>
             {results.map(([k, v, t]) => (
@@ -433,7 +448,9 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
       </section>
 
       <section>
-        <h3>기억에 남는 거래</h3>
+        <Title ask="기억에 남는 거래는?" say="올해의 장면만 골라 봤어요." mood="star">
+          기억에 남는 거래
+        </Title>
         <ul className="records">
           {records.map(([k, r, v, t], i) => (
             <li key={k}>
@@ -450,7 +467,9 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
       {/* 한 해를 어떻게 보냈나 */}
       {x.byMonth.length > 1 && (
         <section>
-          <h3>{label}의 리듬</h3>
+          <Title ask="언제 제일 바빴어?" say={x.busiest ? `${Number(x.busiest.month.slice(5))}월에 제일 많이 사고팔았어요.` : '달마다 이만큼 사고팔았어요.'}>
+            {label}의 리듬
+          </Title>
           <p className="muted">달마다 사고판 횟수예요. 진한 칸이 판 횟수예요.</p>
           <ol className="months" style={{ gridTemplateColumns: `repeat(${x.byMonth.length}, minmax(1.25rem, 1fr))` }}>
             {x.byMonth.map((b) => (
@@ -469,7 +488,9 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
       )}
 
       <section id="bought" tabIndex={-1}>
-        <h3>무엇을 샀나</h3>
+        <Title ask="나 뭐 샀어?" say="산 종목을 이렇게 나눠 봤어요.">
+          무엇을 샀나
+        </Title>
         {bought.length > 0 && (
           <table>
             <tbody>
@@ -517,6 +538,7 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
         {x.mixed && <p className="muted">원화와 달러 거래가 섞여 있어 금액을 합친 숫자는 뺐어요.</p>}
       </section>
 
+      <Title ask="더 자세한 건 없어?" say="숫자 좋아하시는군요. 펼쳐 보세요." mood="star" />
       <details>
         <summary>더 자세한 숫자</summary>
 
