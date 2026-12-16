@@ -126,6 +126,7 @@ export function paint(host: HTMLElement, frag: string, frame: (set: Set, t: numb
   let raf = 0
   let slow = 0
   let prev = 0
+  let seen = true // 스크롤로 화면을 벗어나면 그리지 않는다
   function draw(now: number) {
     const { clientWidth: w, clientHeight: h } = host
     // 화소 수를 제한하고, 그래도 느린 기기에서는 해상도를 더 낮춘다.
@@ -151,12 +152,14 @@ export function paint(host: HTMLElement, frag: string, frame: (set: Set, t: numb
       quality *= 0.75
       slow = 0
     }
-    draw(now)
+    if (seen) draw(now)
     raf = requestAnimationFrame(loop)
   }
   const redraw = () => draw(performance.now())
   const resize = new ResizeObserver(() => still() && redraw())
   resize.observe(host)
+  const view = new IntersectionObserver((es) => (seen = es.at(-1)!.isIntersecting))
+  view.observe(host)
   if (!still()) raf = requestAnimationFrame(loop)
 
   return {
@@ -164,6 +167,7 @@ export function paint(host: HTMLElement, frag: string, frame: (set: Set, t: numb
     stop() {
       cancelAnimationFrame(raf)
       resize.disconnect()
+      view.disconnect()
       canvas.remove()
       gl.getExtension('WEBGL_lose_context')?.loseContext()
     },
