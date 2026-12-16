@@ -302,8 +302,7 @@
   padding-block: 1rem;
 }
 .sheet .report > section,
-.sheet .report > .tiles,
-.sheet .report > details,
+.sheet .report:not(.totals) > details,
 .sheet article.totals {
   margin: 0 0 3rem;
   padding: 0;
@@ -326,7 +325,7 @@
   gap: 0.75rem;
   margin: 0 0 1.25rem;
 }
-.sheet .report > details {
+.sheet .report:not(.totals) > details {
   padding: 1rem 1.25rem;
   border: 1px solid var(--pico-muted-border-color);
   border-radius: 1rem;
@@ -340,7 +339,7 @@
   .sheet :is(section, .totals) > .say {
     margin-left: -2.75rem;
   }
-  .sheet .report > :is(.tiles, details) {
+  .sheet .report:not(.totals) > details {
     margin-left: 2.75rem;
   }
 }
