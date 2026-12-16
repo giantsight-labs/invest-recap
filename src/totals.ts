@@ -23,7 +23,7 @@ export type Holding = {
   currency: Currency
   heldQty: number
   heldCost?: number // 남은 주식의 원가 합. 원가를 모르는 주식이 섞이면 없음
-  mismatch: boolean // 계산한 수량이 내역서의 잔고와 다름
+  mismatch: boolean // 계산한 수량이 내역서의 잔고와 다르거나, 액면분할·입출고로 수량이 바뀜
 } & Sums
 
 export type AccountTotal = Holding & { broker: Trade['broker']; account: string }
@@ -60,6 +60,7 @@ export function buildTotals(files: Trade[][], from = '', to = '9999-12-31'): Tot
   }
 
   for (const t of trades) {
+    if (t.moved) at(t).mismatch = true // 남은 수량은 매매만으로 센 값이라 맞지 않을 수 있다
     if (t.side === 'ETC') continue
     const a = at(t)
     if (t.side !== 'DIVIDEND') a.trades.push(t) // 남은 수량은 앞선 거래까지 모두 이어서 센다

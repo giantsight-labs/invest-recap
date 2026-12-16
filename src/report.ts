@@ -216,7 +216,7 @@ export function match(
 ): Matched {
   const out: Matched = { closes: [], open: [], excluded: [], addDown: 0, addUp: 0, reentries: [] }
   const groups = new Map<string, Trade[]>()
-  for (const t of trades.filter(isDeal)) {
+  for (const t of trades.filter((t) => isDeal(t) || t.moved)) {
     const k = `${t.broker}|${t.accountMasked}|${stock(t)}`
     if (!groups.has(k)) groups.set(k, [])
     groups.get(k)!.push(t)
@@ -227,7 +227,7 @@ export function match(
     const closes: Close[] = []
     let held = 0
     let lastSell: Trade | undefined
-    let mismatchAt = ''
+    let mismatch = ''
 
     const first = group[0]
     if (first.balanceQty !== undefined) {
@@ -239,10 +239,14 @@ export function match(
     }
 
     for (const t of group) {
+      if (t.moved) {
+        mismatch = `${t.tradeDate}에 액면분할·입출고로 수량이 바뀜`
+        break
+      }
       // 액면분할·입출고처럼 내역에 없는 수량 변화. 이 거래부터는 짝을 믿을 수 없어 멈추고, 앞선 매도는 살린다.
       const after = t.side === 'BUY' ? r6(held + t.qty) : Math.max(0, r6(held - t.qty))
       if (t.balanceQty !== undefined && Math.abs(after - t.balanceQty) > EPS) {
-        mismatchAt = t.tradeDate
+        mismatch = `${t.tradeDate}부터 수량 불일치`
         break
       }
       if (t.side === 'BUY') {
@@ -302,8 +306,8 @@ export function match(
     }
 
     out.closes.push(...closes)
-    if (mismatchAt) {
-      out.excluded.push({ name: first.name, reason: `${mismatchAt}부터 수량 불일치` })
+    if (mismatch) {
+      out.excluded.push({ name: first.name, reason: mismatch })
       continue
     }
     for (const l of lots) if (l.buy) out.open.push({ buy: l.buy, qty: l.qty, heldDays: days(l.buy.tradeDate, asOf) })

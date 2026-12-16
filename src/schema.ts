@@ -20,6 +20,7 @@ export type Trade = {
   netAmount: number
   fxRate?: number // 원본에 표기된 경우에만
   balanceQty?: number // 거래 후 그 종목의 보유 수량. 원본에 표기된 경우에만
+  moved?: true // 매매가 아닌데 보유 수량이 바뀐 ETC 행 (액면분할·병합, 입출고). 거래 후 잔고를 주지 않는 증권사만 채운다
   source: { file: string; page: number; row: number }
 }
 
