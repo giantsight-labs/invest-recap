@@ -1,24 +1,56 @@
 // 연말결산 스토리 (#story). 한 화면에 숫자 하나씩 넘겨 본다. 무엇을 보여 줄지는 story.ts가 정한다.
-import { type PointerEvent, useEffect, useRef, useState } from 'react'
+import { type CSSProperties, type PointerEvent, useEffect, useRef, useState } from 'react'
+import { FOIL, METAL, paint, type Shape, SHAPES, still } from './metal.ts'
 import type { Slide } from './story.ts'
 import './story.css'
 
-const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+// 손실이 난 해에는 방울이 떠오르지 않고 가라앉는다. 유형 장면은 카드가 금속이라 덩어리가 없다.
+function shapeOf(s: Slide): Shape | undefined {
+  if (s.id === 'return') return s.count!.to < 0 ? 'sink' : 'rise'
+  return ({ cover: 'orb', best: 'star', hold: 'hourglass', win: 'ring', reentry: 'band', type: undefined } as const)[s.id]
+}
 
-// ponytail: 장면마다 같은 동전에 기호만 바꾼다. 전용 3D 에셋이 생기면 여기서 이미지로 바꾼다.
-const GLYPH: Partial<Record<Slide['id'], string>> = { return: '$', best: '★', hold: '∞', win: '✓', reentry: '↺' }
+const MORPH = 900 // 다음 모양으로 녹아 가는 시간(ms)
 
-function Coin({ glyph }: { glyph: string }) {
+function Metal({ shape }: { shape?: Shape }) {
+  const host = useRef<HTMLDivElement>(null)
+  const morph = useRef({ from: shape ?? 'orb', to: shape ?? 'orb', at: -Infinity })
+  const painter = useRef<ReturnType<typeof paint>>(undefined)
+  const hidden = !shape
+
+  useEffect(() => {
+    if (hidden) return // 카드 장면에서는 그리지 않는다
+    // 배경색은 CSS 변수 하나(--s-bg)만 고치면 되게 거기서 읽는다.
+    const bg = (getComputedStyle(host.current!).color.match(/[\d.]+/g) ?? []).slice(0, 3).map((v) => Number(v) / 255)
+    painter.current = paint(host.current!, METAL, (set) => {
+      const { from, to, at } = morph.current
+      const p = still() ? 1 : Math.min(1, (performance.now() - at) / MORPH)
+      set('A', SHAPES.indexOf(from))
+      set('B', SHAPES.indexOf(to))
+      set('X', p * p * (3 - 2 * p))
+      set('C', bg[0], bg[1], bg[2])
+    })
+    return () => painter.current?.stop()
+  }, [hidden])
+
+  useEffect(() => {
+    const m = morph.current
+    if (!shape || shape === m.to) return
+    morph.current = { from: m.to, to: shape, at: performance.now() }
+    painter.current?.redraw()
+  }, [shape])
+
+  return <div ref={host} className="metal" aria-hidden="true" />
+}
+
+// 숫자는 크게, 단위는 작게
+function Num({ text }: { text: string }) {
+  const [, n, unit] = text.match(/^([-+\d.]+)(\D*)$/) ?? ['', text, '']
   return (
-    <span className="coin-stage" aria-hidden="true">
-      <span className="coin">
-        {[0, 1, 2, 3, 4].map((n) => (
-          <i key={n} />
-        ))}
-        <i className="side">{glyph}</i>
-        <i className="side rear">{glyph}</i>
-      </span>
-    </span>
+    <>
+      {n}
+      {unit && <small>{unit}</small>}
+    </>
   )
 }
 
@@ -36,35 +68,43 @@ function Count({ to, fmt }: NonNullable<Slide['count']>) {
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
   }, [to])
-  return <>{fmt(n)}</>
+  return <Num text={fmt(n)} />
 }
 
 function TypeCard({ slide }: { slide: Slide }) {
   const card = useRef<HTMLButtonElement>(null)
+  const foil = useRef<HTMLSpanElement>(null)
+  const pointer = useRef([0, 0])
   const [flipped, setFlipped] = useState(false)
 
-  // CSP가 style 속성을 막아서 값은 setProperty로만 넣는다.
+  useEffect(() => {
+    const p = paint(foil.current!, FOIL, (set) => set('M', pointer.current[0], pointer.current[1]))
+    return () => p.stop()
+  }, [])
+
+  // x, y는 카드 가운데가 0, 끝이 ±1
   function tilt(x: number, y: number) {
-    const s = card.current!.style
-    s.setProperty('--ry', `${(x - 0.5) * 28}deg`)
-    s.setProperty('--rx', `${(0.5 - y) * 22}deg`)
-    s.setProperty('--fx', `${x * 100}%`)
-    s.setProperty('--fy', `${y * 100}%`)
+    pointer.current = [x, y]
+    card.current!.style.setProperty('--ry', `${x * 18}deg`)
+    card.current!.style.setProperty('--rx', `${y * 13}deg`)
   }
   function move(e: PointerEvent<HTMLElement>) {
     if (still()) return
     const r = e.currentTarget.getBoundingClientRect()
-    tilt((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height)
+    tilt(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2)
   }
 
   return (
-    <div className="card-stage" onPointerMove={move} onPointerLeave={() => tilt(0.5, 0.5)}>
+    <div className="card-stage" onPointerMove={move} onPointerLeave={() => tilt(0, 0)}>
       <button ref={card} type="button" className="card" aria-pressed={flipped} onClick={() => setFlipped(!flipped)}>
         <span className="face" aria-hidden={flipped}>
-          <span className="ring" />
-          <span className="kicker">{slide.kicker}</span>
-          <strong>{slide.big}</strong>
-          <span className="foil" />
+          <span ref={foil} className="foil" />
+          <span className="label">{slide.kicker}</span>
+          <strong>
+            {slide.big.split(' ').map((w) => (
+              <span key={w}>{w} </span>
+            ))}
+          </strong>
         </span>
         <span className="face rear" aria-hidden={!flipped}>
           {slide.card!.map(([k, v]) => (
@@ -72,7 +112,6 @@ function TypeCard({ slide }: { slide: Slide }) {
               {k} <b>{v}</b>
             </span>
           ))}
-          <span className="foil" />
         </span>
       </button>
     </div>
@@ -83,7 +122,6 @@ export default function Story({ slides }: { slides: Slide[] }) {
   const [at, setAt] = useState(0)
   const last = slides.length - 1
   const s = slides[Math.min(at, last)]
-  const glyph = GLYPH[s.id]
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -97,15 +135,7 @@ export default function Story({ slides }: { slides: Slide[] }) {
 
   return (
     <main className="story">
-      <span className="blob one" />
-      <span className="blob two" />
-      <span className="blob three" />
-      <svg className="grain" aria-hidden="true">
-        <filter id="story-grain">
-          <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" />
-        </filter>
-        <rect width="100%" height="100%" filter="url(#story-grain)" />
-      </svg>
+      <Metal shape={shapeOf(s)} />
 
       <div className="top">
         <div className="bars" aria-hidden="true">
@@ -121,13 +151,13 @@ export default function Story({ slides }: { slides: Slide[] }) {
 
       {/* key가 바뀌면 다시 그려져 등장·카운트업이 장면마다 처음부터 돈다 */}
       <section key={s.id} className="slide" data-slide={s.id}>
-        {glyph && <Coin glyph={glyph} />}
         {s.card ? (
           <TypeCard slide={s} />
         ) : (
           <>
             <p className="kicker">{s.kicker}</p>
-            <h1 data-text={!s.count && s.id !== 'cover' ? '' : undefined}>
+            {/* 글자 수로 크기를 정해 긴 수익률도 한 줄에 들어간다 */}
+            <h1 data-text={s.id === 'best' || undefined} style={{ '--len': s.big.length } as CSSProperties}>
               {s.count ? (
                 <>
                   <span aria-hidden="true">
