@@ -181,7 +181,7 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
 
   const numbers: [string, string][] = [
     ['수익 · 손실 · 본전 매도', `${x.wins}건 · ${x.cuts}건 · ${x.flats}건 (±${RULES.flatPct}% 이내는 본전)`],
-    ['손실 매도 보유 기간 ÷ 수익 매도 보유 기간', x.waitRatio === undefined ? DASH : `${x.waitRatio.toFixed(2)}배`],
+    ['손실 매도 보유 기간 ÷ 수익 매도 보유 기간', x.waitRatio === undefined ? DASH : x.waitRatio === Infinity ? '수익 매도는 모두 당일' : `${x.waitRatio.toFixed(2)}배`],
     ['추가로 살 때 평균 단가보다 싸게 산 비율', ratio(x.addDownRatio)],
     [
       '다 판 뒤 다시 산 횟수',
@@ -219,7 +219,11 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
       </li>
     ),
     enough && x.waitRatio !== undefined && x.waitRatio > RULES.wait[1] && (
-      <li key="wait">손실 난 주식을 수익 난 주식보다 {x.waitRatio.toFixed(1)}배 오래 들고 있었어요.</li>
+      <li key="wait">
+        {x.waitRatio === Infinity
+          ? '수익 난 주식은 모두 산 날 팔았고, 손실 난 주식은 더 오래 들고 있었어요.'
+          : `손실 난 주식을 수익 난 주식보다 ${x.waitRatio.toFixed(1)}배 오래 들고 있었어요.`}
+      </li>
     ),
     x.reentries >= REENTRIES && (
       <li key="re">

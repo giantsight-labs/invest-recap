@@ -38,7 +38,8 @@ export function buildStory({ coverage: c, metrics: x, axes }: Report): Slide[] {
       sub: `번 돈 ${money(r.pnl, r.currency, true)}`,
     })
 
-  const top = x.byStock[0]
+  // 통화가 다르면 번 돈을 견줄 수 없어 뺀다 (보고서 요약 카드와 같은 규칙).
+  const top = x.realized.length === 1 ? x.byStock[0] : undefined
   if (top && top.pnl > 0)
     slides.push({ id: 'best', kicker: '가장 많이 번 종목', big: top.name, sub: `번 돈 ${money(top.pnl, top.currency, true)}` })
 

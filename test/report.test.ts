@@ -492,3 +492,23 @@ test('33 통화 섞임', () => {
   assert.notEqual(r.axes.find((a) => a.axis === '보유 기간')?.label, '모으기')
   assert.equal(r.axes.find((a) => a.axis === '집중도')?.label, undefined)
 })
+
+test('34 산 기록보다 많이 판 뒤의 매수는 재진입으로 세지 않는다', () => {
+  const trades = (balanceQty?: number) => [t('01-01', 'BUY', 1, 100), t('01-05', 'SELL', 3, 330, { balanceQty }), t('01-09', 'BUY', 1, 105)]
+  assert.equal(match(trades()).reentries.length, 0)
+  assert.equal(match(trades(0)).reentries.length, 1) // 잔고가 0이면 다 판 것을 안다
+})
+
+test('35 수익 매도가 모두 당일이어도 손실 대응을 정한다', () => {
+  const trades = (cutDay: string) =>
+    ['A', 'B', 'C'].flatMap((x) => [
+      t('01-02', 'BUY', 1, 100, { ticker: `W${x}` }),
+      t('01-02', 'SELL', 1, 120, { ticker: `W${x}` }),
+      t('01-02', 'BUY', 1, 100, { ticker: `L${x}` }),
+      t(cutDay, 'SELL', 1, 80, { ticker: `L${x}` }),
+    ]).sort((a, b) => a.tradeDate.localeCompare(b.tradeDate))
+  const loss = (cutDay: string) => buildReport([trades(cutDay)])!.axes.find((a) => a.axis === '손실 대응')!
+  assert.equal(loss('06-01').label, '버티기')
+  assert.doesNotMatch(loss('06-01').basis, /Infinity/)
+  assert.equal(loss('01-02').label, '균형')
+})
