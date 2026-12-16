@@ -235,31 +235,85 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
   ]
     .filter(Boolean)
     .slice(0, 3)
-  const types = axes.flatMap((a) => (a.label ? [a.label] : []))
+  const axisOf = (name: string) => axes.find((a) => a.axis === name)?.label
   const tiles: [string, string][] = [
     ['거래한 날', `${x.tradingDays}일`],
-    ['산 횟수 · 판 횟수', `${x.buys} · ${x.sells}번`],
-    ['이긴 비율', ratio(winRate)],
     ['한 달 매매', `${x.perMonth.toFixed(1)}회`],
-    ['보통 보유', days(x.holdMedian)],
     ['가장 바빴던 달', x.busiest ? `${Number(x.busiest.month.slice(5))}월` : DASH],
+  ]
+
+  // 요약 카드. 자세한 내용은 아래 카드들이 맡고 여기는 한 화면에 들어올 만큼만 둔다.
+  const keys: [string, string][] = [
+    ['이긴 비율', ratio(winRate)],
+    ['보통 보유', days(x.holdMedian)],
+    ['산 · 판 횟수', `${x.buys} · ${x.sells}번`],
+  ]
+  // 통화가 다르면 번 돈을 견줄 수 없어 종목 줄을 뺀다. byStock은 번 돈이 큰 순서다.
+  const top = one && x.byStock[0]
+  const low = one && x.byStock.at(-1)
+  const lines: [string, string, string, string?][] = [
+    ...(top && top.pnl > 0 ? ([['가장 많이 번 종목', top.name, money(top.pnl, top.currency, true), 'up']] as [string, string, string, string][]) : []),
+    ...(low && low.pnl < 0 ? ([['가장 많이 잃은 종목', low.name, money(low.pnl, low.currency, true), 'down']] as [string, string, string, string][]) : []),
+    [
+      '투자 성향',
+      [axisOf('매매 빈도'), axisOf('보유 기간'), '투자자'].filter(Boolean).join(' '),
+      axes
+        .slice(2)
+        .flatMap((a) => (a.label ? [`${a.axis} ${a.label}`] : []))
+        .join(' · '),
+      'muted',
+    ],
   ]
 
   return (
     <article className="report">
-      {/* 표지: 연도 숫자를 크게 두고, 그 아래 한 해의 범위를 적는다 */}
-      <header className="cover">
-        <Slot label={`성향 캐릭터: ${axes.find((a) => a.axis === '보유 기간')?.label ?? '기본'}`} width="10rem" />
-        <p className="year" aria-hidden="true">
-          {c.year ?? (c.from.slice(0, 4) === c.to.slice(0, 4) ? c.from.slice(0, 4) : `${c.from.slice(0, 4)}–${c.to.slice(2, 4)}`)}
-        </p>
-        <h2>{label}의 투자를 돌아봐요</h2>
-        {types.length >= 2 && <p className="type">{types.join(' · ')}</p>}
-        <p>
+      {/* 첫 카드: 여기만 봐도 한 해를 알 수 있게 핵심 숫자와 분석을 모은다 */}
+      <section className="summary">
+        <h2>{label} 투자 한눈에 보기</h2>
+        <p className="muted">
           {c.from} ~ {c.to} · 계좌 {c.accounts}개 · 거래 {c.trades}건
         </p>
+        <Slot label={`성향 캐릭터: ${axisOf('보유 기간') ?? '기본'}`} width="5rem" />
+        <p className="label">판 주식으로 번 돈</p>
+        <p className="big">
+          {x.realized.length
+            ? x.realized.map((r) => (
+                <span key={r.currency} className={tone(r.pnl)}>
+                  {money(r.pnl, r.currency, true)} <small>{signed(r.cost ? (r.pnl / r.cost) * 100 : undefined)}</small>
+                </span>
+              ))
+            : DASH}
+        </p>
+        {/* 환율 때문에 달러로는 벌고 원화로는 잃을 수 있다 */}
+        {foreign && x.realizedKrw && (
+          <p>
+            원화로 바꾸면 <span className={tone(x.realizedKrw.pnl)}>{money(x.realizedKrw.pnl, 'KRW', true)}</span>
+          </p>
+        )}
+        {priced < c.sells && (
+          <p className="muted">{priced ? `판 거래 ${c.sells}건 중 산 값을 아는 ${priced}건만 계산했어요.` : '산 값을 아는 매도가 없어요.'}</p>
+        )}
+        <dl className="keys">
+          {keys.map(([k, v]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <dl className="lines">
+          {lines.map(([k, name, v, t]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>
+                <strong>{name}</strong> <span className={t}>{v}</span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+        {findings.length > 0 && <ul className="findings">{findings}</ul>}
         <Slot label="공유 카드 저장 버튼" width="12rem" ratio="4" />
-      </header>
+      </section>
 
       {/* 숫자 하나가 주인공: 실현손익을 가장 크게 */}
       <section className="hero" id="money" tabIndex={-1}>
@@ -311,9 +365,6 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
           <p className="muted">원가를 아는 매도가 2건 이상이면 손익이 쌓인 흐름을 그려요.</p>
         )}
       </section>
-
-      {/* 한 줄 발견: 숫자보다 먼저 읽히는 문장 */}
-      {findings.length > 0 && <ul className="findings">{findings}</ul>}
 
       {/* 공유하고 싶은 것: 나는 어떤 투자자인가 */}
       <section id="traits" tabIndex={-1}>
