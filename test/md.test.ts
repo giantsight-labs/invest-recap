@@ -16,6 +16,8 @@ test('계산 방식 문서를 제목·문단·목록·표로 모두 읽는다', 
       ['평균 매수 단가', '아직 들고 있는 주식을 살 때 든 돈 ÷ 남은 수량'],
     ],
   })
+  // Method의 at이 이 제목으로 절을 찾는다. 어긋나면 조용히 맨 위에서 열린다.
+  assert.ok(blocks.some((b) => b.type === 'h' && b.text === '투자자 유형은 이렇게 정해요'))
   for (const b of blocks) {
     const texts = b.type === 'ul' ? b.items : b.type === 'table' ? [...b.head, ...b.rows.flat()] : [b.text]
     if (b.type === 'table') for (const r of b.rows) assert.equal(r.length, b.head.length)

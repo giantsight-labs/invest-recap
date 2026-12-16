@@ -8,12 +8,21 @@ const [title, ...blocks] = parseMd(doc)
 // **굵게**만 안다.
 const inline = (text: string) => text.split(/\*\*(.+?)\*\*/).map((s, i) => (i % 2 ? <strong key={i}>{s}</strong> : s))
 
-export default function Method() {
+// at: 창이 열릴 때 보여 줄 절의 제목
+export default function Method({ label = '계산 방식', at }: { label?: string; at?: string }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const open = () => {
+    dialog.current?.showModal()
+    if (!at) return
+    // 한 화면에 창이 둘일 수 있어 id 대신 이 창 안에서 찾는다
+    const h = [...(dialog.current?.querySelectorAll('h3') ?? [])].find((el) => el.textContent === at)
+    h?.scrollIntoView()
+    h?.focus({ preventScroll: true })
+  }
   return (
     <>
-      <button type="button" className="outline secondary method-open" onClick={() => dialog.current?.showModal()}>
-        계산 방식
+      <button type="button" className="outline secondary method-open" onClick={open}>
+        {label}
       </button>
       {/* 바깥(어두운 배경)을 누르면 닫는다. Esc는 브라우저가 닫아 준다. */}
       <dialog ref={dialog} className="method" onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
@@ -24,7 +33,9 @@ export default function Method() {
           </header>
           {blocks.map((b, i) =>
             b.type === 'h' ? (
-              <h3 key={i}>{b.text}</h3>
+              <h3 key={i} tabIndex={-1}>
+                {b.text}
+              </h3>
             ) : b.type === 'p' ? (
               <p key={i}>{inline(b.text)}</p>
             ) : b.type === 'ul' ? (
