@@ -7,11 +7,8 @@ import { buildStory, type Slide } from './story.ts'
 export type Mood = 'happy' | 'cry' | 'star' | 'sleep' | 'oops'
 export type Answer = Slide & { ask: string; quip: string; mood: Mood }
 
-const HOLDER: Record<string, string> = { 단타: '단타러', 스윙: '스윙러', 장기: '존버러', 모으기: '줍줍러' }
-
 export function buildAnswers(report: Report): Answer[] {
-  const { metrics: x, axes } = report
-  const label = (axis: string) => axes.find((a) => a.axis === axis)?.label
+  const { metrics: x, type } = report
   return buildStory(report).flatMap((s): Answer[] => {
     const n = s.count?.to ?? 0
     switch (s.id) {
@@ -61,10 +58,9 @@ export function buildAnswers(report: Report): Answer[] {
         return [
           {
             ...s,
-            ask: '나 어떤 개미야?',
-            big: [label('매매 빈도'), HOLDER[label('보유 기간') ?? ''] ?? '개미'].filter(Boolean).join(' '),
+            ask: '나 어떤 투자자야?',
             sub: '',
-            quip: '반박 시 님 말이 맞아요.',
+            quip: type ? '반박 시 님 말이 맞아요.' : '거래가 더 쌓이면 다시 물어봐 주세요.',
             mood: 'star',
           },
         ]

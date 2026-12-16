@@ -1,6 +1,6 @@
 // 보고서 → 연말결산 스토리 장면. 순수 함수만 둔다. 보여 줄 값이 없는 장면은 뺀다.
 import { money } from './format.ts'
-import type { Report } from './report.ts'
+import { type Report, typeName } from './report.ts'
 
 export type Slide = {
   id: 'cover' | 'return' | 'best' | 'hold' | 'win' | 'reentry' | 'type'
@@ -18,7 +18,7 @@ function counted(to: number, fmt: (n: number) => string) {
   return { big: fmt(to), count: { to, fmt } }
 }
 
-export function buildStory({ coverage: c, metrics: x, axes }: Report): Slide[] {
+export function buildStory({ coverage: c, metrics: x, axes, type }: Report): Slide[] {
   const slides: Slide[] = [
     {
       id: 'cover',
@@ -74,13 +74,12 @@ export function buildStory({ coverage: c, metrics: x, axes }: Report): Slide[] {
       sub: x.reentryGap === undefined ? '판 종목을 다시 샀어요.' : `보통 ${Math.round(x.reentryGap)}일 만에 다시 샀어요.`,
     })
 
-  const label = (axis: string) => axes.find((a) => a.axis === axis)?.label
   slides.push({
     id: 'type',
     kicker: '올해의 투자 유형',
-    big: [label('매매 빈도'), label('보유 기간'), '투자자'].filter(Boolean).join(' '),
-    sub: '카드를 누르면 뒤집혀요.',
-    card: axes.map((a) => [a.axis, a.label ?? '표본 부족']),
+    big: typeName(type),
+    sub: '카드를 누르면 근거가 보여요.',
+    card: axes.map((a) => [a.axis, a.label ? `${a.label} · ${a.value}` : '아직 몰라요']),
   })
   return slides
 }

@@ -24,7 +24,7 @@ const faq = (warm: () => Promise<boolean>): { ask: string; mood: Mood; answer: R
         <ul>
           <li>얼마 벌었는지, 효자 종목은 뭔지</li>
           <li>제일 오래 존버한 주식은 뭔지</li>
-          <li>익절 타율은 몇인지, 어떤 개미인지</li>
+          <li>익절 타율은 몇인지, 어떤 투자자인지</li>
         </ul>
         <p>증권사가 달라도 같은 종목은 합쳐서 계산해요.</p>
       </>

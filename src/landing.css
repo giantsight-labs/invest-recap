@@ -124,6 +124,7 @@
 /* 무엇을 보여 주나 */
 .what {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* 기본 auto 칸은 안쪽 고정 너비(개발용 Slot 22rem)만큼 넓어져 좁은 화면에서 넘친다 */
   gap: 3rem;
 }
 .what > div > p {
@@ -146,7 +147,7 @@
 }
 @media (min-width: 800px) {
   .what {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 5rem;
   }
 }

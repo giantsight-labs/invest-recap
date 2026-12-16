@@ -707,57 +707,153 @@ button.more {
   white-space: normal;
 }
 
-/* 성향: 두 칸 격자의 회색 칸. 이름을 크게, 풀이와 근거는 작게 */
-.traits {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-  gap: 0.75rem;
-  margin-bottom: 0;
-  padding: 0;
+/* 성향: 이름을 크게, 그 아래 축마다 한 줄. 왼쪽 근거, 오른쪽 눈금. 좁으면 눈금이 아래로 내려간다 */
+.type-name {
+  margin: 0;
+  font-size: clamp(1.75rem, 8vw, 2.25rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  word-break: keep-all;
 }
 
-/* 성향 판단 근거: 궁금한 사람만 펼친다 */
-.basis {
-  margin: 1rem 0 0;
+#traits .type-name + p {
+  margin: 0.25rem 0 0;
 }
-.basis dl {
-  display: grid;
-  gap: 0.75rem;
-  margin: 0;
-  font-size: 0.875rem;
+
+.traits {
+  margin: 1.25rem 0;
+  padding: 0;
+  border-block: 1px solid var(--pico-muted-border-color);
 }
-.basis dt {
-  color: var(--pico-muted-color);
-  font-weight: normal;
-}
-.basis dd {
-  margin: 0;
-}
+
 .traits li {
   display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem 1.5rem;
   margin: 0;
-  padding: 1rem;
-  border: 1px dashed transparent;
-  border-radius: 1rem;
-  background: var(--fill);
+  padding: 1rem 0.75rem;
   list-style: none;
+  word-break: keep-all;
 }
 
-.traits li[data-empty] {
-  border-color: var(--pico-muted-color);
-  background: none;
+.traits li + li {
+  border-top: 1px solid var(--pico-muted-border-color);
 }
 
-.traits strong {
-  font-size: 1.25rem;
+.traits li[data-type] {
+  background: var(--fill);
+}
+
+.traits li > :first-child {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+
+.traits li > :first-child small {
+  flex-basis: 100%;
+}
+
+.traits li > :last-child {
+  flex: 1 1 16rem;
+  margin: 0;
+}
+
+.traits .tag {
+  padding: 0 0.5rem;
+  border: 1px solid var(--blue);
+  border-radius: 1rem;
+  color: var(--link);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* 눈금. 위치(--pos, --at, --from, --to)는 0~1로 Report.tsx가 넘긴다 */
+.scale {
+  padding-inline: 0.375rem; /* 끝에 있는 점이 상자 밖으로 나가지 않게 */
+}
+
+/* 내 값: 왼쪽 끝에서는 왼쪽 맞춤, 오른쪽 끝에서는 오른쪽 맞춤이 되게 밀어 카드 밖으로 나가지 않는다 */
+.scale > b {
+  display: block;
+  width: max-content;
+  margin-left: calc(var(--pos) * 100%);
+  translate: calc(var(--pos) * -100%);
+  font-size: 0.875rem;
+}
+
+.scale .bar {
+  position: relative;
+  height: 0.5rem;
+  margin: 0.375rem 0;
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--blue) 22%, transparent);
+}
+
+.scale .bar span,
+.scale .bar i {
+  position: absolute;
+}
+
+.scale .bar span:not(.dot) {
+  inset: 0 auto 0 calc(var(--from) * 100%);
+  width: calc((var(--to) - var(--from)) * 100%);
+  border-radius: inherit;
+  background: var(--blue);
+}
+
+.scale .bar i {
+  top: -0.25rem;
+  left: calc(var(--at) * 100%);
+  width: 2px;
+  height: 1rem;
+  translate: -50%;
+  background: var(--pico-muted-color);
+}
+
+.scale .dot {
+  top: 50%;
+  left: calc(var(--pos) * 100%);
+  width: 1rem;
+  height: 1rem;
+  translate: -50% -50%;
+  border: 3px solid var(--blue);
+  border-radius: 50%;
+  background: var(--card);
+}
+
+/* 경계 숫자는 세로선 바로 아래, 구간 이름은 그 아랫줄. 한 줄에 두면 좁은 화면에서 한 낱말처럼 읽힌다 */
+.scale .marks {
+  position: relative;
+  height: 2.5rem;
+}
+
+.scale .marks small {
+  position: absolute;
+  left: calc(var(--at) * 100%);
+  translate: -50%;
+  white-space: nowrap;
+}
+
+.scale .zone {
+  top: 1.25rem;
+  color: inherit;
+}
+
+.scale [data-mine] {
   font-weight: 700;
-  letter-spacing: -0.01em;
 }
 
-.traits span {
-  font-size: 0.9375rem;
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .traits small,
@@ -835,13 +931,18 @@ button.method-open {
 }
 
 .method > article {
-  padding: 1.5rem;
+  padding: 0 1.5rem 1.5rem; /* 위 여백은 머리글이 갖는다. 여기 두면 그만큼 아래에 붙어 글이 위로 비친다 */
 }
 
+/* 글 중간에서 열려도 닫기 버튼이 보이게 붙여 둔다 */
 .method > article > header {
-  margin: 0 0 1rem;
-  padding: 0;
+  position: sticky;
+  z-index: 2; /* 표의 붙는 머리글보다 위 */
+  top: 0;
+  margin: 0 -1.5rem 1rem;
+  padding: 1.25rem 1.5rem 0.75rem;
   border: 0;
+  background: inherit;
 }
 
 .method > article > header button[rel='prev'] {
@@ -867,10 +968,35 @@ button.method-open {
 .method h3 {
   margin-top: 2rem;
   font-size: 1rem;
+  scroll-margin-top: 6.5rem; /* 좁은 화면에서 두 줄이 된 머리글 높이만큼 */
 }
 
-.method table {
+.method h3:focus {
+  outline: none; /* 버튼이 옮긴 초점이라 테두리는 필요 없다 */
+}
+
+/* 글로 된 표라 줄을 바꾼다. 한 줄로 두면 좁은 화면에서 기준과 이름이 잘린다 */
+.method .scroll table {
   font-size: 0.875rem;
+  white-space: normal;
+  word-break: keep-all;
+}
+
+.method :is(th, td) {
+  text-align: left;
+}
+
+/* 보고서 위 <nav> 안에서 열리면 Pico의 메뉴 규칙(nav ul, nav li)이 창 안 목록을 가로 메뉴로 만들어 오른쪽으로 넘친다. 보통 목록으로 되돌린다 */
+nav .method ul {
+  display: revert;
+  margin: 0 0 var(--pico-typography-spacing-vertical);
+  padding: revert;
+}
+
+nav .method li {
+  display: revert;
+  margin: 0 0 calc(var(--pico-typography-spacing-vertical) * 0.25);
+  padding: 0;
 }
 
 /* 이미지 자리 (Slot.tsx). 개발 화면에서만 보인다 */

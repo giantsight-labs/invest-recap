@@ -24,11 +24,12 @@
   padding-block: 0.75rem;
   background: var(--card);
 }
-.chat > header strong {
+.chat > header > strong {
   margin-right: auto;
   white-space: nowrap;
 }
-.chat > header button {
+/* > : 머리글 안에 열리는 계산 방식 창의 글과 버튼에는 닿지 않게 */
+.chat > header > button {
   width: auto;
   margin: 0;
   padding: 0.375rem 0.5rem;
@@ -309,8 +310,8 @@
   border-radius: 0;
   background: none;
 }
-.sheet article {
-  margin: 0;
+.sheet > article {
+  margin: 0; /* > : 보고서 안 계산 방식 창의 article은 Pico 여백을 그대로 둔다 */
 }
 .sheet .me {
   margin: 0 0 1.25rem auto;

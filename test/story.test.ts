@@ -53,12 +53,33 @@ test('손실만 있으면 번 종목 장면을 빼고, 팔지 않았으면 수�
 test('B안 답은 표지만 빼고 A안과 장면·숫자가 같다', () => {
   for (const sell of [1200, 900]) {
     const r = buildReport([[t('2026-01-05', 'BUY', 10, 1000), t('2026-02-04', 'SELL', 10, sell)]], { year: 2026 })!
-    const facts = (s: ReturnType<typeof buildStory>) => s.filter((x) => x.id !== 'type').map((x) => [x.id, x.big])
+    const facts = (s: ReturnType<typeof buildStory>) => s.map((x) => [x.id, x.big])
     const b = buildAnswers(r)
     assert.deepEqual(facts(b), facts(buildStory(r).slice(1)))
     assert.ok(b.every((x) => x.ask && x.quip))
     assert.equal(b.find((x) => x.id === 'return')!.mood, sell > 1000 ? 'happy' : 'cry')
   }
+})
+
+test('유형 장면은 보고서의 이름과 축별 라벨·내 값을 보여 준다', () => {
+  const type = (trades: Trade[]) => story(trades).at(-1)!
+  // 5번 모두 사서 21일 뒤에 팔았다
+  const named = type(
+    [1, 2, 3, 4, 5].flatMap((m) => [
+      t(`2026-0${m}-01`, 'BUY', 10, 1000, `종목${m}`),
+      t(`2026-0${m}-22`, 'SELL', 10, 1100, `종목${m}`),
+    ]),
+  )
+  assert.equal(named.big, '느긋한 투자자')
+  assert.deepEqual(named.card!.slice(0, 3), [
+    ['매매 빈도', '느긋한 · 2.0번'],
+    ['보유 기간', '중기 · 21일'],
+    ['손실 대응', '아직 몰라요'],
+  ])
+
+  const unnamed = type([t('2026-01-05', 'BUY', 10, 1000)])
+  assert.equal(unnamed.big, '아직 몰라요')
+  assert.ok(unnamed.card!.every(([, v]) => v === '아직 몰라요'))
 })
 
 test('통화가 섞이면 가장 많이 번 종목 장면을 뺀다', () => {
