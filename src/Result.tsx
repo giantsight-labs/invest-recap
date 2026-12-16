@@ -1,6 +1,6 @@
 // 파일 하나를 읽은 결과: 건수, 거래 표, 읽지 못한 거래.
 import { YEAR } from './report.ts'
-import { BROKER, BROKERS, type Parsed, type Trade } from './schema.ts'
+import { BROKER, BROKERS, SOON, type Parsed, type Trade } from './schema.ts'
 import { verify } from './verify.ts'
 import type { WorkerResponse } from './worker.ts'
 
@@ -29,7 +29,7 @@ export default function Result({ result, parsed }: { result: WorkerResponse; par
         <p role="alert">
           {result.kind === 'error'
             ? '파일을 열지 못했어요. 파일이 깨졌거나 거래내역서가 아닐 수 있어요.'
-            : `아직 읽을 수 없는 양식이에요. ${BROKERS}의 거래내역서 PDF를 넣어 주세요.`}
+            : `아직 읽을 수 없는 양식이에요. ${BROKERS}의 거래내역서 PDF를 넣어 주세요. ${SOON}은 준비 중이에요.`}
         </p>
         <details>
           <summary>{result.kind === 'error' ? '오류 내용 보기' : '파일에서 읽은 글자 보기'}</summary>
