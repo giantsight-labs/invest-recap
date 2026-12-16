@@ -74,7 +74,7 @@
 }
 
 /* 첫 장면: 좁으면 금속 아래 글, 넓으면 글 옆에 금속 */
-.hero {
+.landing .hero {
   position: relative;
   isolation: isolate;
   display: flex;
@@ -87,7 +87,7 @@
   margin-inline: auto;
   padding: 1.5rem var(--gutter) 2rem;
 }
-.hero .name {
+.landing .hero .name {
   font-weight: 600;
 }
 .hero-metal {
@@ -101,7 +101,7 @@
   align-items: flex-start;
   gap: 1rem;
 }
-.hero h1 {
+.landing .hero h1 {
   font-size: clamp(2.5rem, 11vw, 5.25rem);
   line-height: 1.04;
 }
@@ -116,7 +116,7 @@
     margin-block: auto;
     gap: 1.5rem;
   }
-  .hero h1 {
+  .landing .hero h1 {
     font-size: clamp(3.5rem, 6.4vw, 5.25rem);
   }
 }
