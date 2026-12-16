@@ -38,9 +38,7 @@
   background-color: var(--fill);
   font-size: 0.875rem;
 }
-.chat p,
-.chat ul,
-.chat dl {
+:is(.thread, .hello) :is(p, ul, dl) {
   margin: 0;
 }
 
@@ -253,6 +251,64 @@
 .said .paper span {
   color: var(--pico-muted-color);
   font-size: 0.875rem;
+}
+
+/* 보고서: 카드 대신 질문(말풍선)과 답이 이어진다. 표와 목록은 보고서 모양(index.css)을 그대로 쓴다 */
+.chat > header a {
+  margin-right: auto;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+.sheet {
+  flex: 1;
+  padding-block: 1rem;
+}
+.sheet .report > section,
+.sheet .report > .tiles,
+.sheet .report > details,
+.sheet article.totals {
+  margin: 0 0 3rem;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+.sheet article {
+  margin: 0;
+}
+.sheet .me {
+  margin: 0 0 1.25rem auto;
+  color: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.sheet .say {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0 0 1.25rem;
+}
+.sheet .report > details {
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--pico-muted-border-color);
+  border-radius: 1rem;
+}
+/* 넓은 화면에서는 답을 캐릭터 옆에 맞춘다 */
+@media (min-width: 800px) {
+  .sheet .report > section,
+  .sheet article.totals {
+    padding-left: 2.75rem;
+  }
+  .sheet :is(section, .totals) > .say {
+    margin-left: -2.75rem;
+  }
+  .sheet .report > :is(.tiles, details) {
+    margin-left: 2.75rem;
+  }
+}
+.chat nav.asks {
+  justify-content: flex-start;
 }
 
 /* 답하기 전에 잠깐 뜸을 들인다. 자리는 처음부터 잡아 두어 화면이 밀리지 않는다 */

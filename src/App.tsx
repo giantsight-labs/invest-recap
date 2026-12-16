@@ -13,10 +13,8 @@ import { buildStory } from './story.ts'
 import { buildAnswers } from './storyB.ts'
 import Totals from './Totals.tsx'
 import { buildTotals } from './totals.ts'
+import { B } from './variant.ts'
 import type { WorkerRequest, WorkerResponse } from './worker.ts'
-
-// 화면 컨셉 비교: 주소에 ?ui=b를 붙이면 B안(대화 화면, Chat.tsx), 없으면 A안. 고른 안을 저장하거나 어디로 보내지 않는다.
-const B = new URLSearchParams(location.search).get('ui') === 'b'
 
 // 페이지는 주소의 #만 바꿔 나눈다. 문서를 새로 불러오면 메모리에만 있는 파일이 사라진다.
 const onHash = (cb: () => void) => {
@@ -32,10 +30,10 @@ function Jump({ to }: { to: string[][] }) {
     el?.focus({ preventScroll: true })
   }
   return (
-    <nav className="jump" aria-label="보고서 단락">
-      {to.map(([id, label]) => (
+    <nav className={B ? 'asks' : 'jump'} aria-label="보고서 단락">
+      {to.map(([id, label, ask]) => (
         <button key={id} type="button" onClick={() => go(id)}>
-          {label}
+          {B ? ask : label}
         </button>
       ))}
     </nav>
@@ -56,6 +54,11 @@ export default function App() {
   useEffect(() => {
     if (B && page !== '#report') return // 대화는 Chat이 마지막 말로 옮긴다
     scrollTo({ top: 0, behavior: 'instant' })
+  }, [page, landing])
+
+  // B안 대화 중에는 주소에서 #report를 지운다. 남아 있으면 파일을 읽자마자 보고서로 넘어간다
+  useEffect(() => {
+    if (B && landing && page === '#report') location.replace('#')
   }, [page, landing])
 
   function post(item: Item) {
@@ -193,7 +196,38 @@ export default function App() {
     />
   )
 
-  if (B && page !== '#report')
+  const jump = report && (
+    <Jump
+      to={[
+        ['money', '번 돈', '번 돈은 어떻게 쌓였어?'],
+        ['traits', '성향', '나 어떤 개미야?'],
+        ...(report.metrics.byStock.length ? [['stocks', '종목', '종목별로는 어땠어?']] : []),
+        ['bought', '산 것', '나 뭐 샀어?'],
+        ...(totals.stocks.length ? [['totals', '통합 합계', '증권사 다 합치면?']] : []),
+      ]}
+    />
+  )
+  const sheet = report && (
+    <>
+      <Report report={report} unparsed={unparsed} />
+      {totals.stocks.length > 0 && <Totals totals={totals} />}
+    </>
+  )
+
+  if (B && page === '#report' && report)
+    return (
+      <main className="chat">
+        <header>
+          <a href="#">← 대화로 돌아가기</a>
+          <Method />
+        </header>
+        <div className="sheet">{sheet}</div>
+        <div className="dock">{jump}</div>
+      </main>
+    )
+
+  // 새로고침해서 보고서가 없으면 B안은 주소가 #report여도 대화부터 시작한다
+  if (B)
     return (
       <Chat
         items={items}
@@ -214,8 +248,8 @@ export default function App() {
     return (
       <main className="container">
         <nav>
-          <a href="#">{B ? '← 대화로 돌아가기' : '← 파일 넣기'}</a>
-          {story && !B && <a href="#story">연말결산 보기</a>}
+          <a href="#">← 파일 넣기</a>
+          {story && <a href="#story">연말결산 보기</a>}
           <Method />
         </nav>
         {!ready && (
@@ -227,19 +261,8 @@ export default function App() {
             </a>
           </article>
         )}
-        {report && (
-          <Jump
-            to={[
-              ['money', '번 돈'],
-              ['traits', '성향'],
-              ...(report.metrics.byStock.length ? [['stocks', '종목']] : []),
-              ['bought', '산 것'],
-              ...(totals.stocks.length ? [['totals', '통합 합계']] : []),
-            ]}
-          />
-        )}
-        {report && <Report report={report} unparsed={unparsed} />}
-        {report && totals.stocks.length > 0 && <Totals totals={totals} />}
+        {jump}
+        {sheet}
       </main>
     )
 
