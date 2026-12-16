@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useState } from 'react'
 import { type Shape, still } from './metal.ts'
 import Method from './Method.tsx'
 import { YEAR } from './report.ts'
+import { DevTools, Offline, Promises } from './Safe.tsx'
 import { SOON } from './schema.ts'
 import Slot from './Slot.tsx'
 import { Metal } from './Story.tsx'
@@ -23,13 +24,6 @@ const PAPERS = [
   ['메리츠증권', '거래내역 증명서 (국문)'],
 ]
 
-const SAFE = [
-  ['업로드하지 않아요', '파일을 받는 서버가 없어요. 읽기와 계산을 모두 지금 쓰는 브라우저가 해요.'],
-  ['저장하지 않아요', '새로고침하거나 창을 닫으면 사라져요. 보던 중에도 ‘모두 지우기’로 비울 수 있어요.'],
-  ['외부 통신을 막아 뒀어요', '이 페이지가 다른 서버와 통신하지 못하도록 브라우저 보안 설정을 걸어 뒀어요.'],
-  ['계정을 묻지 않아요', '가입도, 증권사 로그인도 없어요. PDF 비밀번호는 파일을 여는 데만 써요.'],
-]
-
 function Hero() {
   const [at, setAt] = useState(0)
   useEffect(() => {
@@ -41,7 +35,15 @@ function Hero() {
 }
 
 // picker는 App의 파일 입력창이다. 버튼처럼 보이는 label에 넣어 어느 버튼에서든 같은 방법으로 파일을 받는다.
-export default function Landing({ picker, dragging }: { picker: ReactNode; dragging: boolean }) {
+export default function Landing({
+  picker,
+  dragging,
+  warm,
+}: {
+  picker: ReactNode
+  dragging: boolean
+  warm: () => Promise<boolean>
+}) {
   const cta = (
     <label className="pick" data-dragging={dragging || undefined}>
       {picker}
@@ -61,9 +63,9 @@ export default function Landing({ picker, dragging }: { picker: ReactNode; dragg
             <br />
             한눈에 돌아보기
           </h1>
-          <p>증권사 거래내역서를 넣으면 올해의 투자 결산을 만들어요. 파일은 내 브라우저 안에서만 읽어요.</p>
+          <p>증권사 거래내역서를 넣으면 올해의 투자 결산을 만들어요. 파일은 서버로 보내지 않고 내 브라우저 안에서만 읽어요.</p>
           {cta}
-          <small>토스증권 · 키움증권 · 메리츠증권 PDF</small>
+          <small>토스증권 · 키움증권 · 메리츠증권 PDF · 가입 없음 · 업로드 없음</small>
         </div>
       </section>
 
@@ -126,21 +128,9 @@ export default function Landing({ picker, dragging }: { picker: ReactNode; dragg
             <br />
             내 기기를 떠나지 않아요
           </h2>
-          <dl>
-            {SAFE.map(([k, v]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{v}</dd>
-              </div>
-            ))}
-          </dl>
-          <details>
-            <summary>직접 확인하는 방법</summary>
-            <p>
-              컴퓨터 브라우저에서 개발자 도구의 네트워크 탭을 열고 파일을 넣어 보세요. 파일을 읽는 프로그램을 이 사이트에서 내려받는
-              요청만 있고, 내역서를 보내는 요청은 없어요.
-            </p>
-          </details>
+          <Promises />
+          <Offline warm={warm} />
+          <DevTools />
         </div>
       </section>
 
