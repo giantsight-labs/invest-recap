@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { parseFile } from './brokers/index.ts'
 import Landing from './Landing.tsx'
+import LandingB from './LandingB.tsx'
 import Method from './Method.tsx'
 import Report from './Report.tsx'
 import Slot from './Slot.tsx'
@@ -8,10 +9,14 @@ import { buildReport, overlap, YEAR } from './report.ts'
 import { BROKER, type Parsed, type Trade } from './schema.ts'
 import Story from './Story.tsx'
 import { buildStory } from './story.ts'
+import { buildStoryB } from './storyB.ts'
 import Totals from './Totals.tsx'
 import { buildTotals } from './totals.ts'
 import { verify } from './verify.ts'
 import type { WorkerRequest, WorkerResponse } from './worker.ts'
+
+// 화면 컨셉 비교: 주소에 ?ui=b를 붙이면 B안(커뮤니티 말투), 없으면 A안. 고른 안을 저장하거나 어디로 보내지 않는다.
+const B = new URLSearchParams(location.search).get('ui') === 'b'
 
 type Item = { id: number; name: string; bytes: Uint8Array; result?: WorkerResponse; parsed?: Parsed | null }
 
@@ -260,7 +265,7 @@ export default function App() {
   }, [files])
   const totals = useMemo(() => buildTotals(files, `${YEAR}-01-01`), [files])
   // 연말결산 스토리도 같은 2026년 보고서로 만든다.
-  const story = useMemo(() => report && buildStory(report), [report])
+  const story = useMemo(() => report && (B ? buildStoryB : buildStory)(report), [report])
   const ready = report !== null
   const pending = items.some((it) => !it.result)
   // 거래처럼 여러 파일에 겹친 것은 한 번만 센다. 쪽 번호는 파일마다 달라서 원문 줄만 비교한다.
@@ -315,7 +320,8 @@ export default function App() {
       }}
     />
   )
-  if (landing) return <Landing picker={picker} dragging={dragging} />
+  const Home = B ? LandingB : Landing
+  if (landing) return <Home picker={picker} dragging={dragging} />
 
   return (
     <main className="container">
