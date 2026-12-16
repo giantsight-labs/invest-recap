@@ -958,18 +958,18 @@ button.method-open {
 }
 
 .method > article {
-  padding: 1.5rem;
+  padding: 0 1.5rem 1.5rem; /* 위 여백은 머리글이 갖는다. 여기 두면 그만큼 아래에 붙어 글이 위로 비친다 */
 }
 
 /* 글 중간에서 열려도 닫기 버튼이 보이게 붙여 둔다 */
 .method > article > header {
   position: sticky;
-  z-index: 1;
+  z-index: 2; /* 표의 붙는 머리글보다 위 */
   top: 0;
-  margin: -1.5rem -1.5rem 1rem;
-  padding: 1rem 1.5rem;
+  margin: 0 -1.5rem 1rem;
+  padding: 1.25rem 1.5rem 0.75rem;
   border: 0;
-  background: var(--pico-card-background-color);
+  background: inherit;
 }
 
 .method > article > header button[rel='prev'] {
@@ -995,15 +995,35 @@ button.method-open {
 .method h3 {
   margin-top: 2rem;
   font-size: 1rem;
-  scroll-margin-top: 5rem; /* 위에 붙은 머리글 높이만큼 */
+  scroll-margin-top: 6.5rem; /* 좁은 화면에서 두 줄이 된 머리글 높이만큼 */
 }
 
 .method h3:focus {
   outline: none; /* 버튼이 옮긴 초점이라 테두리는 필요 없다 */
 }
 
-.method table {
+/* 글로 된 표라 줄을 바꾼다. 한 줄로 두면 좁은 화면에서 기준과 이름이 잘린다 */
+.method .scroll table {
   font-size: 0.875rem;
+  white-space: normal;
+  word-break: keep-all;
+}
+
+.method :is(th, td) {
+  text-align: left;
+}
+
+/* 보고서 위 <nav> 안에서 열리면 Pico의 메뉴 규칙(nav ul, nav li)이 창 안 목록을 가로 메뉴로 만들어 오른쪽으로 넘친다. 보통 목록으로 되돌린다 */
+nav .method ul {
+  display: revert;
+  margin: 0 0 var(--pico-typography-spacing-vertical);
+  padding: revert;
+}
+
+nav .method li {
+  display: revert;
+  margin: 0 0 calc(var(--pico-typography-spacing-vertical) * 0.25);
+  padding: 0;
 }
 
 /* 이미지 자리 (Slot.tsx). 개발 화면에서만 보인다 */

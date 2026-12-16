@@ -587,6 +587,7 @@ export function classify(x: Metrics, m: Matched, stock: (t: Trade) => string): A
   const holdDays = x.holdMedian === undefined ? undefined : Math.round(x.holdMedian)
   const wait = x.waitRatio === undefined ? undefined : Number(x.waitRatio.toFixed(2))
   const top3 = Number(x.top3Share.toFixed(3))
+  const addDown = x.addDownRatio === undefined ? undefined : Number(x.addDownRatio.toFixed(3))
 
   const hold: Axis =
     !x.mixed && x.heldRatio >= RULES.accumulate && x.buys >= RULES.minDeals && x.sells <= x.buys * RULES.fewSells
@@ -625,12 +626,12 @@ export function classify(x: Metrics, m: Matched, stock: (t: Trade) => string): A
         )
 
   const add: Axis =
-    adds < RULES.minAdds || x.addDownRatio === undefined
+    adds < RULES.minAdds || addDown === undefined
       ? { axis: '매수 방식', basis: `추가로 산 횟수 ${adds}번 (${RULES.minAdds}번 이상 필요)` }
       : banded(
           '매수 방식',
-          Number(x.addDownRatio.toFixed(3)),
-          `추가로 산 ${adds}번 중 ${rate(x.addDownRatio)}를 평균 단가보다 싸게 삼`,
+          addDown,
+          `추가로 산 ${adds}번 중 ${rate(addDown)}를 평균 단가보다 싸게 삼`,
           `추가로 산 ${adds}번`,
         )
 
