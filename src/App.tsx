@@ -27,6 +27,8 @@ const onHash = (cb: () => void) => {
 function Jump({ to }: { to: string[][] }) {
   function go(id: string) {
     const el = document.getElementById(id)
+    // 통합 합계처럼 접힌 단락은 펼쳐서 보여 준다
+    if (id === 'totals') el?.querySelector('details')?.setAttribute('open', '')
     el?.scrollIntoView()
     el?.focus({ preventScroll: true })
   }
@@ -223,7 +225,7 @@ export default function App() {
         ['money', '번 돈', '번 돈은 어떻게 쌓였어?'],
         ['traits', '성향', '나 어떤 투자자야?'],
         ...(report.metrics.byStock.length ? [['stocks', '종목', '종목별로는 어땠어?']] : []),
-        ['bought', '산 것', '나 뭐 샀어?'],
+        ...(report.metrics.buys && !report.metrics.mixed ? [['bought', '산 것', '나 뭐 샀어?']] : []),
         ...(totals.stocks.length ? [['totals', '통합 합계', '증권사 다 합치면?']] : []),
       ]}
     />

@@ -87,8 +87,7 @@ main > nav {
 /* 카드: 둥근 흰 판. 안쪽 표·입력창이 카드 색을 바탕으로 쓰게 Pico 바탕색도 바꾼다 */
 article,
 .report > section,
-.report > .tiles,
-.report > details {
+.report:not(.totals) > details {
   --pico-background-color: var(--card);
   margin: 0 0 0.75rem;
   padding: 1.5rem 1.25rem;
@@ -331,7 +330,6 @@ article:not(.report) td:nth-child(-n + 4) {
   margin-top: -0.25rem;
 }
 
-.hero h3,
 .summary .label {
   margin: 0;
   color: var(--pico-muted-color);
@@ -432,11 +430,6 @@ article:not(.report) td:nth-child(-n + 4) {
   letter-spacing: -0.02em;
 }
 
-/* 차트를 가리켜 글이 바뀌어도 높이가 같게 */
-.hero .big + p {
-  font-size: 0.9375rem;
-}
-
 /* 통화가 여럿이면 통화마다 한 줄 */
 .big span {
   display: block;
@@ -461,26 +454,6 @@ article:not(.report) td:nth-child(-n + 4) {
 .findings li {
   margin: 0;
   list-style: none;
-}
-
-/* 한 해 요약 숫자: 카드 안에 3칸씩, 선 없이 */
-.report > .tiles {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1.25rem 0.75rem;
-}
-
-.tiles dt {
-  color: var(--pico-muted-color);
-  font-size: 0.8125rem;
-  font-weight: normal;
-}
-
-.tiles dd {
-  margin: 0;
-  font-size: 1.25rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
 }
 
 /* 한 해의 리듬: 달마다 막대 하나. 아래쪽 진한 부분이 판 횟수 */

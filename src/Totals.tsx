@@ -52,117 +52,120 @@ export default function Totals({ totals }: { totals: T }) {
 
   return (
     <article className="report totals" id="totals" tabIndex={-1}>
-      <Title as="h2" ask="증권사 다 합치면?" say="같은 종목끼리 합쳤어요. 표는 옆으로 밀어서 봐요.">
+      <Title as="h2" ask="증권사 다 합치면?" say="같은 종목끼리 합쳤어요. 펼쳐 보세요.">
         통합 합계
       </Title>
-      <p className="muted">
-        {YEAR}년에 사고판 것만 더했어요. 남은 수량과 평균 매수 단가는 그 전에 산 주식까지 넣어 계산해요. 증권사가 달라도 같은 종목은 한 줄로
-        묶었고, 금액은 거래 통화 그대로예요.
-      </p>
+      <details>
+        <summary>종목 {totals.stocks.length}개의 수량 · 평균 단가 · 손익 보기</summary>
+        <p className="muted">
+          {YEAR}년에 사고판 것만 더했어요. 남은 수량과 평균 매수 단가는 그 전에 산 주식까지 넣어 계산해요. 증권사가 달라도 같은 종목은 한 줄로
+          묶었고, 금액은 거래 통화 그대로예요.
+        </p>
 
-      {held.length > 0 && (
-        <>
-          <h3>지금 들고 있는 주식</h3>
-          <ul className="stocks held">
-            {held.map((s) => {
-              const avg = avgCost(s)
-              return (
-                <li key={`${s.key}|${s.currency}`}>
-                  <span>
-                    <strong>{s.name}</strong>
-                    <small>
-                      남은 수량 {qty(s.heldQty)}주{s.mismatch && ' (실제와 다를 수 있어요)'}
-                    </small>
-                  </span>
-                  <span>
-                    <small>평균 매수 단가 </small>
-                    {avg === undefined ? DASH : money(avg, s.currency)}
-                  </span>
-                </li>
-              )
-            })}
-          </ul>
-        </>
-      )}
+        {held.length > 0 && (
+          <>
+            <h3>지금 들고 있는 주식</h3>
+            <ul className="stocks held">
+              {held.map((s) => {
+                const avg = avgCost(s)
+                return (
+                  <li key={`${s.key}|${s.currency}`}>
+                    <span>
+                      <strong>{s.name}</strong>
+                      <small>
+                        남은 수량 {qty(s.heldQty)}주{s.mismatch && ' (실제와 다를 수 있어요)'}
+                      </small>
+                    </span>
+                    <span>
+                      <small>평균 매수 단가 </small>
+                      {avg === undefined ? DASH : money(avg, s.currency)}
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          </>
+        )}
 
-      <div className="scroll">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">통화</th>
-              {['산 금액', '판 금액', '실현손익', '배당', '수수료 · 세금'].map((c) => (
-                <th key={c} scope="col">
-                  {c}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {totals.byCurrency.map((c) => (
-              <tr key={c.currency}>
-                <th scope="row">{c.currency}</th>
-                <td>{money(c.buyAmount, c.currency)}</td>
-                <td>{money(c.sellAmount, c.currency)}</td>
-                <td className={tone(c.realized)}>{money(c.realized, c.currency, true)}</td>
-                <td>{money(c.dividends, c.currency)}</td>
-                <td>
-                  {money(c.fee, c.currency)} · {money(c.tax, c.currency)}
-                </td>
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">통화</th>
+                {['산 금액', '판 금액', '실현손익', '배당', '수수료 · 세금'].map((c) => (
+                  <th key={c} scope="col">
+                    {c}
+                  </th>
+                ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <h3>종목별</h3>
-      <div className="scroll">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">종목</th>
-              {COLS.map((c) => (
-                <th key={c} scope="col">
-                  {c}
-                </th>
+            </thead>
+            <tbody>
+              {totals.byCurrency.map((c) => (
+                <tr key={c.currency}>
+                  <th scope="row">{c.currency}</th>
+                  <td>{money(c.buyAmount, c.currency)}</td>
+                  <td>{money(c.sellAmount, c.currency)}</td>
+                  <td className={tone(c.realized)}>{money(c.realized, c.currency, true)}</td>
+                  <td>{money(c.dividends, c.currency)}</td>
+                  <td>
+                    {money(c.fee, c.currency)} · {money(c.tax, c.currency)}
+                  </td>
+                </tr>
               ))}
-            </tr>
-          </thead>
-          <tbody>
-            {totals.stocks.map((s) => {
-              const k = `${s.key}|${s.currency}`
-              const expanded = open.has(k)
-              return (
-                <Fragment key={k}>
-                  <tr>
-                    <th scope="row">
-                      <button type="button" className="link" aria-expanded={expanded} onClick={() => toggle(k)}>
-                        {expanded ? '▾' : '▸'} {s.name}
-                      </button>
-                      <small className="muted"> {s.brokers.map((b) => BROKER[b]).join(' · ')}</small>
-                      <Marks h={s} />
-                    </th>
-                    <Cells h={s} />
-                  </tr>
-                  {expanded &&
-                    s.accounts.map((a) => (
-                      <tr key={`${a.broker}|${a.account}`} className="sub">
-                        <th scope="row">
-                          {BROKER[a.broker]} <small className="muted">{a.account}</small>
-                          <Marks h={a} />
-                        </th>
-                        <Cells h={a} />
-                      </tr>
-                    ))}
-                </Fragment>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
-      <p className="muted">
-        실현손익은 산 값을 아는 매도만 계산했어요. 원가는 증권사·계좌마다 따로 맞춰요 (토스에서 산 주식을 키움에서 판 것으로 보지 않아요).
-        키움은 잔고를 주지 않아서 남은 수량이 산 수량 − 판 수량이에요. 액면분할이나 입출고가 있던 종목은 “수량 불일치”로 표시해요.
-      </p>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>종목별</h3>
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">종목</th>
+                {COLS.map((c) => (
+                  <th key={c} scope="col">
+                    {c}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {totals.stocks.map((s) => {
+                const k = `${s.key}|${s.currency}`
+                const expanded = open.has(k)
+                return (
+                  <Fragment key={k}>
+                    <tr>
+                      <th scope="row">
+                        <button type="button" className="link" aria-expanded={expanded} onClick={() => toggle(k)}>
+                          {expanded ? '▾' : '▸'} {s.name}
+                        </button>
+                        <small className="muted"> {s.brokers.map((b) => BROKER[b]).join(' · ')}</small>
+                        <Marks h={s} />
+                      </th>
+                      <Cells h={s} />
+                    </tr>
+                    {expanded &&
+                      s.accounts.map((a) => (
+                        <tr key={`${a.broker}|${a.account}`} className="sub">
+                          <th scope="row">
+                            {BROKER[a.broker]} <small className="muted">{a.account}</small>
+                            <Marks h={a} />
+                          </th>
+                          <Cells h={a} />
+                        </tr>
+                      ))}
+                  </Fragment>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p className="muted">
+          실현손익은 산 값을 아는 매도만 계산했어요. 원가는 증권사·계좌마다 따로 맞춰요 (토스에서 산 주식을 키움에서 판 것으로 보지 않아요).
+          키움은 잔고를 주지 않아서 남은 수량이 산 수량 − 판 수량이에요. 액면분할이나 입출고가 있던 종목은 “수량 불일치”로 표시해요.
+        </p>
+      </details>
     </article>
   )
 }
