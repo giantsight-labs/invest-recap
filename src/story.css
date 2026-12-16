@@ -1,7 +1,6 @@
-/* 연말결산 스토리. 첫 화면(landing.css)도 이 변수를 쓴다. 색·글자 크기는 아래 변수에만 둔다. 무지갯빛 세기는 metal.ts의 IRIS.
+/* 연말결산 스토리. 첫 화면(landing.css)과 파일 화면·보고서(night.css)도 이 변수를 쓴다. 색·글자 크기는 아래 변수에만 둔다. 무지갯빛 세기는 metal.ts의 IRIS.
    색은 금속 표면에만 있고 글자는 흰색·회색이다. */
-.story,
-.landing {
+:root {
   --s-bg: #09090a;
   --s-fg: #f3f2ef;
   --s-muted: #a3a19c;
