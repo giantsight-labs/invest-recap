@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { buildReport, dedupe, match, metrics } from '../src/report.ts'
+import { buildReport, dedupe, match, metrics, SCALES, typeName } from '../src/report.ts'
 import type { Line, Trade } from '../src/schema.ts'
 import { parseToss } from '../src/brokers/toss.ts'
 
@@ -137,9 +137,9 @@ test('12 재진입', () => {
   close(x.reentryDiffPct, (105 - 110) / 1.1) // 110에 팔고 105에 다시 샀다
 })
 
-test('13 모으기', () => {
+test('13 모으는', () => {
   const r = buildReport([['01-01', '02-01', '03-01', '04-01', '05-01', '06-01'].map((d) => t(d, 'BUY', 1, 100))])!
-  assert.equal(r.axes.find((a) => a.axis === '보유 기간')?.label, '모으기')
+  assert.equal(r.axes.find((a) => a.axis === '보유 기간')?.label, '모으는')
 })
 
 test('14 표본 부족', () => {
@@ -485,11 +485,11 @@ test('33 통화 섞임', () => {
   const usd = ['01-01', '02-01', '03-01', '04-01', '05-01', '06-01'].map((d) => t(d, 'BUY', 1, 100))
   const one = buildReport([usd])!
   assert.equal(one.metrics.mixed, false)
-  assert.equal(one.axes.find((a) => a.axis === '보유 기간')?.label, '모으기')
+  assert.equal(one.axes.find((a) => a.axis === '보유 기간')?.label, '모으는')
   const r = buildReport([[...usd, t('07-01', 'BUY', 1, 100000, { ticker: 'K', currency: 'KRW' })]])!
   assert.equal(r.metrics.mixed, true)
   assert.equal(r.metrics.heldRatio, 1) // 산 것을 모두 들고 있지만
-  assert.notEqual(r.axes.find((a) => a.axis === '보유 기간')?.label, '모으기')
+  assert.notEqual(r.axes.find((a) => a.axis === '보유 기간')?.label, '모으는')
   assert.equal(r.axes.find((a) => a.axis === '집중도')?.label, undefined)
 })
 
@@ -508,7 +508,152 @@ test('35 수익 매도가 모두 당일이어도 손실 대응을 정한다', ()
       t(cutDay, 'SELL', 1, 80, { ticker: `L${x}` }),
     ]).sort((a, b) => a.tradeDate.localeCompare(b.tradeDate))
   const loss = (cutDay: string) => buildReport([trades(cutDay)])!.axes.find((a) => a.axis === '손실 대응')!
-  assert.equal(loss('06-01').label, '버티기')
+  assert.equal(loss('06-01').label, '느린 손절')
   assert.doesNotMatch(loss('06-01').basis, /Infinity/)
   assert.equal(loss('01-02').label, '균형')
+})
+
+// n일 뒤 날짜 (2025-01-01부터)
+const day = (n: number) => new Date(Date.UTC(2025, 0, 1 + n)).toISOString().slice(0, 10)
+const byDate = (ts: Trade[]) => ts.sort((a, b) => a.tradeDate.localeCompare(b.tradeDate))
+const axis = (r: ReturnType<typeof buildReport>, name: string) => r!.axes.find((a) => a.axis === name)!
+
+test('36 거래가 적으면 이름이 없다', () => {
+  const one = buildReport([[t('01-01', 'BUY', 1, 100)]])!
+  assert.equal(one.type, undefined)
+  assert.equal(typeName(one.type), '아직 몰라요')
+  const split = buildReport([
+    [...[1, 2, 3, 4, 5].map(() => t('01-01', 'BUY', 1, 100)), ...[1, 2, 3, 4, 5].map(() => t('01-09', 'SELL', 1, 110))],
+  ])!
+  assert.equal(split.type, undefined)
+  assert.equal(typeName(split.type), '아직 몰라요')
+  assert.equal(axis(split, '매매 빈도').basis, '사고판 횟수 2번 (5번 이상 필요)')
+  assert.equal(axis(split, '보유 기간').label, undefined)
+})
+
+test('37 하루에 나눠 더 산 것은 추가 매수 한 번', () => {
+  const trades = [t('01-01', 'BUY', 1, 100), ...[90, 91, 92, 93, 94].map((p) => t('01-10', 'BUY', 1, p))]
+  const m = match(trades)
+  assert.equal(m.addDown + m.addUp, 1)
+  assert.equal(axis(buildReport([trades]), '매수 방식').label, undefined)
+})
+
+test('38 보유 기간으로 정한 이름', () => {
+  const quick = buildReport([
+    byDate([
+      ...Array.from({ length: 40 }, (_, i) => [t(day(2 * i), 'BUY', 1, 100), t(day(2 * i + 1), 'SELL', 1, 101)]).flat(),
+      t(day(0), 'BUY', 1, 100000, { ticker: 'BIG' }),
+    ]),
+  ])!
+  assert.equal(typeName(quick.type), '단기 투자자')
+
+  const weekdays = Array.from({ length: 28 }, (_, i) => day(i)).filter((d) => ![0, 6].includes(new Date(d).getUTCDay()))
+  const saver = buildReport([weekdays.map((d) => t(d, 'BUY', 1, 100))])!
+  assert.equal(typeName(saver.type), '모으는 투자자')
+  assert.equal(saver.type, saver.axes[1]) // 화면이 a === report.type으로 비교한다
+  assert.equal(saver.type!.pos, undefined)
+  assert.equal(saver.type!.value, '100%')
+  assert.equal(saver.type!.sample, `산 ${weekdays.length}번`)
+
+  const long = buildReport([
+    byDate(['A', 'B', 'C', 'D', 'E'].flatMap((x, i) => [t(day(i), 'BUY', 1, 100, { ticker: x }), t(day(i + 150), 'SELL', 1, 120, { ticker: x })])),
+  ])!
+  assert.equal(typeName(long.type), '장기 투자자')
+  assert.equal(long.type!.value, '150일')
+  assert.equal(long.type!.sample, '판 5번')
+})
+
+// 종목 8개: 20일×i 뒤에 100에 1주, 2일 뒤 1주 더(add), 짝수 번째는 수익(2주 260), 홀수 번째는 손실(2주 150)
+const habits = (add: (i: number) => number, cutDays: number, winDays: number) =>
+  buildReport([
+    byDate(
+      Array.from({ length: 8 }, (_, i) => {
+        const ticker = `S${i}`
+        const win = i % 2 === 0
+        return [
+          t(day(20 * i), 'BUY', 1, 100, { ticker }),
+          t(day(20 * i + 2), 'BUY', 1, add(i), { ticker }),
+          t(day(20 * i + 2 + (win ? winDays : cutDays)), 'SELL', 2, win ? 260 : 150, { ticker }),
+        ]
+      }).flat(),
+    ),
+  ])!
+
+test('39 손실 대응과 매수 방식으로 정한 이름', () => {
+  assert.equal(typeName(habits(() => 90, 60, 12).type), '느린 손절 투자자')
+  const fast = habits((i) => (i < 4 ? 90 : 110), 10, 50)
+  assert.equal(axis(fast, '매수 방식').label, '혼합')
+  assert.equal(typeName(fast.type), '빠른 손절 투자자')
+  assert.equal(typeName(habits(() => 110, 10, 50).type), '상승 매수 투자자')
+})
+
+test('40 가운데에서 더 먼 습관이 이름이 된다', () => {
+  const r = habits(() => 90, 32, 20)
+  const loss = axis(r, '손실 대응')
+  assert.equal(loss.label, '느린 손절')
+  assert.equal(loss.value, '1.57배')
+  assert.equal(loss.sample, '수익·손실로 판 8번')
+  assert.equal(axis(r, '매수 방식').sample, '추가로 산 8번')
+  assert.equal(axis(r, '보유 기간').label, '중기')
+  assert.equal(typeName(r.type), '하락 매수 투자자')
+})
+
+test('41 집중도와 매매 빈도로 정한 이름', () => {
+  // 1월에 10종목을 사고 2월에 작은 3종목을 판다: 보유 기간·손실 대응·매수 방식은 표본 부족
+  const trades = (amounts: number[]) =>
+    byDate([
+      ...amounts.map((a, i) => t('01-05', 'BUY', 1, a, { ticker: `S${i}` })),
+      ...[7, 8, 9].map((i) => t('02-05', 'SELL', 1, amounts[i], { ticker: `S${i}` })),
+    ])
+  const top = buildReport([trades([263, 263, 264, ...Array(7).fill(30)])])!
+  assert.equal(axis(top, '집중도').value, '79%')
+  assert.equal(typeName(top.type), '집중 투자자')
+  const even = buildReport([trades(Array(10).fill(100))])!
+  assert.equal(axis(even, '집중도').label, '분산')
+  assert.equal(axis(even, '매매 빈도').value, '6.5번')
+  assert.equal(typeName(even.type), '꾸준한 투자자')
+})
+
+test('42 경계 값과 무한대', () => {
+  const held = (d: number) =>
+    axis(
+      buildReport([
+        byDate(['A', 'B', 'C', 'D', 'E'].flatMap((x, i) => [t(day(i), 'BUY', 1, 100, { ticker: x }), t(day(i + d), 'SELL', 1, 100, { ticker: x })])),
+      ]),
+      '보유 기간',
+    )
+  close(held(7).pos, 1 / 3)
+  assert.equal(held(7).label, '단기')
+  close(held(90).pos, 2 / 3)
+  assert.equal(held(90).label, '중기')
+  assert.equal(held(400).pos, 1)
+
+  const loss = axis(
+    buildReport([
+      byDate(
+        ['A', 'B', 'C'].flatMap((x) => [
+          t('01-02', 'BUY', 1, 100, { ticker: `W${x}` }),
+          t('01-02', 'SELL', 1, 120, { ticker: `W${x}` }),
+          t('01-02', 'BUY', 1, 100, { ticker: `L${x}` }),
+          t('06-01', 'SELL', 1, 80, { ticker: `L${x}` }),
+        ]),
+      ),
+    ]),
+    '손실 대응',
+  )
+  assert.equal(loss.pos, 1)
+  assert.equal(loss.value, '3배 넘음')
+
+  assert.deepEqual(
+    Object.fromEntries(Object.entries(SCALES).map(([k, s]) => [k, s.cuts])),
+    {
+      '매매 빈도': ['2번', '10번'],
+      '보유 기간': ['7일', '90일'],
+      '손실 대응': ['0.7배', '1.5배'],
+      '매수 방식': ['40%', '60%'],
+      집중도: ['70%'],
+    },
+  )
+  assert.deepEqual(SCALES['보유 기간'], { zones: ['단기', '중기', '장기'], cuts: ['7일', '90일'], ticks: [1 / 3, 2 / 3] })
+  assert.deepEqual(SCALES['집중도'].ticks, [0.7])
 })
