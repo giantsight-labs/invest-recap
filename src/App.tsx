@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { parseFile } from './brokers/index.ts'
+import Landing from './Landing.tsx'
 import Method from './Method.tsx'
 import Report from './Report.tsx'
 import Slot from './Slot.tsx'
@@ -137,15 +138,17 @@ function Jump({ to }: { to: string[][] }) {
 
 export default function App() {
   const page = useSyncExternalStore(onHash, () => location.hash)
-  useEffect(() => {
-    scrollTo({ top: 0, behavior: 'instant' })
-  }, [page])
   const worker = useRef<Worker | null>(null)
   const nextId = useRef(0)
   const password = useRef('')
   const [items, setItems] = useState<Item[]>([])
   const [tried, setTried] = useState(false)
   const [dragging, setDragging] = useState(false)
+  // 파일을 넣기 전의 첫 화면은 소개 페이지다
+  const landing = items.length === 0
+  useEffect(() => {
+    scrollTo({ top: 0, behavior: 'instant' })
+  }, [page, landing])
 
   function post(item: Item) {
     if (!worker.current) {
@@ -301,6 +304,19 @@ export default function App() {
       </main>
     )
 
+  const picker = (
+    <input
+      type="file"
+      multiple
+      accept=".pdf"
+      onChange={(e) => {
+        void add([...(e.target.files ?? [])])
+        e.target.value = ''
+      }}
+    />
+  )
+  if (landing) return <Landing picker={picker} dragging={dragging} />
+
   return (
     <main className="container">
       <header>
@@ -313,20 +329,11 @@ export default function App() {
 
       <article>
         <label className="drop" data-dragging={dragging || undefined}>
-          <input
-            type="file"
-            multiple
-            accept=".pdf"
-            onChange={(e) => {
-              void add([...(e.target.files ?? [])])
-              e.target.value = ''
-            }}
-          />
-          <strong>{dragging ? '여기에 놓으세요' : items.length ? '거래내역서 더 넣기' : '거래내역서 넣기'}</strong>
+          {picker}
+          <strong>{dragging ? '여기에 놓으세요' : '거래내역서 더 넣기'}</strong>
           <span className="muted">눌러서 고르거나 끌어다 놓으세요. 여러 개도 돼요.</span>
           <span className="muted">{BROKERS} PDF · {YEAR}년 결산이에요. 2025년에 산 주식을 팔았다면 2025년 내역서도 같이 넣어 주세요</span>
         </label>
-        {items.length === 0 && <Slot label="증권사별 내역서 받는 법 (토스 · 키움 · 메리츠 앱 화면 2~3컷)" width="100%" ratio="16 / 5" />}
 
         {locked && (
           <form onSubmit={retry}>
@@ -340,21 +347,17 @@ export default function App() {
           </form>
         )}
 
-        {items.length > 0 && (
-          <div className="actions">
-            {ready && !pending && (
-              <a href="#report" role="button">
-                보고서 보기
-              </a>
-            )}
-            <button type="button" className="secondary" onClick={purge}>
-              모두 지우기
-            </button>
-          </div>
-        )}
+        <div className="actions">
+          {ready && !pending && (
+            <a href="#report" role="button">
+              보고서 보기
+            </a>
+          )}
+          <button type="button" className="secondary" onClick={purge}>
+            모두 지우기
+          </button>
+        </div>
       </article>
-
-      {items.length === 0 && <Slot label="예시 보고서 미리보기 (가짜 데이터로 만든 표지 · 성향 카드)" width="22rem" ratio="4 / 5" />}
 
       {items.map((it) => (
         <article key={it.id} className="file">

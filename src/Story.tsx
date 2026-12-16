@@ -12,7 +12,7 @@ function shapeOf(s: Slide): Shape | undefined {
 
 const MORPH = 900 // 다음 모양으로 녹아 가는 시간(ms)
 
-function Metal({ shape }: { shape?: Shape }) {
+export function Metal({ shape }: { shape?: Shape }) {
   const host = useRef<HTMLDivElement>(null)
   const morph = useRef({ from: shape ?? 'orb', to: shape ?? 'orb', at: -Infinity })
   const painter = useRef<ReturnType<typeof paint>>(undefined)
