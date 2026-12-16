@@ -67,12 +67,13 @@ export function parseMeritz(pages: Line[][], file: string): Parsed {
       const miss = () => unparsed.push({ page, lines: band.map((l) => clean(l.text)) })
 
       // RP 자동투자(전체의 93%), 예탁금이용료(ENTR), 입출금(종목코드 없음)은 현금 이동이라 거래에 넣지 않는다.
-      if (kind.startsWith('슈퍼365') || ticker === '' || ticker === 'ENTR') continue
+      // 매매·배당 적요인데 종목코드가 없으면(아랫줄이 다음 쪽으로 갈린 경우 등) 버리지 않고 아래에서 돌려준다.
       const side = SIDES[kind.replace(/\s/g, '')]
+      if (kind.startsWith('슈퍼365') || (ticker === '' && !side) || ticker === 'ENTR') continue
       const cells = [cell(top, QTY), cell(bottom, QTY), cell(top, FEE), cell(bottom, FEE), cell(top, AMOUNT), cell(bottom, AMOUNT)]
       const ccy = cell(top, CCY) || 'KRW'
-      // 날짜 셀이 옆 셀과 한 줄로 붙었거나, 모르는 적요, 빠지거나 붙은 숫자 셀은 추측하지 않고 돌려준다.
-      if (clean(d.text).length !== 10 || !side || !cells.every((c) => NUM.test(c)) || (ccy !== 'KRW' && ccy !== 'USD')) {
+      // 날짜 셀이 옆 셀과 한 줄로 붙었거나, 모르는 적요, 없는 종목코드, 빠지거나 붙은 숫자 셀은 추측하지 않고 돌려준다.
+      if (clean(d.text).length !== 10 || !side || !ticker || !cells.every((c) => NUM.test(c)) || (ccy !== 'KRW' && ccy !== 'USD')) {
         miss()
         continue
       }

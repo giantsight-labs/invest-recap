@@ -61,3 +61,16 @@ test('종목코드는 이름이 같은 토스 ISIN에 묶이고, 종목코드 �
   const key = stockKeys([...expected, toss, kiwoom])
   assert.deepEqual([expected[0], toss, expected[2], kiwoom].map(key), ['US0000000001', 'US0000000001', 'VSW', 'VSW'])
 })
+
+test('매매 행의 아랫줄이나 종목코드가 없으면 버리지 않고 미해석으로 돌린다', () => {
+  const y = pages[2].find((l) => l.text.includes('2026.08.10'))!.y
+  const inBottom = (l: Line) => l.y >= y + 8 && l.y < y + 30
+  for (const gone of [inBottom, (l: Line) => inBottom(l) && l.text.includes('VSW')]) {
+    const cut = pages.map((ls, i) => (i === 2 ? ls.filter((l) => !gone(l)) : ls))
+    const { trades, unparsed } = parseMeritz(cut, FILE)
+    assert.equal(trades.length, expected.length - 1)
+    assert.ok(unparsed.some((u) => u.lines[0] === '2026.08.10'))
+  }
+  // 종목코드가 없는 입금·RP 행은 그대로 빠진다
+  assert.equal(parseMeritz(pages, FILE).unparsed.length, 2)
+})
