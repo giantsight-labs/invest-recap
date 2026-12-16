@@ -1,121 +1,22 @@
 import { type FormEvent, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { parseFile } from './brokers/index.ts'
+import Chat, { type Entry } from './Chat.tsx'
 import Landing from './Landing.tsx'
-import LandingB from './LandingB.tsx'
 import Method from './Method.tsx'
 import Report from './Report.tsx'
+import Result, { type Item } from './Result.tsx'
 import Slot from './Slot.tsx'
 import { buildReport, overlap, YEAR } from './report.ts'
-import { BROKER, type Parsed, type Trade } from './schema.ts'
+import { BROKERS } from './schema.ts'
 import Story from './Story.tsx'
 import { buildStory } from './story.ts'
-import { buildStoryB } from './storyB.ts'
+import { buildAnswers } from './storyB.ts'
 import Totals from './Totals.tsx'
 import { buildTotals } from './totals.ts'
-import { verify } from './verify.ts'
 import type { WorkerRequest, WorkerResponse } from './worker.ts'
 
-// 화면 컨셉 비교: 주소에 ?ui=b를 붙이면 B안(커뮤니티 말투), 없으면 A안. 고른 안을 저장하거나 어디로 보내지 않는다.
+// 화면 컨셉 비교: 주소에 ?ui=b를 붙이면 B안(대화 화면, Chat.tsx), 없으면 A안. 고른 안을 저장하거나 어디로 보내지 않는다.
 const B = new URLSearchParams(location.search).get('ui') === 'b'
-
-type Item = { id: number; name: string; bytes: Uint8Array; result?: WorkerResponse; parsed?: Parsed | null }
-
-const inYear = (t: Trade) => t.tradeDate.startsWith(`${YEAR}-`)
-
-// 모르는 양식에서 뽑은 글자. 무엇이 들어 있었는지 확인할 때만 펼쳐 본다.
-function rawText(r: WorkerResponse): string {
-  if (r.kind === 'pdf') {
-    return r.pages
-      .flatMap((lines, p) => lines.map((l) => `p${p + 1} (${Math.round(l.x)}, ${Math.round(l.y)})  ${l.text}`))
-      .join('\n')
-  }
-  return r.kind === 'error' ? r.message : ''
-}
-
-const BROKERS = Object.values(BROKER).join(' · ')
-const STATUS = { PASS: '통과', FAIL: '오차', SKIP: '제외' }
-const usd = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 })
-
-function Result({ result, parsed }: { result: WorkerResponse; parsed?: Parsed | null }) {
-  if (result.kind === 'need-password') return <p className="muted">🔒 위에 비밀번호를 넣으면 열 수 있어요.</p>
-  if (!parsed)
-    return (
-      <>
-        <p role="alert">
-          {result.kind === 'error'
-            ? '파일을 열지 못했어요. 파일이 깨졌거나 거래내역서가 아닐 수 있어요.'
-            : `아직 읽을 수 없는 양식이에요. ${BROKERS}의 거래내역서 PDF를 넣어 주세요.`}
-        </p>
-        <details>
-          <summary>{result.kind === 'error' ? '오류 내용 보기' : '파일에서 읽은 글자 보기'}</summary>
-          <pre>{rawText(result)}</pre>
-        </details>
-      </>
-    )
-
-  const rows = parsed.trades.filter(inYear).map((t) => ({ t, v: verify(t) }))
-  const before = parsed.trades.length - rows.length
-  const count = (status: keyof typeof STATUS) => rows.filter((r) => r.v.status === status).length
-  const fails = count('FAIL')
-  const skips = count('SKIP')
-  return (
-    <>
-      <p>
-        {rows[0]
-          ? `${BROKER[rows[0].t.broker]} · ${YEAR}년 거래 ${rows.length}건을 읽었어요.`
-          : before
-            ? `이 파일에는 ${YEAR}년 거래가 없어요.`
-            : '이 파일에서 읽은 거래가 없어요.'}
-        {before > 0 && ` 다른 해 거래 ${before}건은 ${YEAR}년에 판 주식의 원가를 계산하는 데만 써요.`}
-        {fails > 0 && <strong> 금액이 맞지 않는 거래가 {fails}건 있어요.</strong>}
-      </p>
-      {rows.length > 0 && (
-        <details>
-          <summary>
-            거래 표 보기 <small className="muted">검산 통과 {count('PASS')} · 오차 {fails} · 제외 {skips}</small>
-          </summary>
-          <div className="scroll">
-          <table>
-            <thead>
-              <tr>
-                {['거래일자', '구분', '종목명', '종목코드', '수량', '단가', '거래대금', '수수료', '제세금', '정산금액', '환율', '검산'].map(
-                  (h) => (
-                    <th key={h}>{h}</th>
-                  ),
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(({ t, v }) => (
-                <tr key={t.id}>
-                  <td>{t.tradeDate}</td>
-                  <td>{t.side}</td>
-                  <td>{t.name}</td>
-                  <td>{t.ticker}</td>
-                  <td>{t.qty}</td>
-                  <td>{usd(t.price)}</td>
-                  <td>{usd(t.grossAmount)}</td>
-                  <td>{usd(t.fee)}</td>
-                  <td>{usd(t.tax)}</td>
-                  <td>{usd(t.netAmount)}</td>
-                  <td>{t.fxRate}</td>
-                  <td>{v.status === 'FAIL' ? `오차 ${v.diff}` : STATUS[v.status]}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
-        </details>
-      )}
-      {parsed.unparsed.length > 0 && (
-        <>
-          <p role="alert">읽지 못한 거래 {parsed.unparsed.length}건 (값을 추측하지 않고 원문 그대로 보여 줍니다)</p>
-          <pre>{parsed.unparsed.map((u) => `p${u.page}  ${u.lines.join(' | ')}`).join('\n')}</pre>
-        </>
-      )}
-    </>
-  )
-}
 
 // 페이지는 주소의 #만 바꿔 나눈다. 문서를 새로 불러오면 메모리에만 있는 파일이 사라진다.
 const onHash = (cb: () => void) => {
@@ -149,9 +50,11 @@ export default function App() {
   const [items, setItems] = useState<Item[]>([])
   const [tried, setTried] = useState(false)
   const [dragging, setDragging] = useState(false)
+  const [log, setLog] = useState<Entry[]>([]) // B안 대화에서 내가 한 일. 보고서를 보고 와도 남게 여기 둔다
   // 파일을 넣기 전의 첫 화면은 소개 페이지다
   const landing = items.length === 0
   useEffect(() => {
+    if (B && page !== '#report') return // 대화는 Chat이 마지막 말로 옮긴다
     scrollTo({ top: 0, behavior: 'instant' })
   }, [page, landing])
 
@@ -204,6 +107,7 @@ export default function App() {
       }),
     )
     setItems((prev) => [...prev, ...added])
+    setLog((prev) => [...prev, { ids: added.map((it) => it.id) }])
     added.filter((it) => !it.result).forEach(post)
   }
 
@@ -244,6 +148,7 @@ export default function App() {
     setItems((prev) => prev.map((it) => (it.result?.kind === 'need-password' ? { ...it, result: undefined } : it)))
     locked.forEach(post)
     setTried(true)
+    setLog((prev) => [...prev, { ids: locked.map((it) => it.id), password: true }])
   }
 
   // JS는 메모리를 0으로 덮을 수 없다. Worker 종료와 참조 해제까지만 한다 (계획서 v1.1 3장).
@@ -253,6 +158,7 @@ export default function App() {
     password.current = ''
     setItems([])
     setTried(false)
+    setLog([])
   }
 
   const locked = items.some((it) => it.result?.kind === 'need-password')
@@ -265,7 +171,8 @@ export default function App() {
   }, [files])
   const totals = useMemo(() => buildTotals(files, `${YEAR}-01-01`), [files])
   // 연말결산 스토리도 같은 2026년 보고서로 만든다.
-  const story = useMemo(() => report && (B ? buildStoryB : buildStory)(report), [report])
+  const story = useMemo(() => report && buildStory(report), [report])
+  const answers = useMemo(() => report && buildAnswers(report), [report])
   const ready = report !== null
   const pending = items.some((it) => !it.result)
   // 거래처럼 여러 파일에 겹친 것은 한 번만 센다. 쪽 번호는 파일마다 달라서 원문 줄만 비교한다.
@@ -274,14 +181,41 @@ export default function App() {
     [items],
   )
 
+  const picker = (
+    <input
+      type="file"
+      multiple
+      accept=".pdf"
+      onChange={(e) => {
+        void add([...(e.target.files ?? [])])
+        e.target.value = ''
+      }}
+    />
+  )
+
+  if (B && page !== '#report')
+    return (
+      <Chat
+        items={items}
+        log={log}
+        answers={answers}
+        picker={picker}
+        dragging={dragging}
+        onAsk={(ask) => setLog((prev) => [...prev, { ask }])}
+        onPassword={retry}
+        onRemove={(id) => (items.length > 1 ? setItems(items.filter((it) => it.id !== id)) : purge())}
+        onPurge={purge}
+      />
+    )
+
   if (page === '#story' && story) return <Story slides={story} />
 
   if (page === '#report' || page === '#story')
     return (
       <main className="container">
         <nav>
-          <a href="#">← 파일 넣기</a>
-          {story && <a href="#story">연말결산 보기</a>}
+          <a href="#">{B ? '← 대화로 돌아가기' : '← 파일 넣기'}</a>
+          {story && !B && <a href="#story">연말결산 보기</a>}
           <Method />
         </nav>
         {!ready && (
@@ -309,19 +243,7 @@ export default function App() {
       </main>
     )
 
-  const picker = (
-    <input
-      type="file"
-      multiple
-      accept=".pdf"
-      onChange={(e) => {
-        void add([...(e.target.files ?? [])])
-        e.target.value = ''
-      }}
-    />
-  )
-  const Home = B ? LandingB : Landing
-  if (landing) return <Home picker={picker} dragging={dragging} />
+  if (landing) return <Landing picker={picker} dragging={dragging} />
 
   return (
     <main className="container">

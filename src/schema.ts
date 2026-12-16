@@ -41,3 +41,4 @@ export function maskAccount(account: string): string {
 }
 
 export const BROKER: Record<Trade['broker'], string> = { TOSS: '토스증권', KIWOOM: '키움증권', MERITZ: '메리츠증권' }
+export const BROKERS = Object.values(BROKER).join(' · ')

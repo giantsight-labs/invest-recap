@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { buildReport } from '../src/report.ts'
 import type { Trade } from '../src/schema.ts'
 import { buildStory } from '../src/story.ts'
-import { buildStoryB } from '../src/storyB.ts'
+import { buildAnswers } from '../src/storyB.ts'
 
 let n = 0
 const t = (tradeDate: string, side: Trade['side'], qty: number, net: number, name = '가상주식'): Trade => ({
@@ -50,14 +50,13 @@ test('손실만 있으면 번 종목 장면을 빼고, 팔지 않았으면 수�
   assert.deepEqual(kept.map((x) => x.id), ['cover', 'hold', 'type'])
 })
 
-test('B안은 A안과 장면·숫자가 같고 한마디만 더한다', () => {
+test('B안 답은 표지만 빼고 A안과 장면·숫자가 같다', () => {
   for (const sell of [1200, 900]) {
     const r = buildReport([[t('2026-01-05', 'BUY', 10, 1000), t('2026-02-04', 'SELL', 10, sell)]], { year: 2026 })!
-    const a = buildStory(r)
-    const b = buildStoryB(r)
-    const facts = (s: typeof a) => s.filter((x) => x.id !== 'type').map((x) => [x.id, x.big, x.count?.to])
-    assert.deepEqual(facts(b), facts(a))
-    assert.ok(b.every((x) => x.quip))
+    const facts = (s: ReturnType<typeof buildStory>) => s.filter((x) => x.id !== 'type').map((x) => [x.id, x.big])
+    const b = buildAnswers(r)
+    assert.deepEqual(facts(b), facts(buildStory(r).slice(1)))
+    assert.ok(b.every((x) => x.ask && x.quip))
     assert.equal(b.find((x) => x.id === 'return')!.mood, sell > 1000 ? 'happy' : 'cry')
   }
 })
