@@ -31,7 +31,7 @@ function Cells({ h }: { h: Holding }) {
 function Marks({ h }: { h: Holding }) {
   return (
     <>
-      {h.mismatch && <mark title="계산한 수량이 내역서의 잔고와 달라요">잔고 불일치</mark>}
+      {h.mismatch && <mark title="액면분할·입출고가 있었거나, 계산한 수량이 내역서의 잔고와 달라요">수량 불일치</mark>}
       {h.unknownSells > 0 && (
         <mark title="조회 기간 전에 산 주식이거나 검산이 맞지 않는 매도라 손익에서 뺐어요">원가 모르는 매도 {h.unknownSells}건</mark>
       )}
@@ -70,7 +70,9 @@ export default function Totals({ totals }: { totals: T }) {
                 <li key={`${s.key}|${s.currency}`}>
                   <span>
                     <strong>{s.name}</strong>
-                    <small>남은 수량 {qty(s.heldQty)}주</small>
+                    <small>
+                      남은 수량 {qty(s.heldQty)}주{s.mismatch && ' (실제와 다를 수 있어요)'}
+                    </small>
                   </span>
                   <span>
                     <small>평균 매수 단가 </small>
@@ -159,7 +161,7 @@ export default function Totals({ totals }: { totals: T }) {
       </div>
       <p className="muted">
         실현손익은 산 값을 아는 매도만 계산했어요. 원가는 증권사·계좌마다 따로 맞춰요 (토스에서 산 주식을 키움에서 판 것으로 보지 않아요).
-        키움은 잔고를 주지 않아서 남은 수량이 산 수량 − 판 수량이에요.
+        키움은 잔고를 주지 않아서 남은 수량이 산 수량 − 판 수량이에요. 액면분할이나 입출고가 있던 종목은 “수량 불일치”로 표시해요.
       </p>
     </article>
   )

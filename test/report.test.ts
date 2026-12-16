@@ -512,3 +512,18 @@ test('35 수익 매도가 모두 당일이어도 손실 대응을 정한다', ()
   assert.doesNotMatch(loss('06-01').basis, /Infinity/)
   assert.equal(loss('01-02').label, '균형')
 })
+
+test('36 잔고를 주지 않는 증권사의 액면병합: 그날부터 빼고 앞선 매도는 살린다', () => {
+  const trades = [
+    t('01-01', 'BUY', 110, 110),
+    t('01-11', 'SELL', 10, 12),
+    t('02-01', 'ETC', 10, 0, { moved: true }), // 100주 → 10주
+    t('03-01', 'SELL', 10, 100), // 빼지 않으면 원가 10으로 +900%가 된다
+  ]
+  const r = buildReport([trades])!
+  assert.deepEqual(r.coverage.excluded, [{ name: '가상주식', reason: '2025-02-01에 액면분할·입출고로 수량이 바뀜' }])
+  assert.equal(r.metrics.realized.length, 1)
+  close(r.metrics.realized[0].pnl, 2)
+  // 표시가 없는 ETC(온주 전환)는 계산을 끊지 않는다
+  assert.deepEqual(match(trades.map((x) => ({ ...x, moved: undefined }))).excluded, [])
+})

@@ -50,3 +50,11 @@ test('USD 소수점 주식: 부동소수점 잡음은 통과, 0.02 차이는 실
   assert.equal(verify({ ...t, qty: 0.1, price: 0.2, fee: 0, netAmount: 0.02 }).status, 'PASS')
   assert.deepEqual(verify({ ...t, netAmount: 115.34 }), { status: 'FAIL', diff: 0.02 })
 })
+
+test('USD 단가 반올림: 수량이 많으면 그만큼만 더 봐준다', () => {
+  // 평균 단가 12.34567을 12.3457로 적은 1,000주
+  const t: Trade = { ...base, currency: 'USD', qty: 1000, price: 12.3457, fee: 0, tax: 0, grossAmount: 12345.67, netAmount: 12345.67 }
+  assert.deepEqual(verify(t), { status: 'PASS', diff: -0.03 })
+  assert.equal(verify({ ...t, netAmount: 12345.63 }).status, 'FAIL') // 0.07 > 0.01 + 0.05
+  assert.equal(verify({ ...t, side: 'DIVIDEND', netAmount: 12345.65 }).status, 'FAIL') // 배당은 단가를 쓰지 않는다
+})
