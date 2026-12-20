@@ -1015,3 +1015,12 @@ nav .method li {
   line-height: 1.2;
   text-align: center;
 }
+
+/* 종목 로고. 어두운 로고가 밤 화면에서도 보이게 흰 바탕을 깐다 */
+.logo {
+  margin-right: 0.4em;
+  border-radius: 4px;
+  background: #fff;
+  vertical-align: -0.25em;
+  object-fit: contain;
+}

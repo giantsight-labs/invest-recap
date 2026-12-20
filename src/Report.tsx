@@ -1,4 +1,5 @@
 import { type CSSProperties, useState } from 'react'
+import { Logo } from './Logo.tsx'
 import Chart, { type Point, Spark } from './Chart.tsx'
 import { DASH, money, tone } from './format.ts'
 import Method from './Method.tsx'
@@ -124,7 +125,10 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
       <li key={k}>
         <button type="button" aria-expanded={expanded} aria-controls={`sells-${i}`} onClick={() => setOpen(expanded ? undefined : k)}>
           <span>
-            <strong>{s.name}</strong>
+            <strong>
+              <Logo name={s.name} />
+              {s.name}
+            </strong>
             <small>
               판 {s.sells.length}건 · 수익률 {signed(s.cost ? (s.pnl / s.cost) * 100 : undefined)}
             </small>
@@ -456,7 +460,10 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
             <li key={k}>
               <Slot label={BADGES[i]} width="2.5rem" />
               <small>{k}</small>
-              <strong>{trade(r)?.name ?? DASH}</strong>
+              <strong>
+                <Logo name={trade(r)?.name} />
+                {trade(r)?.name ?? DASH}
+              </strong>
               <b className={t}>{r ? v : DASH}</b>
               <small className="muted">{trade(r)?.tradeDate ?? ''}</small>
             </li>
@@ -537,7 +544,10 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
               <tbody>
                 {x.mostTraded.map((s) => (
                   <tr key={s.name + s.currency}>
-                    <th scope="row">{s.name}</th>
+                    <th scope="row">
+                      <Logo name={s.name} />
+                      {s.name}
+                    </th>
                     <td>{s.trades}번</td>
                     <td>{money(s.amount, s.currency)}</td>
                   </tr>

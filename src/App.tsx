@@ -8,6 +8,7 @@ import Result, { type Item } from './Result.tsx'
 import Slot from './Slot.tsx'
 import { buildReport, overlap, YEAR } from './report.ts'
 import { BROKERS } from './schema.ts'
+import { Logos } from './Logo.tsx'
 import Story, { Metal } from './Story.tsx'
 import { buildStory } from './story.ts'
 import { buildAnswers } from './storyB.ts'
@@ -190,6 +191,7 @@ export default function App() {
   const locked = items.some((it) => it.result?.kind === 'need-password')
   // 파기(setItems([]))하면 보고서도 함께 사라진다.
   const files = useMemo(() => items.flatMap((it) => (it.parsed ? [it.parsed.trades] : [])), [items])
+  const trades = useMemo(() => files.flat(), [files])
   // 2026년 매매가 없으면 buildReport가 전체 기간으로 돌아가므로 보고서를 만들지 않는다.
   const report = useMemo(() => {
     const r = buildReport(files, { year: YEAR })
@@ -231,10 +233,10 @@ export default function App() {
     />
   )
   const sheet = report && (
-    <>
+    <Logos trades={trades}>
       <Report report={report} unparsed={unparsed} />
       {totals.stocks.length > 0 && <Totals totals={totals} />}
-    </>
+    </Logos>
   )
 
   if (B && page === '#report' && report)
