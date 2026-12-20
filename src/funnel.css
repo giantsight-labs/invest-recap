@@ -1,0 +1,75 @@
+/* C안 결과 화면. 색과 버튼은 night.css·story.css의 변수를 그대로 쓴다. */
+.funnel {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  max-width: 30rem;
+  padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+}
+.funnel > nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.funnel progress {
+  height: 2px;
+  margin: 0;
+}
+.funnel section {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-block: 2rem;
+  animation: rise 0.5s var(--s-ease) backwards; /* story.css */
+}
+.funnel h1 {
+  margin: 0 0 1.5rem;
+  font-size: 1.375rem;
+}
+.funnel dl,
+.funnel dd {
+  margin: 0;
+}
+.funnel dt {
+  color: var(--s-muted);
+  font-weight: 400;
+}
+
+/* 결과 하나: 숫자를 크게. 둘이면 나란히 */
+.funnel .answer {
+  display: flex;
+  gap: 2rem;
+  margin-bottom: 1.5rem;
+}
+.answer dd {
+  font-size: clamp(2.25rem, 13vw, 4rem);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* 총 정리: 한 줄에 결과 하나 */
+.recap > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.875rem;
+  border-bottom: 1px solid var(--pico-muted-border-color);
+}
+.recap dd {
+  font-weight: 600;
+  text-align: right;
+}
+
+.funnel .actions > * {
+  flex: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .funnel section {
+    animation: none;
+  }
+}
