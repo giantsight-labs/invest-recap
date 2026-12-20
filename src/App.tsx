@@ -274,7 +274,12 @@ export default function App() {
       />
     )
 
-  if (C && page === '#story' && funnel) return <Funnel steps={funnel} year={YEAR} />
+  if (C && page === '#story' && funnel)
+    return (
+      <Logos trades={trades}>
+        <Funnel steps={funnel} year={YEAR} />
+      </Logos>
+    )
   if (page === '#story' && story) return <Story slides={story} />
 
   if (page === '#report' || page === '#story')

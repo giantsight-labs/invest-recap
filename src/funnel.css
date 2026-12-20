@@ -73,3 +73,9 @@
     animation: none;
   }
 }
+
+/* 종목 로고는 옆 글자 크기를 따른다 */
+.funnel .logo {
+  width: 1em;
+  height: 1em;
+}
