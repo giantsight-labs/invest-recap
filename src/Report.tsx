@@ -263,7 +263,7 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
         <p className="big">
           {x.realized.length
             ? x.realized.map((r) => (
-                <span key={r.currency} className={tone(r.pnl)}>
+                <span key={r.currency} className={tone(r.pnl)} style={{ '--n': money(r.pnl, r.currency, true).length } as CSSProperties}>
                   {money(r.pnl, r.currency, true)} <small>{signed(r.cost ? (r.pnl / r.cost) * 100 : undefined)}</small>
                 </span>
               ))
