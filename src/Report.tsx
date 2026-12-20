@@ -267,7 +267,7 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
         <p className="big">
           {x.realized.length
             ? x.realized.map((r) => (
-                <span key={r.currency} className={tone(r.pnl)}>
+                <span key={r.currency} className={tone(r.pnl)} style={{ '--n': money(r.pnl, r.currency, true).length } as CSSProperties}>
                   {money(r.pnl, r.currency, true)} <small>{signed(r.cost ? (r.pnl / r.cost) * 100 : undefined)}</small>
                 </span>
               ))
@@ -277,12 +277,6 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
         {foreign && x.realizedKrw && (
           <p>
             원화로 바꾸면 <span className={tone(x.realizedKrw.pnl)}>{money(x.realizedKrw.pnl, 'KRW', true)}</span>
-          </p>
-        )}
-        {c.sells > 0 && (
-          <p className="muted">
-            {!priced ? '산 값을 아는 매도가 없어요.' : priced < c.sells && `판 거래 ${c.sells}건 중 산 값을 아는 ${priced}건만 계산했어요.`} 아직 들고 있는
-            주식의 손익은 들어 있지 않아요.
           </p>
         )}
         <dl className="keys">
@@ -401,11 +395,6 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
             )
           })}
         </ul>
-        <p className="muted">
-          올린 거래내역서만 보고 정했어요. 아직 들고 있는 주식의 손익은 넣지 않았어요.
-          <br />
-          금융회사의 투자성향 진단이나 투자 권유가 아니에요.
-        </p>
         <Method label="이 유형은 어떻게 정했나요?" at="투자자 유형은 이렇게 정해요" />
       </section>
 
@@ -431,7 +420,7 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
               접기
             </button>
           )}
-          <p className="muted">번 돈이 큰 순서예요. 산 값을 아는 매도만 셌어요. 종목을 누르면 매도 내역이 펼쳐져요.</p>
+          <p className="muted">번 돈이 큰 순서예요. 종목을 누르면 매도 내역이 펼쳐져요.</p>
         </section>
       )}
 
@@ -652,6 +641,7 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
         <p className="muted">
           계좌 {c.accounts}개 · 판 거래 {c.sells}건 중 {c.analyzed}건의 보유 기간을 계산했어요.
           {c.analyzed < c.sells && ` 나머지는 조회 기간 전에 산 주식이라 언제 샀는지 몰라요. ${c.year ? `${c.year - 1}년` : '이전 연도'} 내역서를 같이 올리면 더 정확해져요.`}
+          {priced < c.sells && ` 산 값을 모르는 매도 ${c.sells - priced}건은 번 돈에서 뺐어요.`}
           {c.duplicates > 0 && ` 여러 파일에 겹친 거래 ${c.duplicates}건은 한 번만 셌어요.`}
           {unparsed > 0 && ` 읽지 못한 거래가 ${unparsed}건 있어요.`}
           {c.excluded.length > 0 && ` 분석에서 뺀 종목: ${c.excluded.map((e) => `${e.name} (${e.reason})`).join(', ')}.`}

@@ -1,6 +1,8 @@
 import { type FormEvent, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { parseFile } from './brokers/index.ts'
 import Chat, { type Entry } from './Chat.tsx'
+import Funnel from './Funnel.tsx'
+import { buildFunnel } from './funnel.ts'
 import Landing from './Landing.tsx'
 import Method from './Method.tsx'
 import Report from './Report.tsx'
@@ -14,7 +16,7 @@ import { buildStory } from './story.ts'
 import { buildAnswers } from './storyB.ts'
 import Totals from './Totals.tsx'
 import { buildTotals } from './totals.ts'
-import { B } from './variant.ts'
+import { B, C } from './variant.ts'
 import './night.css'
 import type { WorkerRequest, WorkerResponse } from './worker.ts'
 
@@ -201,6 +203,7 @@ export default function App() {
   // 연말결산 스토리도 같은 2026년 보고서로 만든다.
   const story = useMemo(() => report && buildStory(report), [report])
   const answers = useMemo(() => report && buildAnswers(report), [report])
+  const funnel = useMemo(() => report && buildFunnel(report), [report])
   const ready = report !== null
   const pending = items.some((it) => !it.result)
   // 거래처럼 여러 파일에 겹친 것은 한 번만 센다. 쪽 번호는 파일마다 달라서 원문 줄만 비교한다.
@@ -236,6 +239,9 @@ export default function App() {
     <Logos trades={trades}>
       <Report report={report} unparsed={unparsed} />
       {totals.stocks.length > 0 && <Totals totals={totals} />}
+      <footer className="muted">
+        결과는 올린 거래내역서만으로 계산해 실제 계좌와 다를 수 있어요. 금융회사의 투자성향 진단이나 투자 권유가 아니에요.
+      </footer>
     </Logos>
   )
 
@@ -268,6 +274,7 @@ export default function App() {
       />
     )
 
+  if (C && page === '#story' && funnel) return <Funnel steps={funnel} year={YEAR} />
   if (page === '#story' && story) return <Story slides={story} />
 
   if (page === '#report' || page === '#story')
@@ -275,7 +282,7 @@ export default function App() {
       <main className="container night">
         <nav>
           <a href="#">← 파일 넣기</a>
-          {story && <a href="#story" className="foil-button">연말결산 보기</a>}
+          {story && <a href="#story" className="foil-button">{C ? '하나씩 보기' : '연말결산 보기'}</a>}
           <Method />
         </nav>
         {!ready && (
@@ -327,8 +334,8 @@ export default function App() {
 
         <div className="actions">
           {ready && !pending && (
-            <a href="#report" role="button" className="foil-button">
-              보고서 보기
+            <a href={C ? '#story' : '#report'} role="button" className="foil-button">
+              {C ? '결과 보기' : '보고서 보기'}
             </a>
           )}
           <button type="button" className="secondary" onClick={purge}>
