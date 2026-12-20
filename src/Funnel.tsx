@@ -1,8 +1,10 @@
 // C안 결과 화면 (#story). 결과를 하나씩 넘겨 보고, 마지막 화면에서 모두 모아 본다. 무엇을 보여 줄지는 funnel.ts가 정한다.
 import { useState } from 'react'
 import type { Step } from './funnel.ts'
+import { Logo } from './Logo.tsx'
 import './funnel.css'
 
+// 값이나 덧붙임 글이 종목명일 때만 로고가 붙는다. 숫자나 문장은 로고 표에 없어서 아무것도 그리지 않는다.
 export default function Funnel({ steps, year }: { steps: Step[]; year: number }) {
   const [at, setAt] = useState(0)
   const s = steps[at] // 없으면 총 정리 화면
@@ -24,11 +26,19 @@ export default function Funnel({ steps, year }: { steps: Step[]; year: number })
               {s.rows.map(([label, value]) => (
                 <div key={label}>
                   {label && <dt>{label}</dt>}
-                  <dd>{value}</dd>
+                  <dd>
+                    <Logo name={value} />
+                    {value}
+                  </dd>
                 </div>
               ))}
             </dl>
-            {s.sub && <p className="muted">{s.sub}</p>}
+            {s.sub && (
+              <p className="muted">
+                <Logo name={s.sub} />
+                {s.sub}
+              </p>
+            )}
           </>
         ) : (
           <>
@@ -37,7 +47,10 @@ export default function Funnel({ steps, year }: { steps: Step[]; year: number })
               {steps.map((x) => (
                 <div key={x.id}>
                   <dt>{x.ask}</dt>
-                  <dd>{x.rows.map(([label, value]) => (label ? `${label} ${value}` : value)).join(' · ')}</dd>
+                  <dd>
+                    <Logo name={x.rows[0][1]} />
+                    {x.rows.map(([label, value]) => (label ? `${label} ${value}` : value)).join(' · ')}
+                  </dd>
                 </div>
               ))}
             </dl>
