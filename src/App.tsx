@@ -4,6 +4,7 @@ import Chat, { type Entry } from './Chat.tsx'
 import Funnel from './Funnel.tsx'
 import { buildFunnel } from './funnel.ts'
 import Landing from './Landing.tsx'
+import Loading from './Loading.tsx'
 import Method from './Method.tsx'
 import Report from './Report.tsx'
 import Result, { type Item } from './Result.tsx'
@@ -55,12 +56,15 @@ export default function App() {
   const [tried, setTried] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [log, setLog] = useState<Entry[]>([]) // B안 대화에서 내가 한 일. 보고서를 보고 와도 남게 여기 둔다
+  // 지금 읽는 파일의 id. 있는 동안 기다리는 화면을 보여 준다 (B안은 대화 안에서 기다린다)
+  const [batch, setBatch] = useState<number[] | null>(null)
   // 파일을 넣기 전의 첫 화면은 소개 페이지다
   const landing = items.length === 0
+  const loading = batch !== null
   useEffect(() => {
     if (B && page !== '#report') return // 대화는 Chat이 마지막 말로 옮긴다
     scrollTo({ top: 0, behavior: 'instant' })
-  }, [page, landing])
+  }, [page, landing, loading])
 
   // B안 대화 중에는 주소에서 #report를 지운다. 남아 있으면 파일을 읽자마자 보고서로 넘어간다
   useEffect(() => {
@@ -136,6 +140,7 @@ export default function App() {
       }),
     )
     setItems((prev) => [...prev, ...added])
+    if (added.length) setBatch((prev) => [...(prev ?? []), ...added.map((it) => it.id)])
     setLog((prev) => [...prev, { ids: added.map((it) => it.id) }])
     added.filter((it) => !it.result).forEach(post)
   }
@@ -175,6 +180,7 @@ export default function App() {
     password.current = String(new FormData(e.currentTarget).get('password') ?? '')
     const locked = items.filter((it) => it.result?.kind === 'need-password')
     setItems((prev) => prev.map((it) => (it.result?.kind === 'need-password' ? { ...it, result: undefined } : it)))
+    setBatch(locked.map((it) => it.id))
     locked.forEach(post)
     setTried(true)
     setLog((prev) => [...prev, { ids: locked.map((it) => it.id), password: true }])
@@ -188,6 +194,7 @@ export default function App() {
     setItems([])
     setTried(false)
     setLog([])
+    setBatch(null)
   }
 
   const locked = items.some((it) => it.result?.kind === 'need-password')
@@ -274,6 +281,13 @@ export default function App() {
       />
     )
 
+  if (batch) {
+    const read = items.filter((it) => batch.includes(it.id)).reduce((n, it) => n + (it.parsed?.trades.length ?? 0), 0)
+    return (
+      <Loading pending={pending} ok={ready && !locked && read > 0} trades={read} onDone={() => setBatch(null)} onPurge={purge} />
+    )
+  }
+
   if (C && page === '#story' && funnel)
     return (
       <Logos trades={trades}>
@@ -309,10 +323,10 @@ export default function App() {
   return (
     <main className="container night">
       <header>
-        <Metal shape={pending ? 'hourglass' : ready && !locked ? 'star' : 'orb'} />
+        <Metal shape={ready && !locked ? 'star' : 'orb'} />
         <p className="name">K-TradeLocal</p>
         <hgroup>
-          <h1>{pending ? '읽고 있어요' : locked ? '잠긴 파일이 있어요' : ready ? `${YEAR}년 결산이 준비됐어요` : '거래내역서를 더 넣어 주세요'}</h1>
+          <h1>{locked ? '잠긴 파일이 있어요' : ready ? `${YEAR}년 결산이 준비됐어요` : '거래내역서를 더 넣어 주세요'}</h1>
         </hgroup>
         <p className="badge">파일은 이 브라우저 안에서만 읽고 어디로도 보내지 않아요</p>
       </header>
@@ -338,7 +352,7 @@ export default function App() {
         )}
 
         <div className="actions">
-          {ready && !pending && (
+          {ready && (
             <a href={C ? '#story' : '#report'} role="button" className="foil-button">
               {C ? '결과 보기' : '보고서 보기'}
             </a>
@@ -362,7 +376,7 @@ export default function App() {
               빼기
             </button>
           </header>
-          {it.result ? <Result result={it.result} parsed={it.parsed} /> : <p aria-busy="true">읽는 중…</p>}
+          {it.result && <Result result={it.result} parsed={it.parsed} />}
         </article>
       ))}
     </main>
