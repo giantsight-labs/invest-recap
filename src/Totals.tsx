@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react'
 import { DASH, money, tone } from './format.ts'
 import { YEAR } from './report.ts'
+import { Logo } from './Logo.tsx'
 import { BROKER } from './schema.ts'
 import Title from './Title.tsx'
 import { avgCost, type Holding, type Totals as T } from './totals.ts'
@@ -71,7 +72,10 @@ export default function Totals({ totals }: { totals: T }) {
                 return (
                   <li key={`${s.key}|${s.currency}`}>
                     <span>
-                      <strong>{s.name}</strong>
+                      <strong>
+                        <Logo name={s.name} />
+                        {s.name}
+                      </strong>
                       <small>
                         남은 수량 {qty(s.heldQty)}주{s.mismatch && ' (실제와 다를 수 있어요)'}
                       </small>
@@ -138,7 +142,8 @@ export default function Totals({ totals }: { totals: T }) {
                     <tr>
                       <th scope="row">
                         <button type="button" className="link" aria-expanded={expanded} onClick={() => toggle(k)}>
-                          {expanded ? '▾' : '▸'} {s.name}
+                          {expanded ? '▾' : '▸'} <Logo name={s.name} />
+                          {s.name}
                         </button>
                         <small className="muted"> {s.brokers.map((b) => BROKER[b]).join(' · ')}</small>
                         <Marks h={s} />
