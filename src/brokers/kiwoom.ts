@@ -4,6 +4,7 @@ import type { Line, Parsed, Trade, Unparsed } from '../schema.ts'
 // 열 경계(x). 거래일자·통화 22, 종목명·거래구분 73, 숫자는 오른쪽 정렬이라 221 이상에서 시작한다.
 const NAME_X = 60
 const NUM_X = 200
+const QTY_END = 290 // 1쪽 잔고 현황의 수량 열 끝
 
 const DATE = /^\d{4}\/\d{2}\/\d{2}$/
 const CCY = /^[A-Z]{3}$/
@@ -39,6 +40,46 @@ function findAccount(pages: Line[][]): string {
   const first = pages[0] ?? []
   const i = first.findIndex((l) => clean(l.text) === '계좌번호')
   return i < 0 ? '' : clean(first[i + 1]?.text ?? '').replace(/\[.*$/, '')
+}
+
+const EPS = 0.000001
+const r6 = (n: number) => Math.round(n * 1e6) / 1e6
+const nameKey = (s: string) => s.replace(/\s/g, '')
+
+// 1쪽 "유가증권 잔고 현황" → 종목별 보유 수량. 한 줄에 구분(x 22), 종목명(x 86), 수량(x 234)이 있다.
+// 잔고는 발급 시각 기준이라, 대상기간이 발급일에 끝날 때만 마지막 거래 뒤의 잔고로 쓸 수 있다. 아니면 undefined.
+function findHoldings(pages: Line[][]): Map<string, number> | undefined {
+  const first = (pages[0] ?? []).map((l) => ({ ...l, text: clean(l.text) }))
+  const issued = first.map((l) => /계좌 정보\D*(\d{4}-\d{2}-\d{2})/.exec(l.text)?.[1]).find(Boolean)
+  const until = first.map((l) => /~\s*(\d{4}\/\d{2}\/\d{2})$/.exec(l.text)?.[1]).find(Boolean)
+  const title = first.find((l) => l.text.includes('유가증권 잔고 현황'))
+  if (!title || !issued || issued !== until?.replaceAll('/', '-')) return undefined
+  const held = new Map<string, number>()
+  for (const q of first) {
+    if (q.y <= title.y || q.x < NUM_X || q.x >= QTY_END || !NUM.test(q.text)) continue
+    const name = first.filter((l) => l.x >= NAME_X && l.x < NUM_X && Math.abs(l.y - q.y) < 4).map((l) => nameKey(l.text)).join('')
+    if (name) held.set(name, r6((held.get(name) ?? 0) + num(q.text)))
+  }
+  return held
+}
+
+// 잔고 현황에서 거꾸로 세어 매매마다 거래 후 잔고를 채운다. 그래야 조회 기간 전에 산 주식을 판 것을 알아본다.
+// 수량이 바뀐 행(moved) 앞은 알 수 없어 비워 둔다. 도중에 0보다 작아지면 잔고를 잘못 짝지은 것이라 그 종목은 채우지 않는다.
+function fillBalance(trades: Trade[], holdings: Map<string, number>) {
+  const groups = new Map<string, Trade[]>()
+  for (const t of trades) groups.set(nameKey(t.name), [...(groups.get(nameKey(t.name)) ?? []), t])
+  for (const [name, group] of groups) {
+    let held = holdings.get(name) ?? 0 // 잔고 현황에 없으면 다 판 종목이다
+    const after: [Trade, number][] = []
+    for (const t of group.toReversed()) {
+      if (t.moved) break
+      if (t.side !== 'BUY' && t.side !== 'SELL') continue
+      after.push([t, held])
+      held = r6(t.side === 'BUY' ? held - t.qty : held + t.qty)
+      if (held < -EPS) break
+    }
+    if (held >= -EPS) for (const [t, qty] of after) t.balanceQty = qty
+  }
 }
 
 type Row = { date: string; name: string; ccy: string; kind: string; top: string[]; bottom: string[]; raw: string[] }
@@ -112,6 +153,9 @@ export function parseKiwoom(pages: Line[][], file: string): Parsed {
     }
     close() // 거래는 쪽을 넘어 이어지지 않는다.
   })
+
+  const holdings = findHoldings(pages)
+  if (holdings) fillBalance(trades, holdings)
 
   return { trades, unparsed }
 }

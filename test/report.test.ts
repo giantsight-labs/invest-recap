@@ -58,6 +58,12 @@ test('3 기초 보유분이 먼저 소진됨', () => {
   assert.equal(m.open[0].qty, 3)
 })
 
+test('3-1 잔고가 뒤 거래에만 있어도 기초 보유분을 안다', () => {
+  const m = match([t('01-01', 'BUY', 5, 500), t('01-10', 'SELL', 5, 600), t('01-20', 'BUY', 1, 100, { balanceQty: 5 })])
+  assert.deepEqual(m.excluded, [])
+  assert.equal(m.closes[0].returnPct, undefined)
+})
+
 test('4 수량 불일치', () => {
   const m = match([t('01-01', 'BUY', 5, 500, { balanceQty: 5 }), t('01-02', 'BUY', 5, 500, { balanceQty: 20 })])
   assert.deepEqual(m.excluded, [{ name: '가상주식', reason: '2025-01-02부터 수량 불일치' }])

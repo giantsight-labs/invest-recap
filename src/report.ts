@@ -233,10 +233,23 @@ export function overlap<T>(files: T[][], key: (x: T) => string): { kept: T[]; dr
 
 export function dedupe(files: Trade[][]): { trades: Trade[]; duplicates: Trade[] } {
   const { kept: trades, dropped: duplicates } = overlap(files, (t) =>
-    [t.broker, t.accountMasked, t.tradeDate, t.ticker ?? t.name, t.side, t.qty, t.netAmount, t.balanceQty].join('|'),
+    // 키움 잔고는 원본 값이 아니라 파일마다 거꾸로 센 값이라(없을 수도 있다) 비교하지 않는다.
+    [t.broker, t.accountMasked, t.tradeDate, t.ticker ?? t.name, t.side, t.qty, t.netAmount, t.broker === 'KIWOOM' ? '' : t.balanceQty].join('|'),
   )
   trades.sort((a, b) => a.tradeDate.localeCompare(b.tradeDate)) // 안정 정렬: 같은 날은 파일·행 순서 유지
   return { trades, duplicates }
+}
+
+// 첫 거래 전부터 들고 있던 수량. 잔고가 적힌 첫 매매에서 거꾸로 센다. 잔고가 없거나 그 전에 수량이 바뀌었으면 모르므로 0이다.
+export function opening(group: Trade[]): number {
+  let net = 0
+  for (const t of group) {
+    if (t.moved) return 0
+    if (!isDeal(t)) continue
+    net += t.side === 'BUY' ? t.qty : -t.qty
+    if (t.balanceQty !== undefined) return Math.max(0, r6(t.balanceQty - net))
+  }
+  return 0
 }
 
 // from 이후의 매도·추가 매수·재진입만 기록한다. 그 전 거래는 취득일·원가를 알기 위해 짝짓기에만 쓴다.
@@ -258,19 +271,13 @@ export function match(
   for (const group of groups.values()) {
     const lots: Lot[] = []
     const closes: Close[] = []
-    let held = 0
+    let held = opening(group)
+    if (held > 0) lots.push({ qty: held })
     let lastSell: Trade | undefined
     let lastBuyDay = ''
     let mismatch = ''
 
     const first = group[0]
-    if (first.balanceQty !== undefined) {
-      const base = r6(first.balanceQty - (first.side === 'BUY' ? first.qty : -first.qty))
-      if (base > 0) {
-        lots.push({ qty: base })
-        held = base
-      }
-    }
 
     for (const t of group) {
       if (t.moved) {
