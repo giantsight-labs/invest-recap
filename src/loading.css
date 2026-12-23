@@ -1,0 +1,67 @@
+/* 결과를 기다리는 화면. 색·금속·진행 막대는 story.css의 것을 그대로 쓴다. */
+.loading {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 0;
+  overflow: hidden;
+  background: var(--s-bg);
+  color: var(--s-fg);
+  word-break: keep-all;
+}
+.loading-text {
+  width: min(100%, 30rem);
+  margin-inline: auto;
+  padding: 1.5rem 1.5rem max(2rem, env(safe-area-inset-bottom));
+}
+.loading h1 {
+  margin: 0;
+  font-size: clamp(1.75rem, 8vw, 2.5rem);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+.loading p {
+  margin: 0.75rem 0 1.5rem;
+  color: var(--s-muted);
+  font-variant-numeric: tabular-nums;
+}
+/* 지금 하는 단계는 깜빡인다. 큰 파일이면 첫 단계가 길어져 채워지는 막대로는 시간을 맞출 수 없다 */
+.loading .bars span[data-now] {
+  background: var(--s-fg);
+  animation: loading-now 0.9s ease-in-out infinite alternate;
+}
+@keyframes loading-now {
+  from {
+    opacity: 0.25;
+  }
+}
+.loading footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+.loading small {
+  color: var(--s-muted);
+}
+.loading button {
+  flex: none;
+  width: auto;
+  margin: 0;
+  padding: 0.5rem 1rem;
+  border-radius: 99rem;
+  font-size: 0.875rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading .bars span[data-now] {
+    animation: none;
+  }
+}
