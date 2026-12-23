@@ -1,6 +1,6 @@
 // 거래 → 종목별·증권사별·전체 합계. 순수 함수만 둔다 (개발 기획서 "합계 화면과 내보내기").
 // 금액은 모두 거래 통화 그대로다. 통화가 다르면 따로 합친다.
-import { dedupe, match } from './report.ts'
+import { dedupe, match, opening } from './report.ts'
 import type { Currency, Trade } from './schema.ts'
 import { stockKeys } from './stock.ts'
 import { verify } from './verify.ts'
@@ -98,10 +98,8 @@ export function buildTotals(files: Trade[][], from = '', to = '9999-12-31'): Tot
   }
 
   for (const a of accounts.values()) {
-    const first = a.trades[0]
-    // 토스는 거래마다 잔고가 적혀 있다. 첫 거래에서 기초 보유분을 역산하고 매 거래의 잔고와 맞춰 본다.
-    // ponytail: 키움은 잔고를 주지 않아 기초 보유분을 모른다. 0에서 시작해 거래 순서대로 더하고 빼며(0 아래는 0), 4단계에서 1쪽 잔고 현황으로 채운다.
-    let held = first?.balanceQty === undefined ? 0 : r6(first.balanceQty - (first.side === 'BUY' ? first.qty : -first.qty))
+    // 기초 보유분을 거꾸로 세어 시작하고 매 거래의 잔고와 맞춰 본다. 잔고를 모르면 0에서 시작한다(0 아래는 0).
+    let held = opening(a.trades)
     for (const t of a.trades) {
       held = t.side === 'BUY' ? r6(held + t.qty) : Math.max(0, r6(held - t.qty))
       if (t.balanceQty === undefined) continue
