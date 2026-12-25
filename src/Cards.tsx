@@ -122,7 +122,7 @@ async function draw(title: string, type: string, nums: [string, string][]): Prom
     put(k, x, y, col - 32, 500, 30, color('--s-muted'))
     put(v, x, y + 62, col - 32, 700, 50, color('--s-fg'))
   })
-  put('스노우볼 by GiantSight · 거래내역서는 내 기기를 떠나지 않아요', P, H - 72, W - 2 * P, 500, 28, color('--s-muted'))
+  put('스노우볼 · 거래내역서는 내 기기를 떠나지 않아요', P, H - 72, W - 2 * P, 500, 28, color('--s-muted'))
   return new Promise((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error('이미지를 만들지 못했어요'))), 'image/png'))
 }
 
@@ -145,7 +145,7 @@ export function Highlight({ report }: { report: Report }) {
   const rows = axes.map((a): [string, string] => [a.axis, a.label ? `${a.label}${a.value ? ` · ${a.value}` : ''}` : '아직 몰라요'])
 
   async function copyText() {
-    const text = [`${title} · ${typeName(type)}`, ...nums.map(([k, v]) => `${k}: ${v}`), '스노우볼 by GiantSight'].join('\n')
+    const text = [`${title} · ${typeName(type)}`, ...nums.map(([k, v]) => `${k}: ${v}`), '스노우볼'].join('\n')
     try {
       await navigator.clipboard.writeText(text)
       setSaid('글을 복사했어요. 붙여 넣으면 돼요.')
