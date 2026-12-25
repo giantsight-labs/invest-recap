@@ -387,6 +387,13 @@ article:not(.report) td:nth-child(-n + 4) {
   margin: 0;
 }
 
+/* 좁은 화면에서는 두 칸씩: 달러 금액이 한 줄에 들어가게 */
+@media (max-width: 30rem) {
+  .summary .keys {
+    grid-template-columns: repeat(2, auto);
+  }
+}
+
 .keys dd {
   white-space: nowrap;
   font-size: clamp(1rem, 5vw, 1.25rem);
@@ -542,6 +549,45 @@ article:not(.report) td:nth-child(-n + 4) {
 .records b {
   font-size: 1.125rem;
   font-weight: 700;
+}
+
+/* 불타기 · 물타기: 종목과 횟수 · 평균 단가 대비 차이 */
+.adds h4 {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 1rem;
+}
+
+.adds ol {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  padding-left: 1.25rem;
+}
+
+.adds li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  margin: 0;
+  list-style: decimal;
+}
+
+/* 이름이 길어도 횟수 · 차이는 오른쪽에 붙는다 (.lines와 같은 방식) */
+.adds li strong {
+  flex: 1 1 8rem;
+  min-width: 0;
+  font-weight: 600;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.adds li > span {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.nowrap {
+  white-space: nowrap;
 }
 
 /* 누적 손익 선: 축·격자 없이 선 하나와 0 기준선 */
@@ -1017,6 +1063,26 @@ nav .method li {
   font-size: 0.6875rem;
   line-height: 1.2;
   text-align: center;
+}
+
+/* 증권사 로고 + 이름 (Broker.tsx). 글자 크기를 따라 커진다 */
+.broker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+.broker img {
+  width: 1.3em;
+  height: 1.3em;
+  border-radius: 22%;
+  flex: none;
+  /* 흰 바탕 로고(메리츠)도 밝은 화면에서 모서리가 보이게 */
+  box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 18%, transparent);
+}
+.broker + .broker {
+  margin-left: 0.6em;
 }
 
 /* 종목 로고. 어두운 로고가 밤 화면에서도 보이게 흰 바탕을 깐다 */

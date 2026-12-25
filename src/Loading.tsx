@@ -2,7 +2,7 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 import type { Shape } from './metal.ts'
 import { YEAR } from './report.ts'
-import { Metal } from './Story.tsx'
+import { Metal } from './Cards.tsx'
 import './loading.css'
 
 const STEP = 900 // 단계마다 적어도 머무는 시간(ms)

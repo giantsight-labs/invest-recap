@@ -58,6 +58,11 @@ export type Close = {
   costKrw?: number // 매수일 환율로 환산한 원가. 매수·매도 모두 환율이 적혀 있을 때만
 }
 export type Reentry = { sell: Trade; buy: Trade } // 전량 매도와 그 뒤 첫 매수
+export type Add = { buy: Trade; gapPct: number } // 추가 매수와 그 단가가 직전 평균 단가보다 몇 % 높았나 (음수 = 싸게 삼)
+// 불타기·물타기 종목 한 줄. gapPct = 평균 단가 대비 차이의 평균
+export type AddStock = { name: string; count: number; gapPct: number }
+// 가장 많이 산·판 종목 (달러 거래만)
+export type Top = { name: string; amount: number; count: number }
 export type OpenLot = { buy: Trade; qty: number; heldDays: number }
 export type Excluded = { name: string; reason: string }
 
@@ -67,6 +72,7 @@ export type Matched = {
   excluded: Excluded[] // 수량이 잔고와 어긋난 날부터 분석에서 뺀 종목
   addDown: number // 보유분 평균 단가보다 싸게 산 추가 매수 횟수
   addUp: number // 비싸게 산 추가 매수 횟수
+  adds: Add[] // 추가 매수 하나하나 (addDown + addUp건)
   reentries: Reentry[]
 }
 
@@ -81,6 +87,11 @@ export type Metrics = {
   mixed: boolean // 매매 거래의 통화가 둘 이상. 통화 구분 없이 더한 금액·비중은 보여 주지 않는다
   byMonth: { month: string; buys: number; sells: number; buy: number; sell: number; netBuy: number }[] // 정산금액. netBuy = buy − sell
   holdMedian?: number // 매도 금액 가중 중앙값
+  holdMean?: number // 보유일을 아는 매도의 보유일 평균 (매도 한 건 = 한 표)
+  // 달러 거래만 더한 금액과 종목. 화면은 달러로만 보여 준다
+  usd: { buy: number; sell: number; topBuy?: Top; topSell?: Top }
+  pyramids: AddStock[] // 불타기: 평균 단가보다 비싸게 더 산 종목, 횟수가 많은 순 5개
+  dips: AddStock[] // 물타기: 평균 단가보다 싸게 더 산 종목, 횟수가 많은 순 5개
   holdBuckets: [number, number, number] // 7일 이하, 90일 이하, 그 이상
   longest?: Close
   shortest?: Close
@@ -260,7 +271,7 @@ export function match(
   asOf = trades.reduce((d, t) => (t.tradeDate > d ? t.tradeDate : d), ''),
   stock = stockKeys(trades),
 ): Matched {
-  const out: Matched = { closes: [], open: [], excluded: [], addDown: 0, addUp: 0, reentries: [] }
+  const out: Matched = { closes: [], open: [], excluded: [], addDown: 0, addUp: 0, adds: [], reentries: [] }
   const groups = new Map<string, Trade[]>()
   for (const t of trades.filter((t) => isDeal(t) || t.moved)) {
     const k = `${t.broker}|${t.accountMasked}|${stock(t)}`
@@ -299,6 +310,7 @@ export function match(
           const unit = t.netAmount / t.qty
           if (unit < average) out.addDown++
           else if (unit > average) out.addUp++
+          if (unit !== average) out.adds.push({ buy: t, gapPct: ((unit - average) / average) * 100 })
         }
         lastBuyDay = t.tradeDate
         if (held <= EPS && lastSell && t.tradeDate >= from) out.reentries.push({ sell: lastSell, buy: t })
@@ -506,6 +518,31 @@ export function metrics(trades: Trade[], m: Matched, stock = stockKeys(trades)):
   }
   for (const t of deals) traded.get(stock(t))!.amount += t.netAmount
 
+  // 달러 거래만: 총 매수·매도 금액과 가장 많이 산·판 종목 (금액 기준, 횟수는 매매 결정 수)
+  const usd = deals.filter((t) => t.currency === 'USD')
+  const top = (side: Trade['side']): Top | undefined => {
+    const by = new Map<string, Top>()
+    for (const t of usd.filter((t) => t.side === side)) {
+      const s = by.get(stock(t)) ?? { name: t.name, amount: 0, count: 0 }
+      by.set(stock(t), { ...s, amount: s.amount + t.netAmount })
+    }
+    for (const t of counted) if (t.side === side && by.has(stock(t))) by.get(stock(t))!.count++
+    return extreme([...by.values()], (s) => s.amount, 1)
+  }
+  // 종목마다 추가 매수를 모아 횟수가 많은 순으로. 같으면 평균 단가와 더 많이 벌어진 쪽이 먼저
+  const addStocks = (up: boolean): AddStock[] => {
+    const by = new Map<string, { name: string; gaps: number[] }>()
+    for (const a of m.adds.filter((a) => (a.gapPct > 0) === up)) {
+      const s = by.get(stock(a.buy)) ?? { name: a.buy.name, gaps: [] }
+      s.gaps.push(a.gapPct)
+      by.set(stock(a.buy), s)
+    }
+    return [...by.values()]
+      .map((s) => ({ name: s.name, count: s.gaps.length, gapPct: avg(s.gaps)! }))
+      .sort((a, b) => b.count - a.count || Math.abs(b.gapPct) - Math.abs(a.gapPct))
+      .slice(0, 5)
+  }
+
   const dividends = new Map<Currency, number>()
   for (const t of trades) if (t.side === 'DIVIDEND') dividends.set(t.currency, (dividends.get(t.currency) ?? 0) + t.netAmount)
   const busiest = byMonth.reduce<Metrics['byMonth'][number] | undefined>(
@@ -522,6 +559,15 @@ export function metrics(trades: Trade[], m: Matched, stock = stockKeys(trades)):
     mixed: new Set(deals.map((t) => t.currency)).size > 1,
     byMonth,
     holdMedian: holdMedian(m.closes),
+    holdMean: avg(holds),
+    usd: {
+      buy: sum(usd.filter((t) => t.side === 'BUY').map((t) => t.netAmount)),
+      sell: sum(usd.filter((t) => t.side === 'SELL').map((t) => t.netAmount)),
+      topBuy: top('BUY'),
+      topSell: top('SELL'),
+    },
+    pyramids: addStocks(true),
+    dips: addStocks(false),
     holdBuckets: [holds.filter((d) => d <= d1).length, holds.filter((d) => d > d1 && d <= d2).length, holds.filter((d) => d > d2).length],
     longest: extreme(timed, (c) => c.holdDays, 1),
     shortest: extreme(timed, (c) => c.holdDays, -1),

@@ -62,12 +62,6 @@
   color: var(--s-ink);
   text-decoration: none;
 }
-.night nav .foil-button {
-  padding: 0.375rem 1rem;
-  border-radius: 99rem;
-  font-size: 0.875rem;
-  font-weight: 600;
-}
 
 /* 파일 화면 머리글: 금속 덩어리가 랜딩에서 이어진다 */
 .night > header {

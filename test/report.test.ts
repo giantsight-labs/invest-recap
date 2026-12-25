@@ -712,3 +712,32 @@ test('46 산 횟수가 적으면 집중도를 정하지 않는다', () => {
   assert.equal(axis(r, '집중도').label, undefined)
   assert.equal(axis(r, '집중도').basis, '산 횟수 1번 (5번 이상 필요)')
 })
+
+test('47 총 매수·매도 금액, 가장 많이 산·판 종목, 평균 보유일, 불타기·물타기 (달러만)', () => {
+  const y = { ticker: 'Y', name: '가상Y' }
+  const trades = [
+    t('01-01', 'BUY', 10, 1000), // 단가 100
+    t('01-02', 'BUY', 1, 50, y),
+    t('01-03', 'BUY', 1, 75, y), // 평균 50보다 +50% (불타기)
+    t('01-05', 'BUY', 10, 1200), // 평균 100보다 +20% (불타기)
+    t('01-10', 'BUY', 10, 900), // 평균 110보다 싸게 (물타기)
+    t('01-20', 'SELL', 30, 3600),
+    t('01-21', 'BUY', 1, 999999, { ticker: 'K', name: '원화주식', currency: 'KRW' }), // 달러 합계에서 빠진다
+  ]
+  const x = metrics(trades, match(trades))
+  assert.equal(x.usd.buy, 3225)
+  assert.equal(x.usd.sell, 3600)
+  assert.deepEqual(x.usd.topBuy, { name: '가상주식', amount: 3100, count: 3 })
+  assert.deepEqual(x.usd.topSell, { name: '가상주식', amount: 3600, count: 1 })
+  close(x.holdMean, (19 * 10 + 15 * 10 + 10 * 10) / 30)
+  assert.deepEqual(
+    x.pyramids.map((a) => [a.name, a.count]),
+    [
+      ['가상Y', 1],
+      ['가상주식', 1],
+    ],
+  ) // 횟수가 같으면 평균 단가와 더 벌어진 쪽이 먼저
+  close(x.pyramids[0].gapPct, 50)
+  assert.deepEqual(x.dips.map((a) => [a.name, a.count]), [['가상주식', 1]])
+  close(x.dips[0].gapPct, ((90 - 110) / 110) * 100)
+})

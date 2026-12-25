@@ -1,4 +1,4 @@
-/* 결과를 기다리는 화면. 색·금속·진행 막대는 story.css의 것을 그대로 쓴다. */
+/* 결과를 기다리는 화면. 색·금속은 story.css의 것을 그대로 쓴다. */
 .loading {
   position: fixed;
   inset: 0;
@@ -30,6 +30,18 @@
   margin: 0.75rem 0 1.5rem;
   color: var(--s-muted);
   font-variant-numeric: tabular-nums;
+}
+.loading .bars {
+  display: flex;
+  gap: 0.25rem;
+}
+.loading .bars span {
+  flex: 1;
+  height: 2px;
+  background: var(--s-line);
+}
+.loading .bars span[data-on] {
+  background: var(--s-fg);
 }
 /* 지금 하는 단계는 깜빡인다. 큰 파일이면 첫 단계가 길어져 채워지는 막대로는 시간을 맞출 수 없다 */
 .loading .bars span[data-now] {

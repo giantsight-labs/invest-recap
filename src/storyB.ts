@@ -1,6 +1,5 @@
-// B안(대화 화면)의 질문과 답. 숫자는 A안 스토리(story.ts)와 같고 말만 다르다.
+// B안(대화 화면)의 질문과 답. 숫자는 결과 페이지의 장면 카드(story.ts)와 같고 말만 다르다.
 // 자조는 묻는 쪽(나)이 하고, 답하는 쪽은 놀리지 않는다. 현재가를 모르므로 '물렸다'고 단정하지 않는다.
-import { money } from './format.ts'
 import type { Report } from './report.ts'
 import { buildStory, type Slide } from './story.ts'
 
@@ -14,19 +13,16 @@ export function buildAnswers(report: Report): Answer[] {
     switch (s.id) {
       case 'cover':
         return []
-      case 'return': {
-        // 환율 때문에 달러로는 벌고 원화로는 잃을 수 있다
-        const won = x.realized.length === 1 && x.realized[0].currency !== 'KRW' ? x.realizedKrw : undefined
+      case 'return':
         return [
           {
             ...s,
             ask: '그래서 나 얼마 벌었어?',
-            sub: `판 주식으로 ${s.sub}${won ? `\n원화로 바꾸면 ${money(won.pnl, 'KRW', true)}` : ''}`,
-            quip: n >= 20 && !(won && won.pnl < 0) ? '올해는 어깨 펴고 다니셔도 돼요.' : n >= 0 ? (won && won.pnl < 0 ? '달러로는 익절인데 환율이 다 가져갔네요.' : '익절은 언제나 옳아요.') : '시장에 낸 수업료라고 해 둘게요. 고생 많으셨어요.',
+            sub: `판 주식으로 ${s.sub}`,
+            quip: n >= 20 ? '올해는 어깨 펴고 다니셔도 돼요.' : n >= 0 ? '익절은 언제나 옳아요.' : '시장에 낸 수업료라고 해 둘게요. 고생 많으셨어요.',
             mood: n < 0 ? 'cry' : 'happy',
           },
         ]
-      }
       case 'best':
         return [{ ...s, ask: '효자 종목이 있긴 해?', quip: '있어요. 올해 계좌에서 제일 효도한 종목이에요.', mood: 'star' }]
       case 'hold':
@@ -64,6 +60,8 @@ export function buildAnswers(report: Report): Answer[] {
             mood: 'star',
           },
         ]
+      default:
+        return []
     }
   })
 }

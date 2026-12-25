@@ -1,6 +1,7 @@
 // 파일 하나를 읽은 결과: 건수, 거래 표, 읽지 못한 거래.
 import { YEAR } from './report.ts'
-import { BROKER, BROKERS, SOON, type Parsed, type Trade } from './schema.ts'
+import Broker from './Broker.tsx'
+import { BROKERS, SOON, type Parsed, type Trade } from './schema.ts'
 import { verify } from './verify.ts'
 import type { WorkerResponse } from './worker.ts'
 
@@ -46,9 +47,11 @@ export default function Result({ result, parsed }: { result: WorkerResponse; par
   return (
     <>
       <p>
-        {rows[0]
-          ? `${BROKER[rows[0].t.broker]} · ${YEAR}년 거래 ${rows.length}건을 읽었어요.`
-          : before
+        {rows[0] ? (
+          <>
+            <Broker id={rows[0].t.broker} /> · {YEAR}년 거래 {rows.length}건을 읽었어요.
+          </>
+        ) : before
             ? `이 파일에는 ${YEAR}년 거래가 없어요.`
             : '이 파일에서 읽은 거래가 없어요.'}
         {before > 0 && ` 다른 해 거래 ${before}건은 ${YEAR}년에 판 주식의 원가를 계산하는 데만 써요.`}

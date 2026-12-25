@@ -1,8 +1,8 @@
 import { Fragment, useState } from 'react'
 import { DASH, money, tone } from './format.ts'
 import { YEAR } from './report.ts'
+import Broker from './Broker.tsx'
 import { Logo } from './Logo.tsx'
-import { BROKER } from './schema.ts'
 import Title from './Title.tsx'
 import { avgCost, type Holding, type Totals as T } from './totals.ts'
 
@@ -145,7 +145,12 @@ export default function Totals({ totals }: { totals: T }) {
                           {expanded ? '▾' : '▸'} <Logo name={s.name} />
                           {s.name}
                         </button>
-                        <small className="muted"> {s.brokers.map((b) => BROKER[b]).join(' · ')}</small>
+                        <small className="muted">
+                          {' '}
+                          {s.brokers.map((b) => (
+                            <Broker key={b} id={b} />
+                          ))}
+                        </small>
                         <Marks h={s} />
                       </th>
                       <Cells h={s} />
@@ -154,7 +159,7 @@ export default function Totals({ totals }: { totals: T }) {
                       s.accounts.map((a) => (
                         <tr key={`${a.broker}|${a.account}`} className="sub">
                           <th scope="row">
-                            {BROKER[a.broker]} <small className="muted">{a.account}</small>
+                            <Broker id={a.broker} /> <small className="muted nowrap">{a.account}</small>
                             <Marks h={a} />
                           </th>
                           <Cells h={a} />
