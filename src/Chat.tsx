@@ -7,7 +7,7 @@ import Method from './Method.tsx'
 import Open from './Open.tsx'
 import { RULES, YEAR } from './report.ts'
 import Result, { type Item } from './Result.tsx'
-import { DevTools, Offline, Promises } from './Safe.tsx'
+import { DevTools, Offline, Promises, Source } from './Safe.tsx'
 import { SOON } from './schema.ts'
 import type { Answer, Mood } from './storyB.ts'
 import './chat.css'
@@ -60,6 +60,7 @@ const faq = (warm: () => Promise<boolean>): { ask: string; mood: Mood; answer: R
         <Promises />
         <Offline warm={warm} />
         <DevTools />
+        <Source />
       </>
     ),
   },
@@ -238,7 +239,7 @@ export default function Chat({
   return (
     <main className="chat" data-empty={!log.length || undefined}>
       <header>
-        <strong>K-TradeLocal</strong>
+        <strong>투자 연말결산</strong>
         <Method />
         {log.length > 0 && (
           <button type="button" className="secondary" onClick={onPurge}>

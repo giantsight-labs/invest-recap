@@ -1,5 +1,5 @@
 // 안전 문구와 직접 확인하는 방법. A안(Landing)과 B안(Chat)이 함께 쓴다.
-// 코드와 CSP(vercel.json)로 지켜지는 것만 적는다. 고칠 때 그 둘과 어긋나지 않는지 본다.
+// 코드와 CSP(public/_headers)로 지켜지는 것만 적는다. 고칠 때 그 둘과 어긋나지 않는지 본다.
 import { useState } from 'react'
 
 const SAFE = [
@@ -70,5 +70,18 @@ export function DevTools() {
         있고, 내역서를 보내는 요청은 없어요.
       </p>
     </details>
+  )
+}
+
+// MuPDF가 AGPL이라 쓰는 사람에게 소스를 제공해야 한다. 지우지 않는다.
+export function Source() {
+  return (
+    <p className="source">
+      이 서비스의 코드는 모두 공개돼 있어요.{' '}
+      <a href="https://github.com/giantsight-labs/invest-recap" target="_blank" rel="noreferrer">
+        GitHub에서 소스 보기
+      </a>{' '}
+      (AGPL-3.0)
+    </p>
   )
 }

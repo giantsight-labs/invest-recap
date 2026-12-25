@@ -1,0 +1,62 @@
+# 개발 안내
+
+React, TypeScript, Vite로 만든 정적 웹 앱입니다. 서버는 없습니다.
+
+## 시작하기
+
+Node 22.19 이상이 필요합니다.
+
+```sh
+npm install
+npm run dev
+```
+
+주소 뒤에 `?mock=ok`를 붙이면 파일 없이 가상 데이터로 결과 화면을 볼 수 있습니다. 다른 예시는 `src/mock.ts`의 `CASES`에 있습니다.
+
+## 올리기 전에 확인하기
+
+```sh
+npm run lint
+npm test
+npm run build
+npm run preview   # 배포와 같은 보안 헤더로 확인
+```
+
+## 코드 구조
+
+PDF를 넣으면 **글자 추출 → 증권사 판별과 해석 → 검산 → 결산** 순서로 처리합니다.
+
+| 위치 | 하는 일 |
+|---|---|
+| `src/worker.ts`, `src/extract.ts` | [MuPDF.js](https://www.npmjs.com/package/mupdf)로 PDF에서 글자와 좌표를 뽑음 |
+| `src/brokers/` | 증권사별 양식 판별과 해석 |
+| `src/verify.ts` | 거래마다 금액 검산 |
+| `src/report.ts`, `src/totals.ts` | 결산 지표와 통합 합계 계산 |
+
+## 증권사 추가하기
+
+1. `src/brokers/`에 파일을 하나 만들고 판별 함수(`is`)와 파서(`parse`)를 담습니다. 이 폴더의 파일은 `src/schema.ts`와 같은 폴더의 파일만 가져옵니다.
+2. `src/brokers/index.ts`의 `PARSERS`에 한 줄을 더합니다.
+3. `test/fixtures/`에 가상 데이터를 넣습니다. 이름은 `toss-usd.json`처럼 증권사 이름(소문자)으로 시작합니다. 좌표는 실제 양식을 따르되 **이름, 계좌, 금액은 모두 지어낸 값**이어야 합니다.
+4. `npm test`를 실행합니다. 공통 테스트가 판별 겹침, 검산, 날짜, 계좌 가림을 자동으로 확인합니다.
+
+## 종목 로고
+
+로고는 `public/logos/`에 미리 받아 둡니다. 외부 주소에서 불러오지 않으므로 보안 설정을 바꿀 필요가 없습니다. 목록에 없는 종목은 이름만 보입니다.
+
+`python3 scripts/logos.py`를 실행하면 로고와 식별자 표(`src/logos.ts`)를 다시 만듭니다. 받을 종목은 스크립트 위쪽 목록에서 고릅니다.
+
+## 보안에서 지킬 것
+
+- 보안 헤더(CSP)는 `public/_headers`에만 적습니다. `<meta>` 태그로 넣은 CSP는 Worker에 적용되지 않습니다.
+- 파일을 밖으로 보내거나 기기에 저장하는 코드는 넣지 않습니다.
+- "모두 지우기"는 Worker를 끝내고 참조를 놓는 것입니다. JS로는 메모리를 0으로 덮어쓸 수 없어서 물리적 소거는 보장하지 않습니다.
+
+## 배포
+
+Cloudflare Workers의 정적 파일 호스팅을 씁니다. 설정은 `wrangler.jsonc`에 있고, `giantsight.com`이 있는 Cloudflare 계정이 필요합니다.
+
+```sh
+npx wrangler login
+npm run deploy    # 빌드 후 배포
+```
