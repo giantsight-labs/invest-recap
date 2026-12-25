@@ -24,3 +24,10 @@ export function kiwoomLink(userAgent: string): string | null {
   if (/iPhone|iPad|iPod/.test(userAgent)) return `heromts://applink?code=&menu=${KIWOOM_MENU}&from=`
   return null
 }
+
+// 메리츠 앱(메리츠 SMART). 96020은 앱 메뉴의 거래내역증명서 발급 화면 번호다. 안드로이드 메리츠 SMART 3.1.1에서 이 화면이 열리는 것을 확인했다.
+// 아이폰 앱이 받는 주소는 확인하지 못해 안드로이드에서만 만든다.
+export function meritzLink(userAgent: string): string | null {
+  if (/Android/.test(userAgent)) return 'intent://meritzmts?menuNum=96020#Intent;scheme=smartmeritz;package=com.imeritz.smartmeritz;end'
+  return null
+}
