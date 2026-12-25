@@ -1,43 +1,15 @@
-/* 연말결산 스토리. 첫 화면(landing.css)과 파일 화면·보고서(night.css)도 이 변수를 쓴다. 색·글자 크기는 아래 변수에만 둔다. 무지갯빛 세기는 metal.ts의 IRIS.
+/* 결과 페이지의 카드(Cards.tsx). 첫 화면(landing.css)과 파일 화면·보고서(night.css)도 이 변수를 쓴다. 색·글자 크기는 아래 변수에만 둔다. 무지갯빛 세기는 metal.ts의 IRIS.
    색은 금속 표면에만 있고 글자는 흰색·회색이다. */
 :root {
   --s-bg: #09090a;
   --s-fg: #f3f2ef;
   --s-muted: #a3a19c;
   --s-line: #ffffff2e;
-  --s-card: #151517; /* 카드 뒷면 */
+  --s-card: #151517; /* 카드 뒷면 · 장면 카드 */
   --s-ink: #0b0b0c; /* 카드 앞면 글자 */
   --s-metal: radial-gradient(circle at 50% 38%, #4a4a52, transparent 45%); /* WebGL이 안 될 때 */
   --s-foil: linear-gradient(150deg, #e9e4f2, #bcd6f5 35%, #f2c9b8 65%, #dfeee2);
-  --s-big: 33cqw; /* 숫자. 글자 수(--len)가 많으면 아래 h1에서 줄인다 */
-  --s-text: min(11.5cqw, 3.5rem); /* 종목 이름처럼 긴 글자 */
   --s-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.story {
-  position: fixed;
-  inset: 0;
-  z-index: 10;
-  isolation: isolate;
-  padding: 0;
-  overflow: hidden;
-  background: var(--s-bg);
-  color: var(--s-fg);
-}
-/* Pico의 버튼·제목·문단 모양을 걷어 낸다 */
-.story button {
-  all: unset;
-  box-sizing: border-box;
-  cursor: pointer;
-}
-.story h1,
-.story p {
-  margin: 0;
-  color: inherit;
-}
-.story :focus-visible {
-  outline: 2px solid var(--s-fg);
-  outline-offset: 2px;
 }
 
 .metal {
@@ -54,116 +26,6 @@
   width: 100%;
   height: 100%;
 }
-
-/* 진행 막대와 닫기 */
-.story .top {
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  width: min(100%, 30rem);
-  margin-inline: auto;
-  padding: 1rem 1.5rem;
-}
-.story .top a {
-  color: var(--s-fg);
-  font-size: 0.875rem;
-  text-decoration: none;
-}
-.bars {
-  flex: 1;
-  display: flex;
-  gap: 0.25rem;
-}
-.bars span {
-  flex: 1;
-  height: 2px;
-  background: var(--s-line);
-}
-.bars span[data-on] {
-  background: var(--s-fg);
-}
-
-/* 화면 왼쪽을 누르면 이전, 나머지를 누르면 다음 */
-.story .go {
-  position: absolute;
-  inset-block: 0;
-  z-index: 1;
-}
-.story .prev {
-  left: 0;
-  width: 30%;
-}
-.story .next {
-  right: 0;
-  width: 70%;
-}
-.story .go:disabled {
-  cursor: default;
-}
-.story .go:focus-visible {
-  outline-offset: -4px;
-}
-
-/* 장면: 설명은 위, 숫자는 아래, 가운데는 금속 자리 */
-.slide {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  container-type: inline-size;
-  display: flex;
-  flex-direction: column;
-  width: min(100%, 30rem);
-  margin: 0 auto;
-  padding: 3.75rem 1.5rem max(2rem, env(safe-area-inset-bottom));
-  pointer-events: none; /* 글자 위를 눌러도 장면이 넘어간다 */
-}
-.slide > * {
-  animation: rise 0.7s var(--s-ease) backwards;
-}
-.slide > :nth-child(2) {
-  animation-delay: 0.12s;
-}
-.slide > :nth-child(3) {
-  animation-delay: 0.24s;
-}
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(2rem);
-  }
-}
-.story .kicker {
-  font-weight: 500;
-}
-.slide h1 {
-  margin-top: auto;
-  font-size: min(var(--s-big), 168cqw / var(--len));
-  font-weight: 600;
-  line-height: 0.9;
-  letter-spacing: -0.07em;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.slide h1 small {
-  margin-left: 0.1em;
-  font-size: 0.42em;
-  font-weight: 500;
-}
-.slide h1[data-text] {
-  font-size: var(--s-text);
-  line-height: 1.12;
-  letter-spacing: -0.045em;
-  white-space: normal;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-}
-.slide .sub {
-  margin-top: 1rem;
-  color: var(--s-muted);
-}
 .unseen {
   position: absolute;
   width: 1px;
@@ -173,25 +35,81 @@
   white-space: nowrap;
 }
 
-/* 유형 카드: 포인터를 따라 기울고, 누르면 뒤집힌다 */
-.slide[data-slide='type'] {
-  justify-content: center;
+/* 1. 핵심 카드: 유형 카드 + 숫자 여덟 개 */
+.core h2 {
+  margin-bottom: 0.25rem;
+}
+.core-body {
+  display: grid;
+  grid-template-columns: minmax(0, 13rem) 1fr;
   align-items: center;
+  gap: 1.25rem;
+  margin: 1.25rem 0;
 }
+.core dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem 0.75rem;
+  margin: 0;
+}
+.core dt {
+  color: var(--pico-muted-color);
+  font-size: 0.8125rem;
+  font-weight: normal;
+}
+.core dd {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.share {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+.share button {
+  flex: 1;
+  margin: 0;
+  border-radius: 99rem;
+}
+@media (max-width: 34rem) {
+  .core-body {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+  .core dl {
+    width: 100%;
+  }
+}
+
+/* 유형 카드: 포인터를 따라 기울고, 누르면 뒤집힌다 */
 .card-stage {
+  width: 100%;
+  max-width: 13rem;
   perspective: 900px;
-  pointer-events: auto;
 }
-.story .card {
+.type-card {
+  all: unset;
+  box-sizing: border-box;
   position: relative;
   display: block;
-  width: min(74cqw, 19rem, 46vh);
+  width: 100%;
   aspect-ratio: 2 / 3;
+  cursor: pointer;
+  container-type: inline-size;
   transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
   transform-style: preserve-3d;
   transition: transform 0.5s var(--s-ease);
 }
-.story .card[aria-pressed='true'] {
+.type-card:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+  border-radius: 1.25rem;
+}
+.type-card[aria-pressed='true'] {
   transform: rotateX(var(--rx, 0deg)) rotateY(calc(var(--ry, 0deg) + 180deg));
 }
 .face {
@@ -201,7 +119,7 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 1.5rem;
+  padding: 1.25rem;
   overflow: hidden;
   border-radius: 1.25rem;
   color: var(--s-ink);
@@ -210,7 +128,7 @@
 }
 .face.rear {
   justify-content: center;
-  gap: 1rem;
+  gap: 0.75rem;
   border: 1px solid var(--s-line);
   background: var(--s-card);
   color: var(--s-fg);
@@ -223,12 +141,12 @@
   background: var(--s-foil);
 }
 .face .label {
-  font-size: 0.875rem;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 .face strong {
   color: inherit;
-  font-size: min(13cqw, 3.25rem, 8vh);
+  font-size: 17cqw;
   font-weight: 700;
   line-height: 1.02;
   letter-spacing: -0.06em;
@@ -239,21 +157,128 @@
 }
 .face .row {
   display: flex;
-  justify-content: space-between;
-  padding-bottom: 0.75rem;
+  flex-direction: column;
+  padding-bottom: 0.5rem;
   border-bottom: 1px solid var(--s-line);
   color: var(--s-muted);
-  font-size: 0.875rem;
+  font-size: 0.75rem;
 }
 .face .row b {
   color: var(--s-fg);
+  font-size: 0.875rem;
+}
+
+/* 2. 장면 카드: 그림 하나 + 숫자 하나. 가로로 넘겨 본다 */
+.moments {
+  margin: 0 0 0.75rem;
+}
+.moments > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+.moments h2 {
+  margin: 0;
+}
+.moments header button {
+  width: 2.5rem;
+  margin: 0 0 0 0.25rem;
+  padding: 0.25rem 0;
+  border-radius: 99rem;
+}
+.moments ol {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(78%, 17rem);
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0 0 0.75rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+}
+.moment {
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  aspect-ratio: 3 / 4;
+  margin: 0;
+  padding: 1.25rem;
+  overflow: hidden;
+  list-style: none;
+  scroll-snap-align: start;
+  border-radius: 1.25rem;
+  background: var(--s-card);
+  color: var(--s-fg);
+}
+.moment .metal {
+  color: var(--s-card);
+}
+.moment p {
+  margin: 0;
+  color: inherit;
+}
+/* 화면에 들어오면 아래에서 떠오른다 */
+.moment > p {
+  opacity: 0;
+  transform: translateY(1rem);
+  transition:
+    opacity 0.6s var(--s-ease),
+    transform 0.6s var(--s-ease);
+}
+.moment[data-seen] > p {
+  opacity: 1;
+  transform: none;
+}
+.moment[data-seen] > .big {
+  transition-delay: 0.12s;
+}
+.moment[data-seen] > .sub {
+  transition-delay: 0.24s;
+}
+.moment .kicker {
+  font-weight: 600;
+}
+.moment .big {
+  margin-top: auto;
+  font-size: min(28cqw, 150cqw / var(--len));
+  font-weight: 600;
+  line-height: 0.95;
+  letter-spacing: -0.06em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.moment .big small {
+  margin-left: 0.1em;
+  font-size: 0.42em;
+  font-weight: 500;
+}
+.moment .big[data-text] {
+  font-size: 11cqw;
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.moment .sub {
+  margin-top: 0.75rem;
+  color: var(--s-muted);
+  font-size: 0.875rem;
+}
+
+/* 3. 자세한 보고서 제목 */
+.sheet-title {
+  margin: 1.5rem 0 0.75rem;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .slide > * {
-    animation: none;
-  }
-  .story .card {
+  .type-card,
+  .moment > p {
     transition: none;
   }
 }

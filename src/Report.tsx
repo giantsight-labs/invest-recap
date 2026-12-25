@@ -2,7 +2,7 @@ import { type CSSProperties, useState } from 'react'
 import Chart, { type Point, Spark } from './Chart.tsx'
 import { DASH, money, tone } from './format.ts'
 import Method from './Method.tsx'
-import { type Close, type OpenLot, type Perf, type Report as R, RULES, SCALES, typeName } from './report.ts'
+import { type AddStock, type Close, type OpenLot, type Perf, type Report as R, RULES, SCALES, typeName } from './report.ts'
 import Slot from './Slot.tsx'
 import Title from './Title.tsx'
 
@@ -11,7 +11,7 @@ const ratio = (n?: number) => (n === undefined ? DASH : `${(n * 100).toFixed(1)}
 const signed = (n?: number) => (n === undefined ? DASH : `${n > 0 ? '+' : ''}${n.toFixed(1)}%`)
 
 // 기억에 남는 거래 배지. records와 같은 순서
-const BADGES = ['트로피', '비구름', '모래시계', '스톱워치', '새싹']
+const BADGES = ['트로피', '비구름', '새싹']
 
 const REENTRIES = 3 // 발견 묶음에 "다 판 뒤 다시 산" 문장을 넣는 최소 횟수
 const TOP = 10 // 종목이 이보다 많으면 앞(가장 많이 번)과 뒤(가장 많이 잃은) 절반씩만 먼저 보여 준다
@@ -83,18 +83,12 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
   const meaning = type ? MEANING[type.label!] : `사고판 횟수가 ${RULES.minDeals}번 이상이면 알려 드려요`
   const max = Math.max(1, ...x.byMonth.map((b) => b.buys + b.sells))
   const priced = x.cuts + x.wins + x.flats
-  const foreign = x.realized.some((r) => r.currency !== 'KRW')
 
   // 차트 위에 포인터를 올리면 그날까지의 누적 금액을 보여 준다
   const [hover, setHover] = useState<Point & { currency: string }>()
-  const winRate = x.wins + x.cuts ? x.wins / (x.wins + x.cuts) : undefined
   const one = x.realized.length === 1 ? x.realized[0] : undefined
 
   const results: [string, string, string | undefined][] = [
-    // 원화 환산은 올린 거래에 환율이 모두 적혀 있을 때만 보조로 보여 준다.
-    ...(foreign && x.realizedKrw
-      ? ([['번 돈 중 환율로 생긴 손익 (원화)', money(x.realizedKrw.fx, 'KRW', true), tone(x.realizedKrw.fx)]] as [string, string, string | undefined][])
-      : []),
     ...x.fees.map((f): [string, string, string | undefined] => [
       `낸 수수료 · 세금 (${f.currency})`,
       `${money(f.fee, f.currency)} · ${money(f.tax, f.currency)}`,
@@ -103,13 +97,6 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
     ...x.dividends.map((d): [string, string, string | undefined] => [`받은 배당금 (${d.currency})`, money(d.net, d.currency), undefined]),
     // 통화가 섞이면 통화 구분 없이 더한 금액·비중은 뺀다 (x.mixed).
     ...(x.mixed ? [] : ([['거래 금액 중 비용', `${(x.feeRatio * 100).toFixed(2)}%`, undefined]] as [string, string, undefined][])),
-    ...(x.buyFx !== undefined
-      ? ([['살 때 · 팔 때 평균 환율', `${x.buyFx.toFixed(1)}원 · ${x.sellFx ? `${x.sellFx.toFixed(1)}원` : DASH}`, undefined]] as [
-          string,
-          string,
-          string | undefined,
-        ][])
-      : []),
   ]
 
   // 종목 줄을 누르면 매도 내역이 펼쳐진다
@@ -165,9 +152,15 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
   const records: [string, Close | OpenLot | undefined, string, string?][] = [
     ['수익률이 가장 높았던 매도', x.best, pnlOf(x.best), tone(x.best?.returnPct)],
     ['수익률이 가장 낮았던 매도', x.worst, pnlOf(x.worst), tone(x.worst?.returnPct)],
-    ['가장 오래 들고 있다 판 주식', x.longest, days(x.longest?.holdDays)],
-    ['가장 빨리 판 주식', x.shortest, days(x.shortest?.holdDays)],
     ['가장 오래 들고 있는 주식', x.oldestOpen, days(x.oldestOpen?.heldDays)],
+  ]
+  const held: [string, Close | undefined][] = [
+    ['가장 짧게 들고 있다 판 종목', x.shortest],
+    ['가장 길게 들고 있다 판 종목', x.longest],
+  ]
+  const adds: [string, string, AddStock[]][] = [
+    ['BEST 불타기', '평균 단가보다 비싸게 더 산 종목', x.pyramids],
+    ['BEST 물타기', '평균 단가보다 싸게 더 산 종목', x.dips],
   ]
   const trade = (r?: Close | OpenLot) => (r ? ('sell' in r ? r.sell : r.buy) : undefined)
 
@@ -234,32 +227,21 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
     .filter(Boolean)
     .slice(0, 3)
 
-  // 요약 카드. 자세한 내용은 아래 카드들이 맡고 여기는 한 화면에 들어올 만큼만 둔다.
-  const keys: [string, string][] = [
-    ['이긴 비율', ratio(winRate)],
-    ['보통 보유', days(x.holdMedian)],
-    ['산 · 판 횟수', `${x.buys} · ${x.sells}번`],
-  ]
+  // 번 돈 카드. 횟수·금액·유형은 위 핵심 카드(Cards.tsx)에 있어 여기서는 번 돈과 그 근거만 둔다.
   // 통화가 다르면 번 돈을 견줄 수 없어 종목 줄을 뺀다. byStock은 번 돈이 큰 순서다.
   const top = one && x.byStock[0]
   const low = one && x.byStock.at(-1)
   const lines: [string, string, string, string?][] = [
     ...(top && top.pnl > 0 ? ([['가장 많이 번 종목', top.name, money(top.pnl, top.currency, true), 'up']] as [string, string, string, string][]) : []),
     ...(low && low.pnl < 0 ? ([['가장 많이 잃은 종목', low.name, money(low.pnl, low.currency, true), 'down']] as [string, string, string, string][]) : []),
-    ['투자 성향', typeName(type), meaning, 'muted'],
   ]
 
   return (
     <article className="report">
-      {/* 첫 카드: 여기만 봐도 한 해를 알 수 있게 핵심 숫자와 분석을 모은다 */}
       <section className="summary">
-        <Title as="h2" ask="올해 내 계좌, 한 번에 요약해 줘" say={`${label} 투자를 한 장으로 정리했어요.`} mood={one && one.pnl < 0 ? 'cry' : 'happy'}>
-          {label} 투자 한눈에 보기
+        <Title ask="그래서 얼마 벌었어?" say={`${label}에 판 주식으로 이만큼 벌었어요.`} mood={one && one.pnl < 0 ? 'cry' : 'happy'}>
+          판 주식으로 번 돈
         </Title>
-        <p className="muted">
-          {c.from} ~ {c.to} · 계좌 {c.accounts}개 · 거래 {c.trades}건
-        </p>
-        <p className="label">판 주식으로 번 돈</p>
         <p className="big">
           {x.realized.length
             ? x.realized.map((r) => (
@@ -269,27 +251,13 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
               ))
             : DASH}
         </p>
-        {/* 환율 때문에 달러로는 벌고 원화로는 잃을 수 있다 */}
-        {foreign && x.realizedKrw && (
-          <p>
-            원화로 바꾸면 <span className={tone(x.realizedKrw.pnl)}>{money(x.realizedKrw.pnl, 'KRW', true)}</span>
-          </p>
-        )}
         {c.sells > 0 && (
           <p className="muted">
             {!priced ? '산 값을 아는 매도가 없어요.' : priced < c.sells && `판 거래 ${c.sells}건 중 산 값을 아는 ${priced}건만 계산했어요.`} 아직 들고 있는
             주식의 손익은 들어 있지 않아요.
           </p>
         )}
-        <dl className="keys">
-          {keys.map(([k, v]) => (
-            <div key={k}>
-              <dt>{k}</dt>
-              <dd>{v}</dd>
-            </div>
-          ))}
-        </dl>
-        <dl className="lines">
+        {lines.length > 0 && <dl className="lines">
           {lines.map(([k, name, v, t]) => (
             <div key={k}>
               <dt>{k}</dt>
@@ -298,10 +266,9 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
               </dd>
             </div>
           ))}
-        </dl>
+        </dl>}
         {findings.length > 0 && <ul className="findings">{findings}</ul>}
-        <Slot label="공유 카드 저장 버튼" width="12rem" ratio="4" />
-      </section>
+        </section>
 
       {/* 금액은 첫 카드에 있다. 여기는 흐름만 그리고, 선을 짚을 때만 그날의 금액을 보여 준다 */}
       <section className="hero" id="money" tabIndex={-1}>
@@ -433,7 +400,7 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
 
       <section>
         <Title ask="수수료랑 세금도 떼였지?" say="네, 나간 돈까지 다 적었어요." mood="oops">
-          비용 · 배당 · 환율
+          비용 · 배당
         </Title>
         <table>
           <tbody>
@@ -462,6 +429,48 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
             </li>
           ))}
         </ul>
+      </section>
+
+      {/* 얼마나 들고 있었고, 오를 때·내릴 때 더 샀나 */}
+      <section id="habits" tabIndex={-1}>
+        <Title ask="불타기 · 물타기 했어?" say="더 산 종목을 평균 단가와 견줘 봤어요." mood="star">
+          보유 기간 · 불타기 · 물타기
+        </Title>
+        <ul className="records">
+          {held.map(([k, r]) => (
+            <li key={k}>
+              <small>{k}</small>
+              <strong>{r?.sell.name ?? DASH}</strong>
+              <b>{days(r?.holdDays)}</b>
+              <small className="muted">{r ? `${r.sell.tradeDate}에 팖` : ''}</small>
+            </li>
+          ))}
+        </ul>
+        {adds.map(([k, sub, list]) => (
+          <div key={k} className="adds">
+            <h4>
+              {k} <small className="muted">{sub}</small>
+            </h4>
+            {list.length ? (
+              <ol>
+                {list.map((a) => (
+                  <li key={a.name}>
+                    <strong>{a.name}</strong>
+                    <span>
+                      {a.count}번 · 평균 단가보다 <span className={tone(a.gapPct)}>{signed(a.gapPct)}</span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="muted">없어요</p>
+            )}
+          </div>
+        ))}
+        <p className="muted">
+          오르고 내린 것은 시세가 아니라 그 종목을 그때까지 산 평균 단가와 견줬어요. 같은 날 나눠 산 것은 한 번으로 셌어요. 보유 기간은
+          {` ${label}`}에 판 주식 중 산 날을 아는 것만 봤어요.
+        </p>
       </section>
 
       {/* 한 해를 어떻게 보냈나 */}
@@ -650,7 +659,6 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
         </p>
       </details>
 
-      <Slot label="공유 카드 저장 버튼" width="12rem" ratio="4" />
     </article>
   )
 }

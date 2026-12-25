@@ -1,15 +1,16 @@
 import { type FormEvent, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { Brokers } from './Broker.tsx'
 import { parseFile } from './brokers/index.ts'
 import Chat, { type Entry } from './Chat.tsx'
 import Landing from './Landing.tsx'
+import { seed } from './mock.ts'
 import Method from './Method.tsx'
 import Report from './Report.tsx'
 import Result, { type Item } from './Result.tsx'
 import Slot from './Slot.tsx'
 import { buildReport, overlap, YEAR } from './report.ts'
-import { BROKERS } from './schema.ts'
-import Story, { Metal } from './Story.tsx'
-import { buildStory } from './story.ts'
+import { Highlight, Metal, Moments } from './Cards.tsx'
+import { buildCards } from './story.ts'
 import { buildAnswers } from './storyB.ts'
 import Totals from './Totals.tsx'
 import { buildTotals } from './totals.ts'
@@ -46,12 +47,13 @@ function Jump({ to }: { to: string[][] }) {
 export default function App() {
   const page = useSyncExternalStore(onHash, () => location.hash)
   const worker = useRef<Worker | null>(null)
-  const nextId = useRef(0)
+  const [first] = useState(seed) // 개발 화면의 ?mock=케이스. 배포에서는 빈 목록
+  const nextId = useRef(first.length)
   const password = useRef('')
-  const [items, setItems] = useState<Item[]>([])
+  const [items, setItems] = useState<Item[]>(first)
   const [tried, setTried] = useState(false)
   const [dragging, setDragging] = useState(false)
-  const [log, setLog] = useState<Entry[]>([]) // B안 대화에서 내가 한 일. 보고서를 보고 와도 남게 여기 둔다
+  const [log, setLog] = useState<Entry[]>(() => (first.length ? [{ ids: first.map((it) => it.id) }] : [])) // B안 대화에서 내가 한 일. 보고서를 보고 와도 남게 여기 둔다
   // 파일을 넣기 전의 첫 화면은 소개 페이지다
   const landing = items.length === 0
   useEffect(() => {
@@ -196,8 +198,8 @@ export default function App() {
     return r?.coverage.year === YEAR ? r : null
   }, [files])
   const totals = useMemo(() => buildTotals(files, `${YEAR}-01-01`, `${YEAR}-12-31`), [files])
-  // 연말결산 스토리도 같은 2026년 보고서로 만든다.
-  const story = useMemo(() => report && buildStory(report), [report])
+  // 장면 카드도 같은 2026년 보고서로 만든다.
+  const cards = useMemo(() => report && buildCards(report), [report])
   const answers = useMemo(() => report && buildAnswers(report), [report])
   const ready = report !== null
   const pending = items.some((it) => !it.result)
@@ -230,8 +232,13 @@ export default function App() {
       ]}
     />
   )
+  // 결과 페이지: 핵심 카드 → 장면 카드 → 자세한 보고서. A안은 보고서 단락 버튼을 보고서 바로 위에 둔다
   const sheet = report && (
     <>
+      <Highlight report={report} />
+      {cards!.length > 0 && <Moments cards={cards!} />}
+      <h2 className="sheet-title">자세한 보고서</h2>
+      {!B && jump}
       <Report report={report} unparsed={unparsed} />
       {totals.stocks.length > 0 && <Totals totals={totals} />}
     </>
@@ -266,14 +273,11 @@ export default function App() {
       />
     )
 
-  if (page === '#story' && story) return <Story slides={story} />
-
-  if (page === '#report' || page === '#story')
+  if (page === '#report')
     return (
       <main className="container night">
         <nav>
           <a href="#">← 파일 넣기</a>
-          {story && <a href="#story" className="foil-button">연말결산 보기</a>}
           <Method />
         </nav>
         {!ready && (
@@ -285,7 +289,6 @@ export default function App() {
             </a>
           </article>
         )}
-        {jump}
         {sheet}
       </main>
     )
@@ -308,7 +311,7 @@ export default function App() {
           {picker}
           <strong>{dragging ? '여기에 놓으세요' : '거래내역서 더 넣기'}</strong>
           <span className="muted">눌러서 고르거나 끌어다 놓으세요. 여러 개도 돼요.</span>
-          <span className="muted">{BROKERS} PDF · {YEAR}년 결산이에요. 2025년에 산 주식을 팔았다면 2025년 내역서도 같이 넣어 주세요</span>
+          <span className="muted"><Brokers /> PDF · {YEAR}년 결산이에요. 2025년에 산 주식을 팔았다면 2025년 내역서도 같이 넣어 주세요</span>
         </label>
 
         {locked && (

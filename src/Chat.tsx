@@ -1,5 +1,6 @@
 // B안: 소개부터 결과까지 대화 한 화면. AI는 없다. 정해진 질문을 누르면 정해진 답이 나오고, 아래 입력창은 파일과 비밀번호만 받는다.
 import { type FormEvent, type ReactNode, useEffect, useRef } from 'react'
+import { Brokers, Papers } from './Broker.tsx'
 import Candle from './Candle.tsx'
 import { tone } from './format.ts'
 import Method from './Method.tsx'
@@ -36,20 +37,7 @@ const faq = (warm: () => Promise<boolean>): { ask: string; mood: Mood; answer: R
     answer: (
       <>
         <p>증권사에서 이 이름의 PDF를 받아 주세요.</p>
-        <dl>
-          <div>
-            <dt>토스증권</dt>
-            <dd>거래내역서 (달러)</dd>
-          </div>
-          <div>
-            <dt>키움증권</dt>
-            <dd>잔고 및 거래 명세서</dd>
-          </div>
-          <div>
-            <dt>메리츠증권</dt>
-            <dd>거래내역 증명서 (국문)</dd>
-          </div>
-        </dl>
+        <Papers />
         <p>{SOON}은 준비 중이에요.</p>
         <p>
           지금은 해외주식 거래를 읽어요. {YEAR - 1}년에 산 주식을 올해 팔았다면 {YEAR - 1}년 내역서도 같이 넣어 주세요. 여러 개를 한꺼번에
@@ -288,7 +276,9 @@ export default function Chat({
             <span>{dragging ? '여기에 놓으세요' : items.length ? '거래내역서 더 넣기' : '거래내역서 PDF 넣기'}</span>
           </label>
         )}
-        <small>토스증권 · 키움증권 · 메리츠증권 PDF. 파일은 내 브라우저 안에서만 읽어요.</small>
+        <small>
+          <Brokers /> PDF. 파일은 내 브라우저 안에서만 읽어요.
+        </small>
       </div>
     </main>
   )

@@ -1,9 +1,9 @@
-// 보고서 → 연말결산 스토리 장면. 순수 함수만 둔다. 보여 줄 값이 없는 장면은 뺀다.
+// 보고서 → 장면 카드. 결과 페이지의 장면 카드(buildCards)와 B안 답(storyB.ts)이 쓴다. 순수 함수만 둔다. 보여 줄 값이 없는 장면은 뺀다.
 import { money } from './format.ts'
 import { type Report, typeName } from './report.ts'
 
 export type Slide = {
-  id: 'cover' | 'return' | 'best' | 'hold' | 'win' | 'reentry' | 'type'
+  id: 'cover' | 'return' | 'best' | 'hold' | 'win' | 'reentry' | 'type' | 'quick' | 'pyramid' | 'dip' | 'topBuy' | 'topSell'
   kicker: string
   big: string // 다 센 뒤의 글자
   count?: { to: number; fmt: (n: number) => string } // 있으면 0에서 to까지 세어 올린다. fmt(to) === big
@@ -28,8 +28,8 @@ export function buildStory({ coverage: c, metrics: x, axes, type }: Report): Sli
     },
   ]
 
-  // 통화가 둘 이상이면 원화로 환산한 값이 있을 때만 하나로 보여 준다.
-  const r = x.realized.length === 1 ? x.realized[0] : x.realizedKrw && { currency: 'KRW', ...x.realizedKrw }
+  // 금액은 달러로만 보여 준다.
+  const r = x.realized.find((r) => r.currency === 'USD')
   if (r && r.cost > 0)
     slides.push({
       id: 'return',
@@ -82,4 +82,25 @@ export function buildStory({ coverage: c, metrics: x, axes, type }: Report): Sli
     card: axes.map((a) => [a.axis, a.label ? `${a.label} · ${a.value}` : '아직 몰라요']),
   })
   return slides
+}
+
+// 결과 페이지의 장면 카드: 표지·유형(핵심 카드에 있음)을 빼고, 보유 기간·불타기·물타기·많이 산·판 종목을 더한다.
+export function buildCards(report: Report): Slide[] {
+  const x = report.metrics
+  const cards = buildStory(report).filter((s) => s.id !== 'cover' && s.id !== 'type')
+  const at = cards.findIndex((s) => s.id === 'win')
+  const extra: Slide[] = []
+  if (x.shortest?.holdDays !== undefined)
+    extra.push({ id: 'quick', kicker: '가장 빨리 판 주식', ...counted(x.shortest.holdDays, round('일')), sub: x.shortest.sell.name })
+  // 보유 기간 카드끼리 붙여 둔다
+  cards.splice(at < 0 ? cards.length : at, 0, ...extra)
+  const add = (id: 'pyramid' | 'dip', kicker: string, a: Report['metrics']['dips'][number] | undefined, how: string) =>
+    a && cards.push({ id, kicker, big: a.name, sub: `평균 단가보다 ${signed(a.gapPct)} ${how} ${a.count}번 더 샀어요` })
+  add('pyramid', 'BEST 불타기', x.pyramids[0], '비싸게')
+  add('dip', 'BEST 물타기', x.dips[0], '싸게')
+  const top = (id: 'topBuy' | 'topSell', kicker: string, t: Report['metrics']['usd']['topBuy']) =>
+    t && cards.push({ id, kicker, big: t.name, sub: `${money(t.amount, 'USD')} · ${t.count}번` })
+  top('topBuy', '가장 많이 산 종목', x.usd.topBuy)
+  top('topSell', '가장 많이 판 종목', x.usd.topSell)
+  return cards
 }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { buildReport } from '../src/report.ts'
 import type { Trade } from '../src/schema.ts'
-import { buildStory } from '../src/story.ts'
+import { buildCards, buildStory } from '../src/story.ts'
 import { buildAnswers } from '../src/storyB.ts'
 
 let n = 0
@@ -91,4 +91,27 @@ test('통화가 섞이면 가장 많이 번 종목 장면을 뺀다', () => {
     won(t('2026-02-04', 'SELL', 1, 150000, '원화주식')),
   ])
   assert.ok(!s.some((x) => x.id === 'best'))
+})
+
+test('장면 카드: 표지·유형을 빼고 빨리 판 주식 · 불타기 · 물타기 · 많이 산·판 종목을 더한다', () => {
+  const r = buildReport(
+    [
+      [
+        t('2026-01-05', 'BUY', 10, 1000),
+        t('2026-01-06', 'BUY', 10, 1200), // 평균 100보다 비싸게 (불타기)
+        t('2026-01-07', 'BUY', 10, 900), // 평균 110보다 싸게 (물타기)
+        t('2026-02-04', 'SELL', 30, 3600),
+      ],
+    ],
+    { year: 2026 },
+  )!
+  const ids = buildCards(r).map((s) => s.id)
+  assert.ok(!ids.includes('cover') && !ids.includes('type'))
+  assert.deepEqual(
+    ids.filter((id) => ['quick', 'pyramid', 'dip', 'topBuy', 'topSell'].includes(id)),
+    ['quick', 'pyramid', 'dip', 'topBuy', 'topSell'],
+  )
+  const dip = buildCards(r).find((s) => s.id === 'dip')!
+  assert.equal(dip.big, '가상주식')
+  assert.match(dip.sub, /싸게 1번 더 샀어요/)
 })

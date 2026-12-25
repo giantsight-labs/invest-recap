@@ -1,12 +1,13 @@
 // 파일을 넣기 전의 첫 화면: 무엇인지 → 어떻게 쓰는지 → 왜 안전한지. 안전 문구는 코드와 CSP(vercel.json)로 지켜지는 것만 적는다.
 import { type ReactNode, useEffect, useState } from 'react'
+import { Brokers, Papers } from './Broker.tsx'
 import { type Shape, still } from './metal.ts'
 import Method from './Method.tsx'
 import { YEAR } from './report.ts'
 import { DevTools, Offline, Promises } from './Safe.tsx'
 import { SOON } from './schema.ts'
 import Slot from './Slot.tsx'
-import { Metal } from './Story.tsx'
+import { Metal } from './Cards.tsx'
 import './landing.css'
 
 const SHAPES: Shape[] = ['rise', 'star', 'hourglass', 'ring', 'band']
@@ -16,12 +17,6 @@ const EXAMPLE = [
   ['가장 오래 들고 있는 주식', '279일'],
   ['이긴 비율', '62%'],
   ['올해의 투자 유형', '하락 매수 투자자'],
-]
-
-const PAPERS = [
-  ['토스증권', '거래내역서 (달러)'],
-  ['키움증권', '잔고 및 거래 명세서'],
-  ['메리츠증권', '거래내역 증명서 (국문)'],
 ]
 
 function Hero() {
@@ -65,7 +60,9 @@ export default function Landing({
           </h1>
           <p>증권사 거래내역서를 넣으면 올해의 투자 결산을 만들어요. 파일은 서버로 보내지 않고 내 브라우저 안에서만 읽어요.</p>
           {cta}
-          <small>토스증권 · 키움증권 · 메리츠증권 PDF · 가입 없음 · 업로드 없음</small>
+          <small>
+            <Brokers /> PDF · 가입 없음 · 업로드 없음
+          </small>
         </div>
       </section>
 
@@ -96,14 +93,7 @@ export default function Landing({
         <ol>
           <li>
             <h3>증권사에서 PDF를 받아요</h3>
-            <dl>
-              {PAPERS.map(([k, v]) => (
-                <div key={k}>
-                  <dt>{k}</dt>
-                  <dd>{v}</dd>
-                </div>
-              ))}
-            </dl>
+            <Papers />
             <p>{SOON}은 준비 중이에요.</p>
             <p>
               지금은 해외주식 거래를 읽어요. {YEAR - 1}년에 산 주식을 올해 팔았다면 {YEAR - 1}년 내역서도 함께 준비해 주세요.
