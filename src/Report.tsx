@@ -5,7 +5,6 @@ import { DASH, money, tone } from './format.ts'
 import Method from './Method.tsx'
 import { type AddStock, type Close, type OpenLot, type Perf, type Report as R, RULES, SCALES, typeName } from './report.ts'
 import Slot from './Slot.tsx'
-import Title from './Title.tsx'
 
 const days = (n?: number) => (n === undefined ? DASH : `${Math.round(n)}일`)
 const ratio = (n?: number) => (n === undefined ? DASH : `${(n * 100).toFixed(1)}%`) // 0~1 비율
@@ -51,7 +50,7 @@ function Head({ cols }: { cols: string[] }) {
 function PerfTable({ head, rows }: { head: string; rows: [string, number, Perf][] }) {
   return (
     <table>
-      <Head cols={[head, '판 횟수', '이긴 비율', '수익률']} />
+      <Head cols={[head, '판 횟수', '익절 비율', '수익률']} />
       <tbody>
         {rows.map(([label, n, p]) => (
           <tr key={label}>
@@ -83,7 +82,7 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
   const { coverage: c, metrics: x, axes, type } = report
   const meaning = type ? MEANING[type.label!] : `사고판 횟수가 ${RULES.minDeals}번 이상이면 알려 드려요`
   const max = Math.max(1, ...x.byMonth.map((b) => b.buys + b.sells))
-  const priced = x.cuts + x.wins + x.flats
+  const priced = x.priced
 
   // 차트 위에 포인터를 올리면 그날까지의 누적 금액을 보여 준다
   const [hover, setHover] = useState<Point & { currency: string }>()
@@ -168,8 +167,8 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
   const trade = (r?: Close | OpenLot) => (r ? ('sell' in r ? r.sell : r.buy) : undefined)
 
   const numbers: [string, string][] = [
-    ['수익 낸 매도 · 손실 낸 매도의 평균 수익률', `${signed(x.avgWinPct)} · ${signed(x.avgCutPct)}`],
-    ['수익 · 손실 · 본전 매도', `${x.wins}건 · ${x.cuts}건 · ${x.flats}건 (±${RULES.flatPct}% 이내는 본전)`],
+    ['평균 익절 수익률 · 평균 손절 손실률', `${signed(x.avgWinPct)} · ${signed(x.avgCutPct)}`],
+    ['익절 · 손절 · 본전 횟수', `${x.wins}번 · ${x.cuts}번 · ${x.flats}번 (±${RULES.flatPct}% 이내는 본전)`],
     ['손실 매도 보유 기간 ÷ 수익 매도 보유 기간', x.waitRatio === undefined ? DASH : x.waitRatio === Infinity ? '수익 매도는 모두 당일' : `${x.waitRatio.toFixed(2)}배`],
     ['추가로 살 때 평균 단가보다 싸게 산 비율', ratio(x.addDownRatio)],
     [
@@ -203,7 +202,7 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
   const findings = [
     enough && (
       <li key="win">
-        {x.wins + x.cuts}번 중 {x.wins}번 이겼어요. 이길 때 평균 <span className={tone(x.avgWinPct)}>{signed(x.avgWinPct)}</span>, 질 때 평균{' '}
+        {x.wins + x.cuts}번 중 {x.wins}번 익절했어요. 익절은 평균 <span className={tone(x.avgWinPct)}>{signed(x.avgWinPct)}</span>, 손절은 평균{' '}
         <span className={tone(x.avgCutPct)}>{signed(x.avgCutPct)}</span>였어요.
       </li>
     ),
@@ -242,9 +241,9 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
   return (
     <article className="report">
       <section className="summary">
-        <Title ask="그래서 얼마 벌었어?" say={`${label}에 판 주식으로 이만큼 벌었어요.`} mood={one && one.pnl < 0 ? 'cry' : 'happy'}>
-          판 주식으로 번 돈
-        </Title>
+        <h3>
+          총 실현 손익
+        </h3>
         <p className="big">
           {x.realized.length
             ? x.realized.map((r) => (
@@ -269,9 +268,9 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
 
       {/* 금액은 첫 카드에 있다. 여기는 흐름만 그리고, 선을 짚을 때만 그날의 금액을 보여 준다 */}
       <section className="hero" id="money" tabIndex={-1}>
-        <Title ask="번 돈은 어떻게 쌓였어?" say={priced >= 2 ? '판 날마다 번 돈을 더해 봤어요.' : '아직 그릴 만큼 판 거래가 없어요.'}>
+        <h3>
           번 돈의 흐름
-        </Title>
+        </h3>
         {priced >= 2 && (
           <p className="muted">
             {hover ? (
@@ -306,9 +305,9 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
 
       {/* 공유하고 싶은 것: 나는 어떤 투자자인가 */}
       <section id="traits" tabIndex={-1}>
-        <Title ask="나 어떤 투자자야?" say="사고파는 습관 다섯 가지로 봤어요." mood="star">
+        <h3>
           나는 어떤 투자자일까?
-        </Title>
+        </h3>
         <p className="type-name">{typeName(type)}</p>
         <p>{meaning}</p>
         {type && <p className="muted">{type.sample}의 기록으로 정했어요</p>}
@@ -367,9 +366,9 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
       {/* 번 돈의 근거: 어느 종목에서, 비용은 얼마 */}
       {x.byStock.length > 0 && (
         <section id="stocks" tabIndex={-1}>
-          <Title ask="종목별로는 어땠어?" say="효자부터 아픈 손가락까지 줄 세워 봤어요.">
+          <h3>
             종목별 손익
-          </Title>
+          </h3>
           {many && !allStocks ? (
             <>
               <ul className="stocks">{x.byStock.slice(0, TOP / 2).map(stockRow)}</ul>
@@ -391,9 +390,9 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
       )}
 
       <section>
-        <Title ask="수수료랑 세금도 떼였지?" say="네, 나간 돈까지 다 적었어요." mood="oops">
+        <h3>
           비용 · 배당
-        </Title>
+        </h3>
         <table>
           <tbody>
             {results.map(([k, v, t]) => (
@@ -407,9 +406,9 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
       </section>
 
       <section>
-        <Title ask="기억에 남는 거래는?" say="올해의 장면만 골라 봤어요." mood="star">
+        <h3>
           기억에 남는 거래
-        </Title>
+        </h3>
         <ul className="records">
           {records.map(([k, r, v, t], i) => (
             <li key={k}>
@@ -428,9 +427,9 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
 
       {/* 얼마나 들고 있었고, 오를 때·내릴 때 더 샀나 */}
       <section id="habits" tabIndex={-1}>
-        <Title ask="불타기 · 물타기 했어?" say="더 산 종목을 평균 단가와 견줘 봤어요." mood="star">
+        <h3>
           보유 기간 · 불타기 · 물타기
-        </Title>
+        </h3>
         <ul className="records">
           {held.map(([k, r]) => (
             <li key={k}>
@@ -471,9 +470,9 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
       {/* 한 해를 어떻게 보냈나 */}
       {x.byMonth.length > 1 && (
         <section>
-          <Title ask="언제 제일 바빴어?" say={x.busiest ? `${Number(x.busiest.month.slice(5))}월에 제일 많이 사고팔았어요.` : '달마다 이만큼 사고팔았어요.'}>
+          <h3>
             {label}의 리듬
-          </Title>
+          </h3>
           <p className="muted">모두 {x.tradingDays}일 거래했어요. 막대는 달마다 사고판 횟수, 진한 칸은 판 횟수예요.</p>
           <ol className="months" style={{ gridTemplateColumns: `repeat(${x.byMonth.length}, minmax(1.25rem, 1fr))` }}>
             {x.byMonth.map((b) => (
@@ -493,9 +492,9 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
 
       {bought.length > 0 && (
         <section id="bought" tabIndex={-1}>
-          <Title ask="나 뭐 샀어?" say="산 종목을 이렇게 나눠 봤어요.">
+          <h3>
             무엇을 샀나
-          </Title>
+          </h3>
           <table>
             <tbody>
               {bought.map(([k, v, names]) => (
@@ -518,7 +517,6 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
         </section>
       )}
 
-      <Title ask="더 자세한 건 없어?" say="숫자 좋아하시는군요. 펼쳐 보세요." mood="star" />
       <details>
         <summary>더 자세한 숫자</summary>
 
@@ -581,7 +579,7 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
             <h4>분기별 변화</h4>
             <div className="scroll">
               <table>
-                <Head cols={['분기', '매매', '보통 보유 기간', '이긴 비율', '수익률']} />
+                <Head cols={['분기', '매매', '보통 보유 기간', '익절 비율', '수익률']} />
                 <tbody>
                   {x.byQuarter.map((q) => (
                     <tr key={q.quarter}>

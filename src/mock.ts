@@ -92,6 +92,27 @@ const sellAt = (k: number): Row[] => ROWS.map(([d, s, n, q, p, f]): Row => [d, s
 const base = (file: string, year = 2026, rows: Row[] = sellAt(1.15)) =>
   rows.map(([md, side, k, qty, price, fx], i) => usd(file, i, year, [md, side, STOCKS[k][0], STOCKS[k][1], qty, price, fx]))
 
+// 달러 배당 두 번. 세금 15%를 떼고 받은 금액이라 검산이 맞는다.
+const dividends = (file: string): Trade[] =>
+  ([['06-20', 'C', 9.75], ['12-18', 'C', 12.4]] as const).map(([md, k, gross], i) => ({
+    id: `${file}#2-${i}`,
+    tradeDate: `2026-${md}`,
+    broker: 'TOSS',
+    accountMasked: ACCOUNT,
+    ticker: STOCKS[k][1],
+    name: STOCKS[k][0],
+    side: 'DIVIDEND',
+    qty: 0,
+    price: 0,
+    currency: 'USD',
+    grossAmount: gross,
+    fee: 0,
+    tax: r2(gross * 0.15),
+    netAmount: r2(gross - r2(gross * 0.15)),
+    fxRate: 1400,
+    source: { file, page: 2, row: i },
+  }))
+
 // 원화 거래 (키움). 금액은 모두 정수라 검산이 맞는다.
 function krw(): Trade[] {
   const rows: [string, 'B' | 'S', number, number][] = [
@@ -150,8 +171,8 @@ const other = (name: string, result: (i: number) => NonNullable<Item['result']>,
 }
 
 export const CASES: Record<string, () => Item[]> = {
-  // 정상(이익): 토스 2026년 한 파일, 판 가격을 15% 높임
-  ok: () => [pdf('토스증권-2026.pdf', base('토스증권-2026.pdf', 2026, sellAt(1.15)))],
+  // 정상(이익): 토스 2026년 한 파일, 판 가격을 15% 높임. 배당도 두 번 받음
+  ok: () => [pdf('토스증권-2026.pdf', [...base('토스증권-2026.pdf', 2026, sellAt(1.15)), ...dividends('토스증권-2026.pdf')])],
   // 손실: 판 가격을 25% 낮춤
   loss: () => [pdf('토스증권-2026.pdf', base('토스증권-2026.pdf', 2026, sellAt(0.75)))],
   // 해외와 국내를 모두 거래함: 결산을 나눠 본다

@@ -1,9 +1,8 @@
-// 결과 페이지의 카드: 핵심 카드(유형 카드 + 숫자 8개, 공유)와 장면 카드(그림 하나 + 숫자 하나). 무엇을 보여 줄지는 story.ts가 정한다.
-import { type CSSProperties, type PointerEvent, useEffect, useRef, useState } from 'react'
+// 결과 화면에서 함께 쓰는 조각: 액체 금속 그림, 유형 카드, 결과 리포트의 핵심 카드(유형 카드 + 숫자 8개, 공유).
+import { type PointerEvent, useEffect, useRef, useState } from 'react'
 import { DASH, money } from './format.ts'
 import { FOIL, METAL, paint, type Shape, SHAPES, still } from './metal.ts'
 import { MARKET, type Report, typeName } from './report.ts'
-import type { Slide } from './story.ts'
 import './story.css'
 
 const MORPH = 900 // 다음 모양으로 녹아 가는 시간(ms)
@@ -39,37 +38,8 @@ export function Metal({ shape }: { shape?: Shape }) {
   return <div ref={host} className="metal" aria-hidden="true" />
 }
 
-// 숫자는 크게, 단위는 작게
-function Num({ text }: { text: string }) {
-  const [, n, unit] = text.match(/^([-+\d.]+)(\D*)$/) ?? ['', text, '']
-  return (
-    <>
-      {n}
-      {unit && <small>{unit}</small>}
-    </>
-  )
-}
-
-// run이 켜지면 0에서 to까지 세어 올린다
-function Count({ to, fmt, run }: NonNullable<Slide['count']> & { run: boolean }) {
-  const [n, setN] = useState(() => (still() ? to : 0))
-  useEffect(() => {
-    if (!run || still()) return
-    let raf = 0
-    const start = performance.now()
-    const tick = (now: number) => {
-      const p = Math.min(1, Math.max(0, (now - start) / 1400))
-      setN(p < 1 ? to * (1 - (1 - p) ** 4) : to)
-      if (p < 1) raf = requestAnimationFrame(tick)
-    }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }, [to, run])
-  return <Num text={fmt(n)} />
-}
-
 // 유형 카드: 포인터를 따라 기울고, 누르면 뒤집혀 근거가 보인다
-function TypeCard({ label, name, rows }: { label: string; name: string; rows: [string, string][] }) {
+export function TypeCard({ label, name, rows }: { label: string; name: string; rows: [string, string][] }) {
   const card = useRef<HTMLButtonElement>(null)
   const foil = useRef<HTMLSpanElement>(null)
   const pointer = useRef([0, 0])
@@ -169,8 +139,8 @@ export function Highlight({ report }: { report: Report }) {
     ['총 매도금액', money(x.amount.sell, x.currency)],
     ['가장 많이 거래한 종목', most ? `${most.name} · ${most.trades}번` : DASH],
     ['평균 보유기간', x.holdMean === undefined ? DASH : `${Math.round(x.holdMean)}일`],
-    ['싸게 사서 비싸게 판 횟수', `${x.wins}번`],
-    ['비싸게 사서 싸게 판 횟수', `${x.cuts}번`],
+    ['익절 횟수', `${x.wins}번`],
+    ['손절 횟수', `${x.cuts}번`],
   ]
   const rows = axes.map((a): [string, string] => [a.axis, a.label ? `${a.label}${a.value ? ` · ${a.value}` : ''}` : '아직 몰라요'])
 
@@ -227,86 +197,5 @@ export function Highlight({ report }: { report: Report }) {
         {said || '이미지와 글은 이 기기에서 만들어요. 본전(±1%)인 매도는 횟수에서 뺐어요.'}
       </p>
     </article>
-  )
-}
-
-// 장면 카드의 그림. 손실이 난 해에는 방울이 가라앉는다.
-const SHAPE: Record<Slide['id'], Shape> = {
-  cover: 'orb',
-  type: 'orb',
-  return: 'rise',
-  best: 'star',
-  hold: 'hourglass',
-  quick: 'band',
-  win: 'ring',
-  reentry: 'band',
-  pyramid: 'rise',
-  dip: 'sink',
-  topBuy: 'ring',
-  topSell: 'orb',
-}
-const shapeOf = (s: Slide) => (s.id === 'return' && s.count!.to < 0 ? 'sink' : SHAPE[s.id])
-
-// 화면에 반쯤 들어오면 한 번 켜진다. 금속 그림(WebGL)도 이때 올려 한꺼번에 많이 뜨지 않게 한다.
-function Moment({ s }: { s: Slide }) {
-  const ref = useRef<HTMLLIElement>(null)
-  const [seen, setSeen] = useState(false)
-  useEffect(() => {
-    const io = new IntersectionObserver(
-      ([e]) => {
-        if (!e.isIntersecting) return
-        setSeen(true)
-        io.disconnect()
-      },
-      { threshold: 0.5 },
-    )
-    io.observe(ref.current!)
-    return () => io.disconnect()
-  }, [])
-  return (
-    <li ref={ref} className="moment" data-seen={seen || undefined}>
-      {/* ponytail: 카드마다 WebGL 하나. 브라우저 한도(보통 16개)에 닿을 만큼 카드가 늘면 그림 하나를 돌려 쓴다 */}
-      {seen && <Metal shape={shapeOf(s)} />}
-      <p className="kicker">{s.kicker}</p>
-      <p className="big" data-text={!s.count || undefined} style={{ '--len': s.big.length } as CSSProperties}>
-        {s.count ? (
-          <>
-            <span aria-hidden="true">
-              <Count {...s.count} run={seen} />
-            </span>
-            <span className="unseen">{s.big}</span>
-          </>
-        ) : (
-          s.big
-        )}
-      </p>
-      <p className="sub">{s.sub}</p>
-    </li>
-  )
-}
-
-// 2. 장면 카드: 가로로 넘겨 본다
-export function Moments({ cards }: { cards: Slide[] }) {
-  const row = useRef<HTMLOListElement>(null)
-  const go = (dir: 1 | -1) => row.current?.scrollBy({ left: dir * row.current.clientWidth * 0.8, behavior: still() ? 'instant' : 'smooth' })
-  return (
-    <section className="moments" aria-labelledby="moments-title">
-      <header>
-        <h2 id="moments-title">올해의 장면</h2>
-        <div>
-          <button type="button" className="secondary" aria-label="이전 카드" onClick={() => go(-1)}>
-            ‹
-          </button>
-          <button type="button" className="secondary" aria-label="다음 카드" onClick={() => go(1)}>
-            ›
-          </button>
-        </div>
-      </header>
-      <ol ref={row}>
-        {cards.map((s) => (
-          <Moment key={s.id} s={s} />
-        ))}
-      </ol>
-    </section>
   )
 }
