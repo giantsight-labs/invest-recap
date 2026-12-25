@@ -1,5 +1,5 @@
 // 결과 화면 (#story). 결과를 하나씩 넘겨 보고, 끝나면 결과 리포트(#report)로 간다. 무엇을 보여 줄지는 funnel.ts가 정한다.
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Metal, TypeCard } from './Cards.tsx'
 import type { Row, Step } from './funnel.ts'
 import { Logo } from './Logo.tsx'
@@ -20,7 +20,7 @@ function Cell({ row }: { row: Row }) {
   )
 }
 
-export default function Funnel({ steps, year }: { steps: Step[]; year: number }) {
+export default function Funnel({ steps, year, switcher }: { steps: Step[]; year: number; switcher: ReactNode }) {
   const [at, setAt] = useState(0)
   const s = steps[at]
   const last = at === steps.length - 1
@@ -39,6 +39,7 @@ export default function Funnel({ steps, year }: { steps: Step[]; year: number })
           {at + 1} / {steps.length}
         </span>
       </nav>
+      {switcher}
       <progress value={at + 1} max={steps.length} aria-label="진행" />
 
       {/* 그림은 화면이 바뀌어도 그대로 두어 앞 모양이 다음 모양으로 녹아 간다. 유형 화면만 금속 카드다 */}

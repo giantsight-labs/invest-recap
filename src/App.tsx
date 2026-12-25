@@ -10,7 +10,8 @@ import Method from './Method.tsx'
 import Report from './Report.tsx'
 import Result, { type Item } from './Result.tsx'
 import Slot from './Slot.tsx'
-import { buildReport, overlap, YEAR } from './report.ts'
+import { buildReport, MARKET, overlap, splitMarkets, YEAR } from './report.ts'
+import type { Currency } from './schema.ts'
 import { Highlight, Metal } from './Cards.tsx'
 import { Logos } from './Logo.tsx'
 import Totals from './Totals.tsx'
@@ -55,6 +56,7 @@ export default function App() {
   const [dragging, setDragging] = useState(false)
   // 지금 읽는 파일의 id. 있는 동안 기다리는 화면을 보여 준다
   const [batch, setBatch] = useState<number[] | null>(null)
+  const [picked, setPicked] = useState<Currency>()
   // 파일을 넣기 전의 첫 화면은 소개 페이지다
   const landing = items.length === 0
   const loading = batch !== null
@@ -183,18 +185,18 @@ export default function App() {
     setItems([])
     setTried(false)
     setBatch(null)
+    setPicked(undefined)
   }
 
   const locked = items.some((it) => it.result?.kind === 'need-password')
   // 파기(setItems([]))하면 보고서도 함께 사라진다.
   const files = useMemo(() => items.flatMap((it) => (it.parsed ? [it.parsed.trades] : [])), [items])
   const trades = useMemo(() => files.flat(), [files])
-  // 2026년 매매가 없으면 buildReport가 전체 기간으로 돌아가므로 보고서를 만들지 않는다.
-  const report = useMemo(() => {
-    const r = buildReport(files, { year: YEAR })
-    return r?.coverage.year === YEAR ? r : null
-  }, [files])
-  const totals = useMemo(() => buildTotals(files, `${YEAR}-01-01`, `${YEAR}-12-31`), [files])
+  // 해외와 국내를 모두 거래했으면 고른 쪽만 결산한다. 고른 쪽이 없어지면(파일 빼기) 남은 쪽을 보여 준다.
+  const markets = useMemo(() => splitMarkets(files, YEAR), [files])
+  const market = markets.find((m) => m.currency === picked) ?? markets[0]
+  const report = useMemo(() => (market ? buildReport(market.files, { year: YEAR }) : null), [market])
+  const totals = useMemo(() => buildTotals(market ? market.files : [], `${YEAR}-01-01`, `${YEAR}-12-31`), [market])
   // 하나씩 넘겨 보는 결과 화면도 같은 2026년 보고서로 만든다.
   const funnel = useMemo(() => report && buildFunnel(report), [report])
   const ready = report !== null
@@ -217,20 +219,30 @@ export default function App() {
     />
   )
 
+  const switcher = markets.length > 1 && (
+    <div className="markets" role="group" aria-label="결산할 시장">
+      {markets.map((m) => (
+        <button key={m.currency} type="button" aria-pressed={m === market} onClick={() => setPicked(m.currency)}>
+          {MARKET[m.currency]}
+        </button>
+      ))}
+    </div>
+  )
+
   const jump = report && (
     <Jump
       to={[
         ['money', '실현 손익'],
         ['traits', '성향'],
         ...(report.metrics.byStock.length ? ([['stocks', '종목']] as [string, string][]) : []),
-        ...(report.metrics.buys && !report.metrics.mixed ? ([['bought', '산 것']] as [string, string][]) : []),
+        ...(report.metrics.buys ? ([['bought', '산 것']] as [string, string][]) : []),
         ...(totals.stocks.length ? ([['totals', '통합 합계']] as [string, string][]) : []),
       ]}
     />
   )
   // 결과 리포트: 핵심 카드 → 하나씩 본 결과 모음 → 세부 분석. 단락 버튼은 세부 분석 바로 위에 둔다
   const sheet = report && (
-    <Logos trades={trades}>
+    <Logos key={market.currency} trades={trades}>
       <Highlight report={report} />
       <Recap steps={funnel!} />
       <h2 className="sheet-title">세부 분석</h2>
@@ -254,7 +266,7 @@ export default function App() {
   if (page === '#story' && funnel)
     return (
       <Logos trades={trades}>
-        <Funnel steps={funnel} year={YEAR} />
+        <Funnel key={market.currency} steps={funnel} year={YEAR} switcher={switcher} />
       </Logos>
     )
 
@@ -275,6 +287,7 @@ export default function App() {
             </a>
           </article>
         )}
+        {switcher}
         {sheet}
       </main>
     )

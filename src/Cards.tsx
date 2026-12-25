@@ -2,7 +2,7 @@
 import { type PointerEvent, useEffect, useRef, useState } from 'react'
 import { DASH, money } from './format.ts'
 import { FOIL, METAL, paint, type Shape, SHAPES, still } from './metal.ts'
-import { type Report, typeName } from './report.ts'
+import { MARKET, type Report, typeName } from './report.ts'
 import './story.css'
 
 const MORPH = 900 // 다음 모양으로 녹아 가는 시간(ms)
@@ -130,13 +130,13 @@ async function draw(title: string, type: string, nums: [string, string][]): Prom
 export function Highlight({ report }: { report: Report }) {
   const { coverage: c, metrics: x, axes, type } = report
   const [said, setSaid] = useState('')
-  const title = `${c.year ?? ''}년 내 투자 결산`
+  const title = `${c.year ?? ''}년 내 ${MARKET[x.currency]} 결산`
   const most = x.mostTraded[0]
   const nums: [string, string][] = [
     ['매수 횟수', `${x.buys}번`],
     ['매도 횟수', `${x.sells}번`],
-    ['총 매수금액', money(x.usd.buy, 'USD')],
-    ['총 매도금액', money(x.usd.sell, 'USD')],
+    ['총 매수금액', money(x.amount.buy, x.currency)],
+    ['총 매도금액', money(x.amount.sell, x.currency)],
     ['가장 많이 거래한 종목', most ? `${most.name} · ${most.trades}번` : DASH],
     ['평균 보유기간', x.holdMean === undefined ? DASH : `${Math.round(x.holdMean)}일`],
     ['익절 횟수', `${x.wins}번`],
@@ -161,7 +161,7 @@ export function Highlight({ report }: { report: Report }) {
       setSaid('이미지를 복사했어요. 붙여 넣으면 돼요.')
     } catch {
       // 클립보드에 이미지를 못 넣는 브라우저는 파일로 저장한다
-      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await image), download: `투자-연말결산-${c.year}.png` })
+      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await image), download: `투자-연말결산-${c.year}-${MARKET[x.currency]}.png` })
       a.click()
       setTimeout(() => URL.revokeObjectURL(a.href), 1000)
       setSaid('이미지를 파일로 저장했어요.')
@@ -194,7 +194,7 @@ export function Highlight({ report }: { report: Report }) {
         </button>
       </div>
       <p className="muted" role="status">
-        {said || '이미지와 글은 이 기기에서 만들어요. 금액은 달러 거래만 더했고, 본전(±1%)인 매도는 횟수에서 뺐어요.'}
+        {said || '이미지와 글은 이 기기에서 만들어요. 본전(±1%)인 매도는 횟수에서 뺐어요.'}
       </p>
     </article>
   )

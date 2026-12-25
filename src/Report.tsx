@@ -95,8 +95,7 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
       undefined,
     ]),
     ...x.dividends.map((d): [string, string, string | undefined] => [`받은 배당금 (${d.currency})`, money(d.net, d.currency), undefined]),
-    // 통화가 섞이면 통화 구분 없이 더한 금액·비중은 뺀다 (x.mixed).
-    ...(x.mixed ? [] : ([['거래 금액 중 비용', `${(x.feeRatio * 100).toFixed(2)}%`, undefined]] as [string, string, undefined][])),
+    ['거래 금액 중 비용', `${(x.feeRatio * 100).toFixed(2)}%`, undefined],
   ]
 
   // 종목 줄을 누르면 매도 내역이 펼쳐진다
@@ -176,20 +175,20 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
       '다 판 뒤 다시 산 횟수',
       x.reentries ? `${x.reentries}회 · 보통 ${days(x.reentryGap)} 뒤 · 판 값보다 ${signed(x.reentryDiffPct)}에 다시 삼` : '0회',
     ],
-    ...(x.mixed ? [] : ([['산 금액 중 아직 들고 있는 비율', ratio(x.heldRatio)]] as [string, string][])),
+    ['산 금액 중 아직 들고 있는 비율', ratio(x.heldRatio)],
     ['아직 들고 있는 주식의 보통 보유 기간', days(x.openMedian)],
-    ...(x.mixed ? [] : ([['상위 3종목에 쓴 돈의 비중', ratio(x.top3Share)]] as [string, string][])),
+    ['상위 3종목에 쓴 돈의 비중', ratio(x.top3Share)],
   ]
 
   // 무엇을 샀나: [항목, 값, 그 아래 적을 종목 이름]. 매수가 없으면 비중 줄은 뺀다.
   const bought: [string, string, string[]?][] = [
-    ...(x.buys && !x.mixed
+    ...(x.buys
       ? ([
           ['산 돈 중 ETF 비중', ratio(x.etf.share), x.etf.names],
           ['산 돈 중 2배 · 3배 레버리지 비중', `2배 ${ratio(x.leverage.x2)} · 3배 ${ratio(x.leverage.x3)}`, x.leverage.names],
         ] as [string, string, string[]][])
       : []),
-    ...(x.avgBuy !== undefined && !x.mixed ? ([['한 번 살 때 평균 금액', money(x.avgBuy, x.currency)]] as [string, string][]) : []),
+    ...(x.avgBuy !== undefined ? ([['한 번 살 때 평균 금액', money(x.avgBuy, x.currency)]] as [string, string][]) : []),
   ]
   const levRows: [string, number, Perf][] | undefined = x.byLeverage && [
     ['레버리지 상품', x.byLeverage[0].closes, x.byLeverage[0]],
@@ -600,7 +599,7 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
         <h4>월별 매매</h4>
         <div className="scroll">
           <table>
-            <Head cols={['달', '산 횟수', '판 횟수', '', ...(x.mixed ? [] : ['산 금액', '판 금액', '산 금액 − 판 금액'])]} />
+            <Head cols={['달', '산 횟수', '판 횟수', '', '산 금액', '판 금액', '산 금액 − 판 금액']} />
             <tbody>
               {x.byMonth.map((b) => (
                 <tr key={b.month}>
@@ -610,13 +609,9 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
                   <td>
                     <meter min={0} max={max} value={b.buys + b.sells} aria-label={`${b.month} 매매 ${b.buys + b.sells}회`} />
                   </td>
-                  {!x.mixed && (
-                    <>
-                      <td>{money(b.buy, x.currency)}</td>
-                      <td>{money(b.sell, x.currency)}</td>
-                      <td>{money(b.netBuy, x.currency)}</td>
-                    </>
-                  )}
+                  <td>{money(b.buy, x.currency)}</td>
+                  <td>{money(b.sell, x.currency)}</td>
+                  <td>{money(b.netBuy, x.currency)}</td>
                 </tr>
               ))}
             </tbody>
@@ -652,7 +647,6 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
           {c.duplicates > 0 && ` 여러 파일에 겹친 거래 ${c.duplicates}건은 한 번만 셌어요.`}
           {unparsed > 0 && ` 읽지 못한 거래가 ${unparsed}건 있어요.`}
           {c.excluded.length > 0 && ` 분석에서 뺀 종목: ${c.excluded.map((e) => `${e.name} (${e.reason})`).join(', ')}.`}
-          {x.mixed && ' 원화와 달러 거래가 섞여 있어 금액을 합친 숫자는 뺐어요.'}
           {' '}"보통"은 중앙값이에요 (큰 금액의 매도를 더 무겁게 셈).
         </p>
       </details>
