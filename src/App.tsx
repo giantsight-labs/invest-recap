@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Brokers } from './Broker.tsx'
 import { parseFile } from './brokers/index.ts'
 import Funnel, { Recap } from './Funnel.tsx'
@@ -7,9 +7,9 @@ import Landing from './Landing.tsx'
 import { seed } from './mock.ts'
 import Loading from './Loading.tsx'
 import Method from './Method.tsx'
+import Password from './Password.tsx'
 import Report from './Report.tsx'
 import Result, { type Item } from './Result.tsx'
-import Slot from './Slot.tsx'
 import { buildReport, MARKET, overlap, splitMarkets, YEAR } from './report.ts'
 import type { Currency } from './schema.ts'
 import { Highlight, Metal } from './Cards.tsx'
@@ -167,9 +167,8 @@ export default function App() {
     }
   }, [])
 
-  function retry(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    password.current = String(new FormData(e.currentTarget).get('password') ?? '')
+  function retry(pw: string) {
+    password.current = pw
     const locked = items.filter((it) => it.result?.kind === 'need-password')
     setItems((prev) => prev.map((it) => (it.result?.kind === 'need-password' ? { ...it, result: undefined } : it)))
     setBatch(locked.map((it) => it.id))
@@ -188,7 +187,8 @@ export default function App() {
     setPicked(undefined)
   }
 
-  const locked = items.some((it) => it.result?.kind === 'need-password')
+  const lockedFiles = items.filter((it) => it.result?.kind === 'need-password').map((it) => it.name)
+  const locked = lockedFiles.length > 0
   // 파기(setItems([]))하면 보고서도 함께 사라진다.
   const files = useMemo(() => items.flatMap((it) => (it.parsed ? [it.parsed.trades] : [])), [items])
   const trades = useMemo(() => files.flat(), [files])
@@ -313,17 +313,7 @@ export default function App() {
           <span className="muted"><Brokers /> PDF · {YEAR}년 결산이에요. 2025년에 산 주식을 팔았다면 2025년 내역서도 같이 넣어 주세요</span>
         </label>
 
-        {locked && (
-          <form onSubmit={retry}>
-            <label htmlFor="password">PDF 비밀번호 (보통 생년월일 6자리)</label>
-            <Slot label="비밀번호 안내가 적힌 내역서 화면" width="14rem" ratio="16 / 9" />
-            <fieldset role="group">
-              <input id="password" name="password" type="password" inputMode="numeric" autoComplete="off" autoFocus required />
-              <button type="submit">열기</button>
-            </fieldset>
-            {tried && <p role="alert">비밀번호가 맞지 않는 파일이 있어요. 다시 넣어 주세요.</p>}
-          </form>
-        )}
+        {locked && <Password files={lockedFiles} wrong={tried} onSubmit={retry} />}
 
         <div className="actions">
           {ready && (
