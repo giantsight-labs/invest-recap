@@ -285,7 +285,7 @@ export default function App() {
     <main className="container night">
       <header>
         <Metal shape={ready && !locked ? 'star' : 'orb'} />
-        <p className="name">투자 연말결산</p>
+        <p className="name">스노우볼</p>
         <hgroup>
           <h1>{locked ? '잠긴 파일이 있어요' : ready ? `${YEAR}년 결산이 준비됐어요` : '거래내역서를 더 넣어 주세요'}</h1>
         </hgroup>

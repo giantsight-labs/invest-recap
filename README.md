@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="public/favicon.svg" width="88" alt="투자 연말결산 아이콘" />
+<img src="public/favicon.svg" width="88" alt="스노우볼 아이콘" />
 
-# 투자 연말결산
+# 스노우볼 (SNOWBALL)
 
-**거래내역서만 넣으면, 올해 내 투자를 한눈에 정리해 드려요.**
+**증권사 거래내역서만 넣으면, 올해 내 투자를 한눈에 정리해 주는 연말결산 서비스예요.**
 
 가입 없음 · 업로드 없음 · 무료
 
