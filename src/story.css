@@ -1,4 +1,4 @@
-/* 결과 페이지의 카드(Cards.tsx). 첫 화면(landing.css)과 파일 화면·보고서(night.css)도 이 변수를 쓴다. 색·글자 크기는 아래 변수에만 둔다. 무지갯빛 세기는 metal.ts의 IRIS.
+/* 결과 화면의 카드(Cards.tsx). 첫 화면(landing.css)과 파일 화면·보고서(night.css)도 이 변수를 쓴다. 색·글자 크기는 아래 변수에만 둔다. 무지갯빛 세기는 metal.ts의 IRIS.
    색은 금속 표면에만 있고 글자는 흰색·회색이다. */
 :root {
   --s-bg: #09090a;
@@ -168,117 +168,13 @@
   font-size: 0.875rem;
 }
 
-/* 2. 장면 카드: 그림 하나 + 숫자 하나. 가로로 넘겨 본다 */
-.moments {
-  margin: 0 0 0.75rem;
-}
-.moments > header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 0.75rem;
-}
-.moments h2 {
-  margin: 0;
-}
-.moments header button {
-  width: 2.5rem;
-  margin: 0 0 0 0.25rem;
-  padding: 0.25rem 0;
-  border-radius: 99rem;
-}
-.moments ol {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: min(78%, 17rem);
-  gap: 0.75rem;
-  margin: 0;
-  padding: 0 0 0.75rem;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: thin;
-}
-.moment {
-  position: relative;
-  isolation: isolate;
-  container-type: inline-size;
-  display: flex;
-  flex-direction: column;
-  aspect-ratio: 3 / 4;
-  margin: 0;
-  padding: 1.25rem;
-  overflow: hidden;
-  list-style: none;
-  scroll-snap-align: start;
-  border-radius: 1.25rem;
-  background: var(--s-card);
-  color: var(--s-fg);
-}
-.moment .metal {
-  color: var(--s-card);
-}
-.moment p {
-  margin: 0;
-  color: inherit;
-}
-/* 화면에 들어오면 아래에서 떠오른다 */
-.moment > p {
-  opacity: 0;
-  transform: translateY(1rem);
-  transition:
-    opacity 0.6s var(--s-ease),
-    transform 0.6s var(--s-ease);
-}
-.moment[data-seen] > p {
-  opacity: 1;
-  transform: none;
-}
-.moment[data-seen] > .big {
-  transition-delay: 0.12s;
-}
-.moment[data-seen] > .sub {
-  transition-delay: 0.24s;
-}
-.moment .kicker {
-  font-weight: 600;
-}
-.moment .big {
-  margin-top: auto;
-  font-size: min(28cqw, 150cqw / var(--len));
-  font-weight: 600;
-  line-height: 0.95;
-  letter-spacing: -0.06em;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.moment .big small {
-  margin-left: 0.1em;
-  font-size: 0.42em;
-  font-weight: 500;
-}
-.moment .big[data-text] {
-  font-size: 11cqw;
-  line-height: 1.15;
-  letter-spacing: -0.04em;
-  white-space: normal;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-}
-.moment .sub {
-  margin-top: 0.75rem;
-  color: var(--s-muted);
-  font-size: 0.875rem;
-}
-
-/* 3. 자세한 보고서 제목 */
+/* 2. 세부 분석 제목 */
 .sheet-title {
   margin: 1.5rem 0 0.75rem;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .type-card,
-  .moment > p {
+  .type-card {
     transition: none;
   }
 }

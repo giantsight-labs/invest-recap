@@ -3,7 +3,6 @@ import { DASH, money, tone } from './format.ts'
 import { YEAR } from './report.ts'
 import Broker from './Broker.tsx'
 import { Logo } from './Logo.tsx'
-import Title from './Title.tsx'
 import { avgCost, type Holding, type Totals as T } from './totals.ts'
 
 const qty = (n: number) => n.toLocaleString('ko-KR', { maximumFractionDigits: 6 })
@@ -53,9 +52,9 @@ export default function Totals({ totals }: { totals: T }) {
 
   return (
     <article className="report totals" id="totals" tabIndex={-1}>
-      <Title as="h2" ask="증권사 다 합치면?" say="같은 종목끼리 합쳤어요. 펼쳐 보세요.">
+      <h2>
         통합 합계
-      </Title>
+      </h2>
       <details>
         <summary>종목 {totals.stocks.length}개의 수량 · 평균 단가 · 손익 보기</summary>
         <p className="muted">
