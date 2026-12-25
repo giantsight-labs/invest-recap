@@ -1,8 +1,7 @@
 import { type FormEvent, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Brokers } from './Broker.tsx'
 import { parseFile } from './brokers/index.ts'
-import Chat, { type Entry } from './Chat.tsx'
-import Funnel from './Funnel.tsx'
+import Funnel, { Recap } from './Funnel.tsx'
 import { buildFunnel } from './funnel.ts'
 import Landing from './Landing.tsx'
 import { seed } from './mock.ts'
@@ -12,13 +11,10 @@ import Report from './Report.tsx'
 import Result, { type Item } from './Result.tsx'
 import Slot from './Slot.tsx'
 import { buildReport, overlap, YEAR } from './report.ts'
-import { Highlight, Metal, Moments } from './Cards.tsx'
+import { Highlight, Metal } from './Cards.tsx'
 import { Logos } from './Logo.tsx'
-import { buildCards } from './story.ts'
-import { buildAnswers } from './storyB.ts'
 import Totals from './Totals.tsx'
 import { buildTotals } from './totals.ts'
-import { B, C } from './variant.ts'
 import './night.css'
 import type { WorkerRequest, WorkerResponse } from './worker.ts'
 
@@ -29,7 +25,7 @@ const onHash = (cb: () => void) => {
 }
 
 // 긴 보고서에서 단락으로 바로 간다. 주소의 #은 페이지를 나누는 데 쓰고 있어 링크 대신 버튼이다.
-function Jump({ to }: { to: string[][] }) {
+function Jump({ to }: { to: [id: string, label: string][] }) {
   function go(id: string) {
     const el = document.getElementById(id)
     // 통합 합계처럼 접힌 단락은 펼쳐서 보여 준다
@@ -38,10 +34,10 @@ function Jump({ to }: { to: string[][] }) {
     el?.focus({ preventScroll: true })
   }
   return (
-    <nav className={B ? 'asks' : 'jump'} aria-label="보고서 단락">
-      {to.map(([id, label, ask]) => (
+    <nav className="jump" aria-label="보고서 단락">
+      {to.map(([id, label]) => (
         <button key={id} type="button" onClick={() => go(id)}>
-          {B ? ask : label}
+          {label}
         </button>
       ))}
     </nav>
@@ -57,21 +53,14 @@ export default function App() {
   const [items, setItems] = useState<Item[]>(first)
   const [tried, setTried] = useState(false)
   const [dragging, setDragging] = useState(false)
-  const [log, setLog] = useState<Entry[]>(() => (first.length ? [{ ids: first.map((it) => it.id) }] : [])) // B안 대화에서 내가 한 일. 보고서를 보고 와도 남게 여기 둔다
-  // 지금 읽는 파일의 id. 있는 동안 기다리는 화면을 보여 준다 (B안은 대화 안에서 기다린다)
+  // 지금 읽는 파일의 id. 있는 동안 기다리는 화면을 보여 준다
   const [batch, setBatch] = useState<number[] | null>(null)
   // 파일을 넣기 전의 첫 화면은 소개 페이지다
   const landing = items.length === 0
   const loading = batch !== null
   useEffect(() => {
-    if (B && page !== '#report') return // 대화는 Chat이 마지막 말로 옮긴다
     scrollTo({ top: 0, behavior: 'instant' })
   }, [page, landing, loading])
-
-  // B안 대화 중에는 주소에서 #report를 지운다. 남아 있으면 파일을 읽자마자 보고서로 넘어간다
-  useEffect(() => {
-    if (B && landing && page === '#report') location.replace('#')
-  }, [page, landing])
 
   function reader() {
     if (!worker.current) {
@@ -143,7 +132,6 @@ export default function App() {
     )
     setItems((prev) => [...prev, ...added])
     if (added.length) setBatch((prev) => [...(prev ?? []), ...added.map((it) => it.id)])
-    setLog((prev) => [...prev, { ids: added.map((it) => it.id) }])
     added.filter((it) => !it.result).forEach(post)
   }
 
@@ -185,7 +173,6 @@ export default function App() {
     setBatch(locked.map((it) => it.id))
     locked.forEach(post)
     setTried(true)
-    setLog((prev) => [...prev, { ids: locked.map((it) => it.id), password: true }])
   }
 
   // JS는 메모리를 0으로 덮을 수 없다. Worker 종료와 참조 해제까지만 한다 (계획서 v1.1 3장).
@@ -195,7 +182,6 @@ export default function App() {
     password.current = ''
     setItems([])
     setTried(false)
-    setLog([])
     setBatch(null)
   }
 
@@ -209,9 +195,7 @@ export default function App() {
     return r?.coverage.year === YEAR ? r : null
   }, [files])
   const totals = useMemo(() => buildTotals(files, `${YEAR}-01-01`, `${YEAR}-12-31`), [files])
-  // 장면 카드도 같은 2026년 보고서로 만든다.
-  const cards = useMemo(() => report && buildCards(report), [report])
-  const answers = useMemo(() => report && buildAnswers(report), [report])
+  // 하나씩 넘겨 보는 결과 화면도 같은 2026년 보고서로 만든다.
   const funnel = useMemo(() => report && buildFunnel(report), [report])
   const ready = report !== null
   const pending = items.some((it) => !it.result)
@@ -236,21 +220,21 @@ export default function App() {
   const jump = report && (
     <Jump
       to={[
-        ['money', '번 돈', '번 돈은 어떻게 쌓였어?'],
-        ['traits', '성향', '나 어떤 투자자야?'],
-        ...(report.metrics.byStock.length ? [['stocks', '종목', '종목별로는 어땠어?']] : []),
-        ...(report.metrics.buys && !report.metrics.mixed ? [['bought', '산 것', '나 뭐 샀어?']] : []),
-        ...(totals.stocks.length ? [['totals', '통합 합계', '증권사 다 합치면?']] : []),
+        ['money', '실현 손익'],
+        ['traits', '성향'],
+        ...(report.metrics.byStock.length ? ([['stocks', '종목']] as [string, string][]) : []),
+        ...(report.metrics.buys && !report.metrics.mixed ? ([['bought', '산 것']] as [string, string][]) : []),
+        ...(totals.stocks.length ? ([['totals', '통합 합계']] as [string, string][]) : []),
       ]}
     />
   )
-  // 결과 페이지: 핵심 카드 → 장면 카드 → 자세한 보고서. A안은 보고서 단락 버튼을 보고서 바로 위에 둔다
+  // 결과 리포트: 핵심 카드 → 하나씩 본 결과 모음 → 세부 분석. 단락 버튼은 세부 분석 바로 위에 둔다
   const sheet = report && (
     <Logos trades={trades}>
       <Highlight report={report} />
-      {cards!.length > 0 && <Moments cards={cards!} />}
-      <h2 className="sheet-title">자세한 보고서</h2>
-      {!B && jump}
+      <Recap steps={funnel!} />
+      <h2 className="sheet-title">세부 분석</h2>
+      {jump}
       <Report report={report} unparsed={unparsed} />
       {totals.stocks.length > 0 && <Totals totals={totals} />}
       <footer className="muted">
@@ -259,35 +243,6 @@ export default function App() {
     </Logos>
   )
 
-  if (B && page === '#report' && report)
-    return (
-      <main className="chat">
-        <header>
-          <a href="#">← 대화로 돌아가기</a>
-          <Method />
-        </header>
-        <div className="sheet">{sheet}</div>
-        <div className="dock">{jump}</div>
-      </main>
-    )
-
-  // 새로고침해서 보고서가 없으면 B안은 주소가 #report여도 대화부터 시작한다
-  if (B)
-    return (
-      <Chat
-        items={items}
-        log={log}
-        answers={answers}
-        picker={picker}
-        dragging={dragging}
-        onAsk={(ask) => setLog((prev) => [...prev, { ask }])}
-        onPassword={retry}
-        onRemove={(id) => (items.length > 1 ? setItems(items.filter((it) => it.id !== id)) : purge())}
-        onPurge={purge}
-        onWarm={warm}
-      />
-    )
-
   if (batch) {
     const read = items.filter((it) => batch.includes(it.id)).reduce((n, it) => n + (it.parsed?.trades.length ?? 0), 0)
     return (
@@ -295,19 +250,20 @@ export default function App() {
     )
   }
 
-  if (C && page === '#story' && funnel)
+  // 결과는 하나씩 넘겨 보는 화면(#story)에서 시작해 결과 리포트(#report)로 끝난다
+  if (page === '#story' && funnel)
     return (
       <Logos trades={trades}>
         <Funnel steps={funnel} year={YEAR} />
       </Logos>
     )
 
-  if (page === '#report' || (C && page === '#story'))
+  if (page === '#report' || page === '#story')
     return (
       <main className="container night">
         <nav>
           <a href="#">← 파일 넣기</a>
-          {C && ready && <a href="#story" className="foil-button">하나씩 보기</a>}
+          {ready && <a href="#story" className="foil-button">하나씩 다시 보기</a>}
           <Method />
         </nav>
         {!ready && (
@@ -358,8 +314,8 @@ export default function App() {
 
         <div className="actions">
           {ready && (
-            <a href={C ? '#story' : '#report'} role="button" className="foil-button">
-              {C ? '결과 보기' : '보고서 보기'}
+            <a href="#story" role="button" className="foil-button">
+              결과 보기
             </a>
           )}
           <button type="button" className="secondary" onClick={purge}>

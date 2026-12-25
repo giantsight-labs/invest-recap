@@ -26,6 +26,7 @@ export const RULES = {
   staleRatio: 2, // 보유 중 경과일 중앙값이 매도 보유일 중앙값의 이 배수 이상이면 근거에 적는다
   minBets: 6, // 베팅 크기별 성과를 비교하는 데 필요한 원가를 아는 매도 수
   minMonths: 6, // 분기별 변화를 보여 주는 데 필요한 거래 기간
+  steadyMonths: 3, // 꾸준히 산 종목으로 부르는 데 필요한 산 달 수
 } as const
 
 // 퍼센트. 소수 첫째 자리가 0이면 떼고, 부동소수점 찌꺼기는 toFixed가 지운다.
@@ -60,7 +61,7 @@ export type Close = {
 export type Reentry = { sell: Trade; buy: Trade } // 전량 매도와 그 뒤 첫 매수
 export type Add = { buy: Trade; gapPct: number } // 추가 매수와 그 단가가 직전 평균 단가보다 몇 % 높았나 (음수 = 싸게 삼)
 // 불타기·물타기 종목 한 줄. gapPct = 평균 단가 대비 차이의 평균
-export type AddStock = { name: string; count: number; gapPct: number }
+export type AddStock = { name: string; currency: Currency; count: number; gapPct: number; amount: number } // amount = 그 추가 매수들의 정산금액 합
 // 가장 많이 산·판 종목 (달러 거래만)
 export type Top = { name: string; amount: number; count: number }
 export type OpenLot = { buy: Trade; qty: number; heldDays: number }
@@ -87,7 +88,9 @@ export type Metrics = {
   mixed: boolean // 매매 거래의 통화가 둘 이상. 통화 구분 없이 더한 금액·비중은 보여 주지 않는다
   byMonth: { month: string; buys: number; sells: number; buy: number; sell: number; netBuy: number }[] // 정산금액. netBuy = buy − sell
   holdMedian?: number // 매도 금액 가중 중앙값
-  holdMean?: number // 보유일을 아는 매도의 보유일 평균 (매도 한 건 = 한 표)
+  holdMean?: number // 보유일을 아는 매도의 보유일 평균 (매도 금액 가중)
+  // 꾸준히 산 종목: 가장 여러 달에 걸쳐 산 종목 (같으면 산 횟수, 산 금액 순). steadyMonths달 미만이면 없음
+  steady?: { name: string; currency: Currency; months: number; count: number; amount: number }
   // 달러 거래만 더한 금액과 종목. 화면은 달러로만 보여 준다
   usd: { buy: number; sell: number; topBuy?: Top; topSell?: Top }
   pyramids: AddStock[] // 불타기: 평균 단가보다 비싸게 더 산 종목, 횟수가 많은 순 5개
@@ -99,9 +102,12 @@ export type Metrics = {
   worst?: Close
   oldestOpen?: OpenLot
   heldRatio: number // 매수 금액 중 아직 보유 중인 비율
+  // 익절·손절·본전은 매매 결정 단위로 센다: 같은 날 같은 종목을 나눠 판 것은 합쳐서 한 번이고 수익률도 합쳐서 낸다
   cuts: number
   wins: number
   flats: number
+  priced: number // 원가를 아는 매도 거래 수 (나눠 판 것도 따로 센다)
+  unpriced: number // 원가를 몰라 익절·손절로 나누지 못한 매도 결정 수
   avgCutPct?: number // 매도 금액 가중 평균. 소수점 매도 한 건이 큰 매도와 같은 한 표가 되지 않게 한다
   avgWinPct?: number
   waitRatio?: number // 손절 평균 보유일 ÷ 익절 평균 보유일 (매도 금액 가중). 익절만 모두 당일이면 Infinity, 둘 다 당일이면 1
@@ -112,7 +118,7 @@ export type Metrics = {
   reentryGap?: number // 전량 매도부터 재매수까지 일수의 중앙값
   reentryDiffPct?: number // 재매수 단가가 직전 매도 단가보다 몇 % 높았나 (평균)
   openMedian?: number // 보유 중 매수분 경과일의 중앙값
-  // 성과. 원가를 아는 매도(cuts + wins + flats건)만 합친다.
+  // 성과. 원가를 아는 매도(priced건)만 합친다.
   realized: { currency: Currency; pnl: number; cost: number }[]
   // 매수일·매도일 환율로 환산한 보조 값. fx = 그중 환율 변동분. 원가를 아는 매도 전부에 환율이 있을 때만 있다.
   realizedKrw?: { pnl: number; cost: number; fx: number }
@@ -163,6 +169,7 @@ export type Report = {
   metrics: Metrics
   axes: Axis[]
   type?: Axis // axes 중 이름이 된 축. 없음 = 아직 몰라요
+  subtype?: Axis // 두 번째로 뚜렷한 축 (보조 성향). 없을 수 있다
 }
 
 const EPS = 0.000001
@@ -416,6 +423,16 @@ export function metrics(trades: Trade[], m: Matched, stock = stockKeys(trades)):
     }
     return w ? total / w : undefined
   }
+  // 익절·손절 횟수와 평균 수익률은 매매 결정 단위다. 같은 날 나눠 판 것을 합쳐 수익률을 다시 낸다.
+  const sold = new Map<string, { net: number; cost: number }>()
+  for (const c of priced) {
+    const s = sold.get(decision(c.sell, stock)) ?? { net: 0, cost: 0 }
+    sold.set(decision(c.sell, stock), { net: s.net + c.sell.netAmount, cost: s.cost + c.cost! })
+  }
+  const exits = [...sold.values()].map((s) => ({ net: s.net, pct: ((s.net - s.cost) / s.cost) * 100 }))
+  const winExits = exits.filter((e) => e.pct >= RULES.flatPct)
+  const cutExits = exits.filter((e) => e.pct <= -RULES.flatPct)
+  const exitPct = (es: typeof exits) => (es.length ? sum(es.map((e) => e.pct * e.net)) / sum(es.map((e) => e.net)) : undefined)
   const cutHold = wavg(cutCloses, (c) => c.holdDays)
   const winHold = wavg(winCloses, (c) => c.holdDays)
 
@@ -531,17 +548,34 @@ export function metrics(trades: Trade[], m: Matched, stock = stockKeys(trades)):
   }
   // 종목마다 추가 매수를 모아 횟수가 많은 순으로. 같으면 평균 단가와 더 많이 벌어진 쪽이 먼저
   const addStocks = (up: boolean): AddStock[] => {
-    const by = new Map<string, { name: string; gaps: number[] }>()
+    const by = new Map<string, { name: string; currency: Currency; gaps: number[]; amount: number }>()
     for (const a of m.adds.filter((a) => (a.gapPct > 0) === up)) {
-      const s = by.get(stock(a.buy)) ?? { name: a.buy.name, gaps: [] }
+      const s = by.get(stock(a.buy)) ?? { name: a.buy.name, currency: a.buy.currency, gaps: [], amount: 0 }
       s.gaps.push(a.gapPct)
+      s.amount += a.buy.netAmount
       by.set(stock(a.buy), s)
     }
     return [...by.values()]
-      .map((s) => ({ name: s.name, count: s.gaps.length, gapPct: avg(s.gaps)! }))
+      .map((s) => ({ name: s.name, currency: s.currency, count: s.gaps.length, gapPct: avg(s.gaps)!, amount: s.amount }))
       .sort((a, b) => b.count - a.count || Math.abs(b.gapPct) - Math.abs(a.gapPct))
       .slice(0, 5)
   }
+
+  // 꾸준히 산 종목: 산 달 수가 가장 많은 종목. 횟수는 매매 결정 수, 금액은 정산금액 합
+  const steadyBy = new Map<string, { name: string; currency: Currency; months: Set<string>; count: number; amount: number }>()
+  const steadyAt = (t: Trade) => {
+    if (!steadyBy.has(stock(t))) steadyBy.set(stock(t), { name: t.name, currency: t.currency, months: new Set(), count: 0, amount: 0 })
+    return steadyBy.get(stock(t))!
+  }
+  for (const t of counted)
+    if (t.side === 'BUY') {
+      steadyAt(t).months.add(t.tradeDate.slice(0, 7))
+      steadyAt(t).count++
+    }
+  for (const t of deals) if (t.side === 'BUY') steadyAt(t).amount += t.netAmount
+  const steady = [...steadyBy.values()]
+    .map((s) => ({ ...s, months: s.months.size }))
+    .sort((a, b) => b.months - a.months || b.count - a.count || b.amount - a.amount)[0]
 
   const dividends = new Map<Currency, number>()
   for (const t of trades) if (t.side === 'DIVIDEND') dividends.set(t.currency, (dividends.get(t.currency) ?? 0) + t.netAmount)
@@ -559,7 +593,8 @@ export function metrics(trades: Trade[], m: Matched, stock = stockKeys(trades)):
     mixed: new Set(deals.map((t) => t.currency)).size > 1,
     byMonth,
     holdMedian: holdMedian(m.closes),
-    holdMean: avg(holds),
+    holdMean: wavg(timed, (c) => c.holdDays),
+    steady: steady && steady.months >= RULES.steadyMonths ? steady : undefined,
     usd: {
       buy: sum(usd.filter((t) => t.side === 'BUY').map((t) => t.netAmount)),
       sell: sum(usd.filter((t) => t.side === 'SELL').map((t) => t.netAmount)),
@@ -575,11 +610,13 @@ export function metrics(trades: Trade[], m: Matched, stock = stockKeys(trades)):
     worst: extreme(priced, (c) => c.returnPct, -1),
     oldestOpen: extreme(m.open, (o) => o.heldDays, 1),
     heldRatio: bought ? stillHeld / bought : 0,
-    cuts: cutCloses.length,
-    wins: winCloses.length,
-    flats: priced.length - cutCloses.length - winCloses.length,
-    avgCutPct: wavg(cutCloses, (c) => c.returnPct),
-    avgWinPct: wavg(winCloses, (c) => c.returnPct),
+    cuts: cutExits.length,
+    wins: winExits.length,
+    flats: exits.length - cutExits.length - winExits.length,
+    priced: priced.length,
+    unpriced: sells - exits.length,
+    avgCutPct: exitPct(cutExits),
+    avgWinPct: exitPct(winExits),
     waitRatio: cutHold === undefined || winHold === undefined ? undefined : cutHold === winHold ? 1 : cutHold / winHold,
     addDownRatio: adds ? m.addDown / adds : undefined,
     tickers: new Set(deals.map(stock)).size,
@@ -717,14 +754,15 @@ export function classify(x: Metrics, m: Matched, stock: (t: Trade) => string): A
 // 이름이 된 축. 없음 = 거래가 부족해 이름이 없음
 // 보유 기간이 뚜렷하면(모으는·단기·장기) 매매 전체를 가장 잘 말해 주므로 먼저 쓴다.
 // 아니면 손실 대응·매수 방식 중 가운데에서 더 먼 습관(같으면 손실 대응), 그다음 집중, 마지막이 매매 빈도다.
-export function typeOf([freq, hold, loss, add, top]: Axis[]): Axis | undefined {
+// 같은 순서에서 그다음으로 맞는 축이 보조 성향이다. 가운데 구간(중기·균형·혼합·분산)은 성향으로 부르지 않는다.
+export function typesOf([freq, hold, loss, add, top]: Axis[]): Axis[] {
   const far = (a: Axis) => Math.abs((a.pos ?? 0.5) - 0.5)
-  const habit = [loss, add]
+  const habits = [loss, add]
     .filter((a) => a.label && a.label !== '균형' && a.label !== '혼합')
-    .sort((a, b) => far(b) - far(a))[0]
-  const type = hold.label && hold.label !== '중기' ? hold : (habit ?? (top.label === '집중' ? top : freq))
-  return type.label ? type : undefined
+    .sort((a, b) => far(b) - far(a))
+  return [...(hold.label && hold.label !== '중기' ? [hold] : []), ...habits, ...(top.label === '집중' ? [top] : []), ...(freq.label ? [freq] : [])]
 }
+export const typeOf = (axes: Axis[]): Axis | undefined => typesOf(axes)[0]
 export const typeName = (a?: Axis) => (a ? `${a.label} 투자자` : '아직 몰라요')
 
 export function buildReport(files: Trade[][], options: { year?: number } = {}): Report | null {
@@ -762,6 +800,7 @@ export function buildReport(files: Trade[][], options: { year?: number } = {}): 
     },
     metrics: x,
     axes,
-    type: typeOf(axes),
+    type: typesOf(axes)[0],
+    subtype: typesOf(axes)[1],
   }
 }
