@@ -8,7 +8,7 @@
 
 가입 없음 · 업로드 없음 · 무료
 
-[trade.giantsight.com](https://trade.giantsight.com) (공개 준비 중)
+[snowball.giantsight.com](https://snowball.giantsight.com) (공개 준비 중)
 
 </div>
 
