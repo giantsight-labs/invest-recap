@@ -5,6 +5,7 @@ import { type Shape, still } from './metal.ts'
 import Open from './Open.tsx'
 import Method from './Method.tsx'
 import Preview from './Preview.tsx'
+import Notice from './Notice.tsx'
 import { YEAR } from './report.ts'
 import { DevTools, Offline, Promises, Source } from './Safe.tsx'
 import { SOON } from './schema.ts'
@@ -125,6 +126,7 @@ export default function Landing({
         <h2>올해를 돌아볼 준비가 됐나요?</h2>
         <Method />
       </section>
+      <Notice method={false} />
     </main>
   )
 }

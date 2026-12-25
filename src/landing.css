@@ -325,7 +325,6 @@
 }
 
 .landing .end {
-  padding-bottom: 9rem; /* 떠 있는 버튼에 가리지 않게 */
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -342,4 +341,19 @@
 .landing dialog {
   color: var(--pico-color);
   text-align: left;
+}
+
+/* 유의사항. 바탕이 달라 색만 첫 화면 변수로 바꾸고 폭은 .wrap에 맞춘다 */
+.landing .notice {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 1.5rem var(--gutter) 9rem; /* 아래는 떠 있는 버튼에 가리지 않게 */
+  border-color: var(--s-line);
+  color: var(--s-muted);
+}
+.landing .notice h2 {
+  margin: 0 0 0.5rem;
+  font-size: inherit;
+  line-height: inherit;
+  letter-spacing: 0;
 }
