@@ -1,5 +1,5 @@
 // 파일을 넣기 전의 첫 화면: 무엇인지 → 어떻게 쓰는지 → 왜 안전한지. 안전 문구는 코드와 CSP(public/_headers)로 지켜지는 것만 적는다.
-import { type ReactNode, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { BrokerList } from './Broker.tsx'
 import { type Shape, still } from './metal.ts'
 import Open from './Open.tsx'
@@ -31,14 +31,11 @@ function Hero() {
   return <Metal shape={SHAPES[at]} />
 }
 
-// picker는 App의 파일 입력창이다. 버튼처럼 보이는 label에 넣는다.
 export default function Landing({
-  picker,
   dragging,
   offline,
   cut,
 }: {
-  picker: ReactNode
   dragging: boolean
   offline: boolean
   cut: () => Promise<boolean>
@@ -59,11 +56,10 @@ export default function Landing({
         </div>
       </section>
 
-      {/* 스크롤해도 화면 아래에 떠 있는 하나뿐인 파일 넣기 버튼 */}
-      <label className="pick" data-dragging={dragging || undefined}>
-        {picker}
-        {dragging ? '여기에 놓으세요' : '거래내역서 넣기'}
-      </label>
+      {/* 스크롤해도 화면 아래에 떠 있는 하나뿐인 버튼. 파일 넣는 화면(#start)으로 간다 */}
+      <a href="#start" className="start" data-dragging={dragging || undefined}>
+        {dragging ? '여기에 놓으세요' : '시작하기'}
+      </a>
 
       <section className="wrap what">
         <div>
