@@ -31,7 +31,7 @@ export function Brokers() {
   ))
 }
 
-// 증권사마다 받을 PDF. A안 소개와 B안 대화가 함께 쓴다.
+// 증권사마다 받을 PDF. 첫 화면의 소개가 쓴다.
 export function Papers() {
   return (
     <dl>

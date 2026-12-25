@@ -1,4 +1,4 @@
-// 안전 문구와 직접 확인하는 방법. A안(Landing)과 B안(Chat)이 함께 쓴다.
+// 안전 문구와 직접 확인하는 방법. 첫 화면(Landing)이 쓴다.
 // 코드와 CSP(public/_headers)로 지켜지는 것만 적는다. 고칠 때 그 둘과 어긋나지 않는지 본다.
 import { useState } from 'react'
 
