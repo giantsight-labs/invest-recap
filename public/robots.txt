@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://trade.giantsight.com/sitemap.xml

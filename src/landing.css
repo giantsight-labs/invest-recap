@@ -252,6 +252,12 @@
   color: inherit;
   font-weight: 600;
 }
+.safe .source {
+  margin-top: 1.5rem;
+}
+.safe .source a {
+  color: inherit;
+}
 .safe details p {
   max-width: 40rem;
   margin-top: 1rem;
