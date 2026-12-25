@@ -11,7 +11,8 @@ import Method from './Method.tsx'
 import Report from './Report.tsx'
 import Result, { type Item } from './Result.tsx'
 import Slot from './Slot.tsx'
-import { buildReport, overlap, YEAR } from './report.ts'
+import { buildReport, MARKET, overlap, splitMarkets, YEAR } from './report.ts'
+import type { Currency } from './schema.ts'
 import { Highlight, Metal, Moments } from './Cards.tsx'
 import { Logos } from './Logo.tsx'
 import { buildCards } from './story.ts'
@@ -60,6 +61,7 @@ export default function App() {
   const [log, setLog] = useState<Entry[]>(() => (first.length ? [{ ids: first.map((it) => it.id) }] : [])) // B안 대화에서 내가 한 일. 보고서를 보고 와도 남게 여기 둔다
   // 지금 읽는 파일의 id. 있는 동안 기다리는 화면을 보여 준다 (B안은 대화 안에서 기다린다)
   const [batch, setBatch] = useState<number[] | null>(null)
+  const [picked, setPicked] = useState<Currency>()
   // 파일을 넣기 전의 첫 화면은 소개 페이지다
   const landing = items.length === 0
   const loading = batch !== null
@@ -197,18 +199,18 @@ export default function App() {
     setTried(false)
     setLog([])
     setBatch(null)
+    setPicked(undefined)
   }
 
   const locked = items.some((it) => it.result?.kind === 'need-password')
   // 파기(setItems([]))하면 보고서도 함께 사라진다.
   const files = useMemo(() => items.flatMap((it) => (it.parsed ? [it.parsed.trades] : [])), [items])
   const trades = useMemo(() => files.flat(), [files])
-  // 2026년 매매가 없으면 buildReport가 전체 기간으로 돌아가므로 보고서를 만들지 않는다.
-  const report = useMemo(() => {
-    const r = buildReport(files, { year: YEAR })
-    return r?.coverage.year === YEAR ? r : null
-  }, [files])
-  const totals = useMemo(() => buildTotals(files, `${YEAR}-01-01`, `${YEAR}-12-31`), [files])
+  // 해외와 국내를 모두 거래했으면 고른 쪽만 결산한다. 고른 쪽이 없어지면(파일 빼기) 남은 쪽을 보여 준다.
+  const markets = useMemo(() => splitMarkets(files, YEAR), [files])
+  const market = markets.find((m) => m.currency === picked) ?? markets[0]
+  const report = useMemo(() => (market ? buildReport(market.files, { year: YEAR }) : null), [market])
+  const totals = useMemo(() => buildTotals(market ? market.files : [], `${YEAR}-01-01`, `${YEAR}-12-31`), [market])
   // 장면 카드도 같은 2026년 보고서로 만든다.
   const cards = useMemo(() => report && buildCards(report), [report])
   const answers = useMemo(() => report && buildAnswers(report), [report])
@@ -233,20 +235,30 @@ export default function App() {
     />
   )
 
+  const switcher = markets.length > 1 && (
+    <div className="markets" role="group" aria-label="결산할 시장">
+      {markets.map((m) => (
+        <button key={m.currency} type="button" aria-pressed={m === market} onClick={() => setPicked(m.currency)}>
+          {MARKET[m.currency]}
+        </button>
+      ))}
+    </div>
+  )
+
   const jump = report && (
     <Jump
       to={[
         ['money', '번 돈', '번 돈은 어떻게 쌓였어?'],
         ['traits', '성향', '나 어떤 투자자야?'],
         ...(report.metrics.byStock.length ? [['stocks', '종목', '종목별로는 어땠어?']] : []),
-        ...(report.metrics.buys && !report.metrics.mixed ? [['bought', '산 것', '나 뭐 샀어?']] : []),
+        ...(report.metrics.buys ? [['bought', '산 것', '나 뭐 샀어?']] : []),
         ...(totals.stocks.length ? [['totals', '통합 합계', '증권사 다 합치면?']] : []),
       ]}
     />
   )
   // 결과 페이지: 핵심 카드 → 장면 카드 → 자세한 보고서. A안은 보고서 단락 버튼을 보고서 바로 위에 둔다
   const sheet = report && (
-    <Logos trades={trades}>
+    <Logos key={market.currency} trades={trades}>
       <Highlight report={report} />
       {cards!.length > 0 && <Moments cards={cards!} />}
       <h2 className="sheet-title">자세한 보고서</h2>
@@ -266,6 +278,7 @@ export default function App() {
           <a href="#">← 대화로 돌아가기</a>
           <Method />
         </header>
+        {switcher}
         <div className="sheet">{sheet}</div>
         <div className="dock">{jump}</div>
       </main>
@@ -278,6 +291,7 @@ export default function App() {
         items={items}
         log={log}
         answers={answers}
+        switcher={switcher}
         picker={picker}
         dragging={dragging}
         onAsk={(ask) => setLog((prev) => [...prev, { ask }])}
@@ -298,7 +312,7 @@ export default function App() {
   if (C && page === '#story' && funnel)
     return (
       <Logos trades={trades}>
-        <Funnel steps={funnel} year={YEAR} />
+        <Funnel key={market.currency} steps={funnel} year={YEAR} switcher={switcher} />
       </Logos>
     )
 
@@ -319,6 +333,7 @@ export default function App() {
             </a>
           </article>
         )}
+        {switcher}
         {sheet}
       </main>
     )

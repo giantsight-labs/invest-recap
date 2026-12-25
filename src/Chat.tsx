@@ -74,7 +74,7 @@ const faq = (warm: () => Promise<boolean>): { ask: string; mood: Mood; answer: R
           <li>번 돈은 산 값을 아는 매도만 더해요. 조회 기간 전에 산 주식을 팔았다면 그 매도는 빠져요.</li>
           <li>아직 들고 있는 주식의 손익은 들어 있지 않아요.</li>
           <li>익절 타율에서 수익률 ±{RULES.flatPct}% 이내인 본전 매도는 횟수에서 빼요.</li>
-          <li>원화와 달러 거래가 섞이면 금액을 합친 숫자는 빼요.</li>
+          <li>해외주식과 국내주식은 통화가 달라서 따로 결산해요.</li>
         </ul>
         <p>빠진 매도가 몇 건인지는 보고서 맨 아래 "이 보고서가 본 데이터"에 적어 둬요.</p>
       </>
@@ -129,6 +129,7 @@ export default function Chat({
   items,
   log,
   answers,
+  switcher,
   picker,
   dragging,
   onAsk,
@@ -140,6 +141,7 @@ export default function Chat({
   items: Item[]
   log: Entry[]
   answers: Answer[] | null
+  switcher: ReactNode // 해외·국내 고르기. 한쪽만 거래했으면 없음
   picker: ReactNode
   dragging: boolean
   onAsk: (ask: string) => void
@@ -220,6 +222,7 @@ export default function Chat({
             (answers ? (
               <>
                 <p>결산이 끝났어요. 심호흡하고, 궁금한 것부터 물어보세요.</p>
+                {switcher}
                 {log.slice(0, i).some((x) => 'ask' in x && answers.some((a) => a.ask === x.ask)) && (
                   <p>앞에서 답한 숫자도 지금 넣은 파일까지 합쳐서 고쳤어요.</p>
                 )}
