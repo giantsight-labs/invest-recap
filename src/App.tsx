@@ -8,6 +8,7 @@ import { seed } from './mock.ts'
 import Loading from './Loading.tsx'
 import Method from './Method.tsx'
 import Password from './Password.tsx'
+import Notice from './Notice.tsx'
 import Report from './Report.tsx'
 import Result, { type Item } from './Result.tsx'
 import { buildReport, MARKET, overlap, splitMarkets, YEAR } from './report.ts'
@@ -261,9 +262,7 @@ export default function App() {
       {jump}
       <Report report={report} unparsed={unparsed} />
       {totals.stocks.length > 0 && <Totals totals={totals} />}
-      <footer className="muted">
-        결과는 올린 거래내역서만으로 계산해 실제 계좌와 다를 수 있어요. 금융회사의 투자성향 진단이나 투자 권유가 아니에요.
-      </footer>
+      <Notice />
     </Logos>
   )
 
@@ -364,6 +363,7 @@ export default function App() {
           {it.result && <Result result={it.result} parsed={it.parsed} />}
         </article>
       ))}
+      <Notice />
     </main>
   )
 }
