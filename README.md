@@ -14,7 +14,16 @@
 npm install
 npm run dev       # 개발 서버
 npm test          # 검산·추출·증권사 파서 테스트 (Node 22.18 이상)
-npm run build && npm run preview   # vercel.json과 같은 CSP 헤더로 로컬 확인
+npm run build && npm run preview   # 배포와 같은 CSP 헤더로 로컬 확인
+```
+
+## 배포
+
+Cloudflare Workers의 정적 파일 호스팅으로 https://trade.giantsight.com 에 올립니다. 설정은 `wrangler.jsonc`, 보안 헤더는 `public/_headers`에 있습니다. `giantsight.com`이 있는 Cloudflare 계정으로 로그인해야 하고, 첫 배포 때 DNS 레코드와 인증서가 자동으로 만들어집니다.
+
+```sh
+npx wrangler login
+npm run deploy    # 빌드 후 배포
 ```
 
 ## 증권사 추가
@@ -27,7 +36,7 @@ npm run build && npm run preview   # vercel.json과 같은 CSP 헤더로 로컬 
 
 ## 보안
 
-- CSP는 `vercel.json`의 응답 헤더로 적용합니다. `<meta>` CSP는 Worker에 적용되지 않기 때문입니다.
+- CSP는 `public/_headers`의 응답 헤더로 적용합니다. `<meta>` CSP는 Worker에 적용되지 않기 때문입니다.
 - "모두 지우기"는 Worker 종료와 참조 해제입니다. JS는 메모리를 0으로 덮어쓸 수 없으므로 물리적 소거는 보장하지 않습니다.
 
 ## 라이선스

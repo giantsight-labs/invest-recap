@@ -7,7 +7,7 @@ import Method from './Method.tsx'
 import TossOpen from './Open.tsx'
 import { RULES, YEAR } from './report.ts'
 import Result, { type Item } from './Result.tsx'
-import { DevTools, Offline, Promises } from './Safe.tsx'
+import { DevTools, Offline, Promises, Source } from './Safe.tsx'
 import { SOON } from './schema.ts'
 import type { Answer, Mood } from './storyB.ts'
 import './chat.css'
@@ -60,6 +60,7 @@ const faq = (warm: () => Promise<boolean>): { ask: string; mood: Mood; answer: R
         <Promises />
         <Offline warm={warm} />
         <DevTools />
+        <Source />
       </>
     ),
   },
