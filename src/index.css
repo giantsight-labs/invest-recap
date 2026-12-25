@@ -289,6 +289,33 @@ article:not(.report) td:nth-child(-n + 4) {
   font-size: 0.9375rem;
 }
 
+/* 해외·국내 고르기: 한 줄 안에서 고른 쪽만 떠 보인다 */
+.markets {
+  display: flex;
+  width: fit-content;
+  margin: 0 auto 1.25rem;
+  padding: 0.25rem;
+  border-radius: 0.875rem;
+  background: var(--fill);
+}
+
+.markets button {
+  width: auto;
+  margin: 0;
+  padding: 0.5rem 1.25rem;
+  border: 0;
+  border-radius: 0.625rem;
+  background: none;
+  color: var(--pico-muted-color);
+  font-size: 0.9375rem;
+}
+
+.markets button[aria-pressed='true'] {
+  background: var(--pico-contrast-background); /* Pico가 버튼 안에서 --pico-background-color를 강조색으로 바꾼다 */
+  color: var(--pico-contrast-inverse);
+  font-weight: 700;
+}
+
 .jump button:hover {
   background: var(--card);
   color: inherit;

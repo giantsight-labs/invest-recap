@@ -45,7 +45,7 @@ test('값이 있는 화면만 정해진 순서로 만든다', () => {
   assert.equal(step(kept, 'hold').rows[0].label, '최장 보유')
 })
 
-test('손실 종목이 있을 때만 눈물의 종목이 나오고, 통화가 섞이면 종목 순위를 내지 않는다', () => {
+test('손실 종목이 있을 때만 눈물의 종목이 나온다', () => {
   const f = funnel([
     t('2026-01-05', 'BUY', 10, 1000),
     t('2026-01-05', 'BUY', 10, 1000, '다른주식'),
@@ -55,16 +55,14 @@ test('손실 종목이 있을 때만 눈물의 종목이 나오고, 통화가 �
   assert.equal(step(f, 'best').rows[0].value, '가상주식')
   assert.equal(step(f, 'tears').rows[0].value, '다른주식')
   assert.equal(step(f, 'tears').stats![0][1].value, '-30.0%')
+})
 
+test('국내주식 결산은 금액을 원화로 보여 준다', () => {
   const won = (x: Trade): Trade => ({ ...x, currency: 'KRW' })
-  const mixed = funnel([
-    t('2026-01-05', 'BUY', 1, 1000),
-    won(t('2026-01-05', 'BUY', 1, 100000, '원화주식')),
-    t('2026-02-04', 'SELL', 1, 2000),
-    won(t('2026-02-04', 'SELL', 1, 50000, '원화주식')),
-  ])
-  assert.ok(!mixed.some((x) => x.id === 'best' || x.id === 'tears'))
-  assert.deepEqual(step(mixed, 'grade').rows.map((r) => r.label), ['총 실현 손익 (달러)', '실현 수익률 (달러)', '총 실현 손익 (원화)', '실현 수익률 (원화)'])
+  const f = funnel([won(t('2026-01-05', 'BUY', 1, 100000)), won(t('2026-02-04', 'SELL', 1, 150000))])
+  const plain = (s: string) => s.replace('\u2060', '')
+  assert.equal(plain(step(f, 'grade').rows[0].value), '+₩50,000')
+  assert.deepEqual(step(f, 'trades').stats![0].map((r) => r.value), ['1개', '₩100,000', '₩150,000'])
 })
 
 test('익절·손절은 같은 날 나눠 판 것을 한 번으로 세고 수익률도 합쳐서 낸다', () => {

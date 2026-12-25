@@ -62,7 +62,7 @@ export type Reentry = { sell: Trade; buy: Trade } // 전량 매도와 그 뒤 �
 export type Add = { buy: Trade; gapPct: number } // 추가 매수와 그 단가가 직전 평균 단가보다 몇 % 높았나 (음수 = 싸게 삼)
 // 불타기·물타기 종목 한 줄. gapPct = 평균 단가 대비 차이의 평균
 export type AddStock = { name: string; currency: Currency; count: number; gapPct: number; amount: number } // amount = 그 추가 매수들의 정산금액 합
-// 가장 많이 산·판 종목 (달러 거래만)
+// 가장 많이 산·판 종목
 export type Top = { name: string; amount: number; count: number }
 export type OpenLot = { buy: Trade; qty: number; heldDays: number }
 export type Excluded = { name: string; reason: string }
@@ -83,16 +83,15 @@ export type Metrics = {
   tradingDays: number
   perMonth: number
   // 금액은 모두 거래 통화 그대로다. 환율은 realizedKrw·buyFx·sellFx에만 쓴다.
-  // ponytail: 원화 거래와 달러 거래가 섞이면 합계·비중·가중치가 단위를 섞는다. 지금은 mixed로 화면에서 가리고, 국내 주식을 지원할 때 통화별로 나눈다.
+  // 합계·비중·가중치는 매매 통화가 하나라고 보고 더한다. 국내와 해외가 함께 있으면 splitMarkets로 먼저 나눈다.
   currency: Currency // 금액의 통화 (첫 매매의 통화)
-  mixed: boolean // 매매 거래의 통화가 둘 이상. 통화 구분 없이 더한 금액·비중은 보여 주지 않는다
   byMonth: { month: string; buys: number; sells: number; buy: number; sell: number; netBuy: number }[] // 정산금액. netBuy = buy − sell
   holdMedian?: number // 매도 금액 가중 중앙값
   holdMean?: number // 보유일을 아는 매도의 보유일 평균 (매도 금액 가중)
   // 꾸준히 산 종목: 가장 여러 달에 걸쳐 산 종목 (같으면 산 횟수, 산 금액 순). steadyMonths달 미만이면 없음
   steady?: { name: string; currency: Currency; months: number; count: number; amount: number }
-  // 달러 거래만 더한 금액과 종목. 화면은 달러로만 보여 준다
-  usd: { buy: number; sell: number; topBuy?: Top; topSell?: Top }
+  // 정산금액 합과 금액이 가장 큰 종목
+  amount: { buy: number; sell: number; topBuy?: Top; topSell?: Top }
   pyramids: AddStock[] // 불타기: 평균 단가보다 비싸게 더 산 종목, 횟수가 많은 순 5개
   dips: AddStock[] // 물타기: 평균 단가보다 싸게 더 산 종목, 횟수가 많은 순 5개
   holdBuckets: [number, number, number] // 7일 이하, 90일 이하, 그 이상
@@ -535,15 +534,14 @@ export function metrics(trades: Trade[], m: Matched, stock = stockKeys(trades)):
   }
   for (const t of deals) traded.get(stock(t))!.amount += t.netAmount
 
-  // 달러 거래만: 총 매수·매도 금액과 가장 많이 산·판 종목 (금액 기준, 횟수는 매매 결정 수)
-  const usd = deals.filter((t) => t.currency === 'USD')
+  // 가장 많이 산·판 종목 (금액 기준, 횟수는 매매 결정 수)
   const top = (side: Trade['side']): Top | undefined => {
     const by = new Map<string, Top>()
-    for (const t of usd.filter((t) => t.side === side)) {
+    for (const t of deals.filter((t) => t.side === side)) {
       const s = by.get(stock(t)) ?? { name: t.name, amount: 0, count: 0 }
       by.set(stock(t), { ...s, amount: s.amount + t.netAmount })
     }
-    for (const t of counted) if (t.side === side && by.has(stock(t))) by.get(stock(t))!.count++
+    for (const t of counted) if (t.side === side) by.get(stock(t))!.count++
     return extreme([...by.values()], (s) => s.amount, 1)
   }
   // 종목마다 추가 매수를 모아 횟수가 많은 순으로. 같으면 평균 단가와 더 많이 벌어진 쪽이 먼저
@@ -590,14 +588,13 @@ export function metrics(trades: Trade[], m: Matched, stock = stockKeys(trades)):
     tradingDays: new Set(deals.map((t) => t.tradeDate)).size,
     perMonth: byMonth.length ? (buys + sells) / byMonth.length : 0,
     currency: deals[0]?.currency ?? 'KRW',
-    mixed: new Set(deals.map((t) => t.currency)).size > 1,
     byMonth,
     holdMedian: holdMedian(m.closes),
     holdMean: wavg(timed, (c) => c.holdDays),
     steady: steady && steady.months >= RULES.steadyMonths ? steady : undefined,
-    usd: {
-      buy: sum(usd.filter((t) => t.side === 'BUY').map((t) => t.netAmount)),
-      sell: sum(usd.filter((t) => t.side === 'SELL').map((t) => t.netAmount)),
+    amount: {
+      buy: sum(deals.filter((t) => t.side === 'BUY').map((t) => t.netAmount)),
+      sell: sum(deals.filter((t) => t.side === 'SELL').map((t) => t.netAmount)),
       topBuy: top('BUY'),
       topSell: top('SELL'),
     },
@@ -684,7 +681,7 @@ export function classify(x: Metrics, m: Matched, stock: (t: Trade) => string): A
   const addDown = x.addDownRatio === undefined ? undefined : Number(x.addDownRatio.toFixed(3))
 
   const hold: Axis =
-    !x.mixed && x.heldRatio >= RULES.accumulate && x.buys >= RULES.minDeals && x.sells <= x.buys * RULES.fewSells
+    x.heldRatio >= RULES.accumulate && x.buys >= RULES.minDeals && x.sells <= x.buys * RULES.fewSells
       ? {
           axis: '보유 기간',
           label: '모으는',
@@ -736,18 +733,16 @@ export function classify(x: Metrics, m: Matched, stock: (t: Trade) => string): A
     hold,
     loss,
     add,
-    x.mixed
-      ? { axis: '집중도', basis: '원화와 달러 거래가 섞여 있어 비중을 계산하지 않음' }
-      : x.buys < RULES.minDeals
-        ? { axis: '집중도', basis: `산 횟수 ${x.buys}번 (${RULES.minDeals}번 이상 필요)` }
-        : {
-            axis: '집중도',
-            label: SCALES['집중도'].zones[top3 >= RULES.top3 ? 1 : 0],
-            basis: x.tickers <= 3 ? `거래한 종목이 ${x.tickers}개` : `${x.tickers}개 종목 중 상위 3종목에 산 금액의 ${rate(top3)}`,
-            pos: top3,
-            value: rate(top3),
-            sample: `산 ${x.buys}번`,
-          },
+    x.buys < RULES.minDeals
+      ? { axis: '집중도', basis: `산 횟수 ${x.buys}번 (${RULES.minDeals}번 이상 필요)` }
+      : {
+          axis: '집중도',
+          label: SCALES['집중도'].zones[top3 >= RULES.top3 ? 1 : 0],
+          basis: x.tickers <= 3 ? `거래한 종목이 ${x.tickers}개` : `${x.tickers}개 종목 중 상위 3종목에 산 금액의 ${rate(top3)}`,
+          pos: top3,
+          value: rate(top3),
+          sample: `산 ${x.buys}번`,
+        },
   ]
 }
 
@@ -764,6 +759,20 @@ export function typesOf([freq, hold, loss, add, top]: Axis[]): Axis[] {
 }
 export const typeOf = (axes: Axis[]): Axis | undefined => typesOf(axes)[0]
 export const typeName = (a?: Axis) => (a ? `${a.label} 투자자` : '아직 몰라요')
+
+// 해외주식과 국내주식은 거래 통화로 가른다.
+export const MARKET: Record<Currency, string> = { USD: '해외주식', KRW: '국내주식' }
+
+// 그해 매매가 있는 시장마다 그 시장의 거래만 담은 파일 목록. 원화와 달러를 한 숫자로 더하지 않게 결산을 따로 만든다.
+// 한 시장뿐이면 나누지 않는다. 매매 없이 받은 다른 통화 배당이나 전에 사서 들고만 있는 주식이 화면에서 사라지지 않게 한다.
+export function splitMarkets(files: Trade[][], year: number): { currency: Currency; files: Trade[][] }[] {
+  const traded = new Set(files.flat().filter((t) => isDeal(t) && t.tradeDate.startsWith(`${year}-`)).map((t) => t.currency))
+  const found = (['USD', 'KRW'] as const).filter((c) => traded.has(c))
+  return found.map((currency) => ({
+    currency,
+    files: found.length > 1 ? files.map((f) => f.filter((t) => t.currency === currency)) : files,
+  }))
+}
 
 export function buildReport(files: Trade[][], options: { year?: number } = {}): Report | null {
   const { trades: all, duplicates } = dedupe(files)

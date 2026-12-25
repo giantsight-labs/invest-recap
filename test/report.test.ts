@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { buildReport, dedupe, match, metrics, SCALES, typeName } from '../src/report.ts'
+import { buildReport, dedupe, match, metrics, SCALES, splitMarkets, typeName } from '../src/report.ts'
 import type { Line, Trade } from '../src/schema.ts'
 import { parseToss } from '../src/brokers/toss.ts'
 
@@ -487,16 +487,27 @@ test('32 연도를 고르면 새 지표는 그해 거래만 본다', () => {
   close(all.leverage.x3, 3000 / 3200)
 })
 
-test('33 통화 섞임', () => {
+test('33 해외와 국내를 모두 거래하면 결산을 나눈다', () => {
+  const krw = { ticker: 'K', name: '원화주식', currency: 'KRW' as const }
   const usd = ['01-01', '02-01', '03-01', '04-01', '05-01', '06-01'].map((d) => t(d, 'BUY', 1, 100))
-  const one = buildReport([usd])!
-  assert.equal(one.metrics.mixed, false)
-  assert.equal(one.axes.find((a) => a.axis === '보유 기간')?.label, '모으는')
-  const r = buildReport([[...usd, t('07-01', 'BUY', 1, 100000, { ticker: 'K', currency: 'KRW' })]])!
-  assert.equal(r.metrics.mixed, true)
-  assert.equal(r.metrics.heldRatio, 1) // 산 것을 모두 들고 있지만
-  assert.notEqual(r.axes.find((a) => a.axis === '보유 기간')?.label, '모으는')
-  assert.equal(r.axes.find((a) => a.axis === '집중도')?.label, undefined)
+  const files = [[...usd, t('07-01', 'BUY', 1, 100000, krw), t('07-02', 'SELL', 1, 120000, krw)]]
+  const [us, kr, ...rest] = splitMarkets(files, 2025)
+  assert.deepEqual([us.currency, kr.currency, rest.length], ['USD', 'KRW', 0])
+  const a = buildReport(us.files, { year: 2025 })!
+  assert.deepEqual([a.metrics.currency, a.metrics.amount.buy, a.metrics.sells], ['USD', 600, 0])
+  assert.equal(a.axes.find((x) => x.axis === '보유 기간')?.label, '모으는')
+  const b = buildReport(kr.files, { year: 2025 })!
+  assert.deepEqual([b.metrics.currency, b.metrics.amount.buy, b.metrics.amount.sell], ['KRW', 100000, 120000])
+  assert.deepEqual(b.metrics.realized, [{ currency: 'KRW', pnl: 20000, cost: 100000 }])
+})
+
+test('33-1 그해 매매가 한 시장뿐이면 나누지 않아 다른 통화의 배당도 남는다', () => {
+  const files = [[t('01-01', 'BUY', 1, 100), t('02-01', 'DIVIDEND', 0, 5000, { ticker: 'K', name: '원화주식', currency: 'KRW' })]]
+  const [only, ...rest] = splitMarkets(files, 2025)
+  assert.equal(rest.length, 0)
+  assert.deepEqual(only.files, files)
+  assert.deepEqual(buildReport(only.files)!.metrics.dividends, [{ currency: 'KRW', net: 5000 }])
+  assert.deepEqual(splitMarkets(files, 2024), []) // 그해 매매가 없으면 결산도 없다
 })
 
 test('34 산 기록보다 많이 판 뒤의 매수는 재진입으로 세지 않는다', () => {
@@ -713,7 +724,7 @@ test('46 산 횟수가 적으면 집중도를 정하지 않는다', () => {
   assert.equal(axis(r, '집중도').basis, '산 횟수 1번 (5번 이상 필요)')
 })
 
-test('47 총 매수·매도 금액, 가장 많이 산·판 종목, 평균 보유일, 불타기·물타기 (달러만)', () => {
+test('47 총 매수·매도 금액, 가장 많이 산·판 종목, 평균 보유일, 불타기·물타기', () => {
   const y = { ticker: 'Y', name: '가상Y' }
   const trades = [
     t('01-01', 'BUY', 10, 1000), // 단가 100
@@ -722,13 +733,12 @@ test('47 총 매수·매도 금액, 가장 많이 산·판 종목, 평균 보유
     t('01-05', 'BUY', 10, 1200), // 평균 100보다 +20% (불타기)
     t('01-10', 'BUY', 10, 900), // 평균 110보다 싸게 (물타기)
     t('01-20', 'SELL', 30, 3600),
-    t('01-21', 'BUY', 1, 999999, { ticker: 'K', name: '원화주식', currency: 'KRW' }), // 달러 합계에서 빠진다
   ]
   const x = metrics(trades, match(trades))
-  assert.equal(x.usd.buy, 3225)
-  assert.equal(x.usd.sell, 3600)
-  assert.deepEqual(x.usd.topBuy, { name: '가상주식', amount: 3100, count: 3 })
-  assert.deepEqual(x.usd.topSell, { name: '가상주식', amount: 3600, count: 1 })
+  assert.equal(x.amount.buy, 3225)
+  assert.equal(x.amount.sell, 3600)
+  assert.deepEqual(x.amount.topBuy, { name: '가상주식', amount: 3100, count: 3 })
+  assert.deepEqual(x.amount.topSell, { name: '가상주식', amount: 3600, count: 1 })
   close(x.holdMean, (19 * 10 + 15 * 10 + 10 * 10) / 30)
   assert.deepEqual(
     x.pyramids.map((a) => [a.name, a.count]),
