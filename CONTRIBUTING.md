@@ -46,6 +46,11 @@ PDF를 넣으면 **글자 추출 → 증권사 판별과 해석 → 검산 → �
 
 `python3 scripts/logos.py`를 실행하면 로고와 식별자 표(`src/logos.ts`)를 다시 만듭니다. 받을 종목은 스크립트 위쪽 목록에서 고릅니다.
 
+## 로컬 자료
+
+- `docs/기획서/`: MVP 기획서입니다 (`k_tradelocal_mvp.md` v1.0, `k_tradelocal_mvp_v1.1.md` v1.1).
+- `local-samples/`: 개발자가 직접 확인하려고 둔 실제 거래내역서 원본과 내보내기 결과입니다. 개인 계좌 정보가 들어 있으므로 커밋하거나 공개 저장소에 올리지 마세요. 테스트에는 익명화한 가상 픽스처(`test/fixtures/`)만 씁니다.
+
 ## 보안에서 지킬 것
 
 - 보안 헤더(CSP)는 `public/_headers`에만 적습니다. `<meta>` 태그로 넣은 CSP는 Worker에 적용되지 않습니다.

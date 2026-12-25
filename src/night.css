@@ -1,4 +1,4 @@
-/* A안의 파일 화면과 보고서: 랜딩·스토리와 같은 검은 바탕. main.tsx가 A안에만 data-theme="dark"를 붙인다.
+/* 파일 화면과 결과 리포트: 첫 화면·결과 화면과 같은 검은 바탕. main.tsx가 data-theme="dark"를 붙인다.
    모양은 index.css를 그대로 쓰고 색만 바꾼다. 파랑 강조색은 쓰지 않는다: 파랑은 손실에만 남긴다. */
 :root[data-theme='dark'] {
   --up: #ff5f6b;

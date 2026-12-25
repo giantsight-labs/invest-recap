@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { buildFunnel } from '../src/funnel.ts'
+import { buildReport } from '../src/report.ts'
+import type { Trade } from '../src/schema.ts'
+
+let n = 0
+const t = (tradeDate: string, side: Trade['side'], qty: number, net: number, name = '가상주식'): Trade => ({
+  id: `t#${n++}`,
+  tradeDate,
+  broker: 'TOSS',
+  accountMasked: 'A',
+  ticker: name,
+  name,
+  side,
+  qty,
+  price: net / qty,
+  currency: 'USD',
+  grossAmount: net,
+  fee: 0,
+  tax: 0,
+  netAmount: net,
+  source: { file: 't', page: 1, row: n },
+})
+const funnel = (trades: Trade[]) => buildFunnel(buildReport([trades], { year: 2026 })!)
+const step = (f: ReturnType<typeof buildFunnel>, id: string) => f.find((x) => x.id === id)!
+
+test('값이 있는 화면만 정해진 순서로 만든다', () => {
+  const f = funnel([t('2026-01-05', 'BUY', 10, 1000), t('2026-02-04', 'SELL', 10, 1200)])
+  // 유형을 모르면 유형 화면 없이 매매부터 시작한다. 사고 한 번 판 것이 전부라 최애·꾸준히 산 종목도 없다
+  assert.deepEqual(f.map((x) => x.id), ['trades', 'grade', 'best', 'exits', 'hold'])
+  assert.deepEqual(step(f, 'trades').rows.map((r) => [r.label, r.value]), [['매수 횟수', '1번'], ['매도 횟수', '1번']])
+  assert.deepEqual(step(f, 'grade').rows.map((r) => [r.label, r.value.replace('\u2060', '')]), [['총 실현 손익', '+$200.00'], ['실현 수익률', '+20.0%']])
+  assert.equal(step(f, 'best').rows[0].value, '가상주식')
+  // 다시 사면 세 번 거래한 종목이 되어 최애가 되고, 효자와 같다고 알려 준다
+  const again = funnel([t('2026-01-05', 'BUY', 10, 1000), t('2026-02-04', 'SELL', 10, 1200), t('2026-03-04', 'BUY', 10, 1100)])
+  assert.deepEqual(step(again, 'favorite').notes, ['올해 가장 자주 사고판 종목이에요.', '효자 종목과 같아요.'])
+  assert.equal(step(f, 'hold').rows[0].value, '30일')
+  assert.equal(new Set(f.map((x) => x.id)).size, f.length)
+  for (const x of f) assert.ok(x.summary && x.title && x.notes.length, x.id)
+
+  // 팔지 않았으면 성적표·익절·효자 화면이 없고, 보유 기간은 들고 있는 기간만 보여 준다
+  const kept = funnel([t('2026-01-05', 'BUY', 10, 1000)])
+  assert.deepEqual(kept.map((x) => x.id), ['trades', 'hold'])
+  assert.equal(step(kept, 'hold').rows[0].label, '최장 보유')
+})
+
+test('손실 종목이 있을 때만 눈물의 종목이 나온다', () => {
+  const f = funnel([
+    t('2026-01-05', 'BUY', 10, 1000),
+    t('2026-01-05', 'BUY', 10, 1000, '다른주식'),
+    t('2026-02-04', 'SELL', 10, 1200),
+    t('2026-02-04', 'SELL', 10, 700, '다른주식'),
+  ])
+  assert.equal(step(f, 'best').rows[0].value, '가상주식')
+  assert.equal(step(f, 'tears').rows[0].value, '다른주식')
+  assert.equal(step(f, 'tears').stats![0][1].value, '-30.0%')
+})
+
+test('국내주식 결산은 금액을 원화로 보여 준다', () => {
+  const won = (x: Trade): Trade => ({ ...x, currency: 'KRW' })
+  const f = funnel([won(t('2026-01-05', 'BUY', 1, 100000)), won(t('2026-02-04', 'SELL', 1, 150000))])
+  const plain = (s: string) => s.replace('\u2060', '')
+  assert.equal(plain(step(f, 'grade').rows[0].value), '+₩50,000')
+  assert.deepEqual(step(f, 'trades').stats![0].map((r) => r.value), ['1개', '₩100,000', '₩150,000'])
+})
+
+test('익절·손절은 같은 날 나눠 판 것을 한 번으로 세고 수익률도 합쳐서 낸다', () => {
+  const r = buildReport(
+    [
+      [
+        t('2026-01-05', 'BUY', 10, 1000),
+        // 같은 날 두 번에 나눠 팔았다. 따로 보면 익절 1건 · 손절 1건이지만 합치면 +5% 익절 한 번이다
+        t('2026-02-04', 'SELL', 5, 600),
+        t('2026-02-04', 'SELL', 5, 450),
+        t('2026-03-02', 'BUY', 10, 1000, '다른주식'),
+        t('2026-03-12', 'SELL', 10, 1005, '다른주식'), // +0.5%는 본전
+        t('2026-04-01', 'SELL', 3, 300, '모르는주식'), // 산 기록이 없다
+      ],
+    ],
+    { year: 2026 },
+  )!
+  const x = r.metrics
+  assert.deepEqual([x.wins, x.cuts, x.flats, x.priced, x.unpriced], [1, 0, 1, 3, 1])
+  assert.ok(Math.abs(x.avgWinPct! - 5) < 1e-9)
+  const exits = step(buildFunnel(r), 'exits')
+  assert.equal(exits.rows[0].value, '100%')
+  assert.deepEqual(exits.stats![0].map((s) => s.value), ['1번', '0번', '1번'])
+  assert.deepEqual(exits.notes, ['얼마에 샀는지 모르는 매도 1번은 뺐어요.'])
+})
+
+test('꾸준히 산 종목은 세 달 이상 산 종목이 있을 때만, 불타기·물타기는 횟수와 금액을 함께 보여 준다', () => {
+  const f = funnel([
+    t('2026-01-05', 'BUY', 10, 1000),
+    t('2026-02-05', 'BUY', 10, 1200), // 평균 100보다 비싸게 (불타기)
+    t('2026-03-05', 'BUY', 10, 900), // 평균 110보다 싸게 (물타기)
+    t('2026-03-05', 'BUY', 1, 90), // 같은 날 두 번째 매수는 세지 않는다
+    t('2026-01-05', 'BUY', 1, 50, '다른주식'),
+    t('2026-02-05', 'BUY', 1, 50, '다른주식'),
+  ])
+  const steady = step(f, 'steady')
+  assert.equal(steady.rows[0].value, '가상주식')
+  assert.deepEqual(steady.stats![0].map((s) => s.value.replace('\u2060', '')), ['3달', '3번', '$3,190.00'])
+  const adds = step(f, 'adds')
+  assert.deepEqual(adds.rows.map((r) => [r.label, r.value]), [['불타기 종목', '가상주식'], ['물타기 종목', '가상주식']])
+  assert.match(adds.rows[0].caption!, /20\.0% 비싸게 1번 더 샀어요 · \$1,200\.00/)
+  assert.match(adds.rows[1].caption!, /싸게 1번 더 샀어요 · \$900\.00/)
+  // 두 달만 산 종목뿐이면 꾸준히 산 종목 화면이 없다
+  assert.ok(!funnel([t('2026-01-05', 'BUY', 1, 50), t('2026-02-05', 'BUY', 1, 50)]).some((x) => x.id === 'steady'))
+})
+
+test('유형이 있으면 첫 화면이고, 두 번째로 뚜렷한 축이 보조 성향이다', () => {
+  // 5번 모두 사서 이틀 뒤에 팔았다: 단기 투자자, 매매 빈도는 느긋한
+  const r = buildReport(
+    [[1, 2, 3, 4, 5].flatMap((m) => [t(`2026-0${m}-01`, 'BUY', 10, 1000, `종목${m}`), t(`2026-0${m}-03`, 'SELL', 10, 1100, `종목${m}`)])],
+    { year: 2026 },
+  )!
+  assert.deepEqual([r.type?.label, r.subtype?.label], ['단기', '느긋한'])
+  const f = buildFunnel(r)
+  assert.equal(f[0].id, 'type')
+  assert.deepEqual(f[0].rows, [{ label: '느긋한 성향의', value: '단기 투자자' }])
+  assert.equal(f[0].summary, '느긋한 성향의 단기 투자자')
+  assert.equal(f[0].card!.length, 5)
+})
