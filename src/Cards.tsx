@@ -87,6 +87,8 @@ export function TypeCard({ label, name, rows }: { label: string; name: string; r
   )
 }
 
+const NOTICE = '올린 거래내역서만으로 계산해 실제 계좌와 다를 수 있어요 · 투자 권유가 아니에요'
+
 // 공유 이미지. 화면의 핵심 카드를 캔버스에 다시 그린다 (DOM을 찍는 라이브러리 없이). 색은 story.css 변수에서 읽는다.
 async function draw(title: string, type: string, nums: [string, string][]): Promise<Blob> {
   await document.fonts.ready
@@ -118,11 +120,13 @@ async function draw(title: string, type: string, nums: [string, string][]): Prom
   const col = (W - 2 * P) / 2
   nums.forEach(([k, v], i) => {
     const x = P + (i % 2) * col
-    const y = 640 + Math.floor(i / 2) * 165
+    const y = 630 + Math.floor(i / 2) * 155
     put(k, x, y, col - 32, 500, 30, color('--s-muted'))
     put(v, x, y + 62, col - 32, 700, 50, color('--s-fg'))
   })
-  put('스노우볼 · 거래내역서는 내 기기를 떠나지 않아요', P, H - 72, W - 2 * P, 500, 28, color('--s-muted'))
+  put('스노우볼 · 거래내역서는 내 기기를 떠나지 않아요', P, H - 116, W - 2 * P, 500, 28, color('--s-muted'))
+  // 이미지는 사이트 밖으로 나가므로 유의사항(Notice.tsx)을 한 줄로 줄여 함께 싣는다
+  put(NOTICE, P, H - 72, W - 2 * P, 400, 24, color('--s-muted'))
   return new Promise((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error('이미지를 만들지 못했어요'))), 'image/png'))
 }
 
