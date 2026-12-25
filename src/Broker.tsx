@@ -9,9 +9,6 @@ type Id = Trade['broker']
 const LOGO: Record<Id, string> = { TOSS: toss, KIWOOM: kiwoom, MERITZ: meritz }
 const IDS = Object.keys(BROKER) as Id[]
 
-// 증권사에서 받을 PDF 이름
-const PAPER: Record<Id, string> = { TOSS: '거래내역서 (달러)', KIWOOM: '잔고 및 거래 명세서', MERITZ: '거래내역 증명서 (국문)' }
-
 export default function Broker({ id }: { id: Id }) {
   return (
     <span className="broker">
@@ -31,18 +28,15 @@ export function Brokers() {
   ))
 }
 
-// 증권사마다 받을 PDF. 첫 화면의 소개가 쓴다.
-export function Papers() {
+// 지원하는 증권사 목록. 첫 화면의 쓰는 방법이 쓴다.
+export function BrokerList() {
   return (
-    <dl>
+    <ul className="brokers" aria-label="지원 증권사">
       {IDS.map((id) => (
-        <div key={id}>
-          <dt>
-            <Broker id={id} />
-          </dt>
-          <dd>{PAPER[id]}</dd>
-        </div>
+        <li key={id}>
+          <Broker id={id} />
+        </li>
       ))}
-    </dl>
+    </ul>
   )
 }
