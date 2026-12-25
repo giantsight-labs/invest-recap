@@ -2,19 +2,23 @@ import { type FormEvent, useEffect, useEffectEvent, useMemo, useRef, useState, u
 import { Brokers } from './Broker.tsx'
 import { parseFile } from './brokers/index.ts'
 import Chat, { type Entry } from './Chat.tsx'
+import Funnel from './Funnel.tsx'
+import { buildFunnel } from './funnel.ts'
 import Landing from './Landing.tsx'
 import { seed } from './mock.ts'
+import Loading from './Loading.tsx'
 import Method from './Method.tsx'
 import Report from './Report.tsx'
 import Result, { type Item } from './Result.tsx'
 import Slot from './Slot.tsx'
 import { buildReport, overlap, YEAR } from './report.ts'
 import { Highlight, Metal, Moments } from './Cards.tsx'
+import { Logos } from './Logo.tsx'
 import { buildCards } from './story.ts'
 import { buildAnswers } from './storyB.ts'
 import Totals from './Totals.tsx'
 import { buildTotals } from './totals.ts'
-import { B } from './variant.ts'
+import { B, C } from './variant.ts'
 import './night.css'
 import type { WorkerRequest, WorkerResponse } from './worker.ts'
 
@@ -54,12 +58,15 @@ export default function App() {
   const [tried, setTried] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [log, setLog] = useState<Entry[]>(() => (first.length ? [{ ids: first.map((it) => it.id) }] : [])) // B안 대화에서 내가 한 일. 보고서를 보고 와도 남게 여기 둔다
+  // 지금 읽는 파일의 id. 있는 동안 기다리는 화면을 보여 준다 (B안은 대화 안에서 기다린다)
+  const [batch, setBatch] = useState<number[] | null>(null)
   // 파일을 넣기 전의 첫 화면은 소개 페이지다
   const landing = items.length === 0
+  const loading = batch !== null
   useEffect(() => {
     if (B && page !== '#report') return // 대화는 Chat이 마지막 말로 옮긴다
     scrollTo({ top: 0, behavior: 'instant' })
-  }, [page, landing])
+  }, [page, landing, loading])
 
   // B안 대화 중에는 주소에서 #report를 지운다. 남아 있으면 파일을 읽자마자 보고서로 넘어간다
   useEffect(() => {
@@ -135,6 +142,7 @@ export default function App() {
       }),
     )
     setItems((prev) => [...prev, ...added])
+    if (added.length) setBatch((prev) => [...(prev ?? []), ...added.map((it) => it.id)])
     setLog((prev) => [...prev, { ids: added.map((it) => it.id) }])
     added.filter((it) => !it.result).forEach(post)
   }
@@ -174,6 +182,7 @@ export default function App() {
     password.current = String(new FormData(e.currentTarget).get('password') ?? '')
     const locked = items.filter((it) => it.result?.kind === 'need-password')
     setItems((prev) => prev.map((it) => (it.result?.kind === 'need-password' ? { ...it, result: undefined } : it)))
+    setBatch(locked.map((it) => it.id))
     locked.forEach(post)
     setTried(true)
     setLog((prev) => [...prev, { ids: locked.map((it) => it.id), password: true }])
@@ -187,11 +196,13 @@ export default function App() {
     setItems([])
     setTried(false)
     setLog([])
+    setBatch(null)
   }
 
   const locked = items.some((it) => it.result?.kind === 'need-password')
   // 파기(setItems([]))하면 보고서도 함께 사라진다.
   const files = useMemo(() => items.flatMap((it) => (it.parsed ? [it.parsed.trades] : [])), [items])
+  const trades = useMemo(() => files.flat(), [files])
   // 2026년 매매가 없으면 buildReport가 전체 기간으로 돌아가므로 보고서를 만들지 않는다.
   const report = useMemo(() => {
     const r = buildReport(files, { year: YEAR })
@@ -201,6 +212,7 @@ export default function App() {
   // 장면 카드도 같은 2026년 보고서로 만든다.
   const cards = useMemo(() => report && buildCards(report), [report])
   const answers = useMemo(() => report && buildAnswers(report), [report])
+  const funnel = useMemo(() => report && buildFunnel(report), [report])
   const ready = report !== null
   const pending = items.some((it) => !it.result)
   // 거래처럼 여러 파일에 겹친 것은 한 번만 센다. 쪽 번호는 파일마다 달라서 원문 줄만 비교한다.
@@ -234,14 +246,17 @@ export default function App() {
   )
   // 결과 페이지: 핵심 카드 → 장면 카드 → 자세한 보고서. A안은 보고서 단락 버튼을 보고서 바로 위에 둔다
   const sheet = report && (
-    <>
+    <Logos trades={trades}>
       <Highlight report={report} />
       {cards!.length > 0 && <Moments cards={cards!} />}
       <h2 className="sheet-title">자세한 보고서</h2>
       {!B && jump}
       <Report report={report} unparsed={unparsed} />
       {totals.stocks.length > 0 && <Totals totals={totals} />}
-    </>
+      <footer className="muted">
+        결과는 올린 거래내역서만으로 계산해 실제 계좌와 다를 수 있어요. 금융회사의 투자성향 진단이나 투자 권유가 아니에요.
+      </footer>
+    </Logos>
   )
 
   if (B && page === '#report' && report)
@@ -273,11 +288,26 @@ export default function App() {
       />
     )
 
-  if (page === '#report')
+  if (batch) {
+    const read = items.filter((it) => batch.includes(it.id)).reduce((n, it) => n + (it.parsed?.trades.length ?? 0), 0)
+    return (
+      <Loading pending={pending} ok={ready && !locked && read > 0} trades={read} onDone={() => setBatch(null)} onPurge={purge} />
+    )
+  }
+
+  if (C && page === '#story' && funnel)
+    return (
+      <Logos trades={trades}>
+        <Funnel steps={funnel} year={YEAR} />
+      </Logos>
+    )
+
+  if (page === '#report' || (C && page === '#story'))
     return (
       <main className="container night">
         <nav>
           <a href="#">← 파일 넣기</a>
+          {C && ready && <a href="#story" className="foil-button">하나씩 보기</a>}
           <Method />
         </nav>
         {!ready && (
@@ -298,10 +328,10 @@ export default function App() {
   return (
     <main className="container night">
       <header>
-        <Metal shape={pending ? 'hourglass' : ready && !locked ? 'star' : 'orb'} />
+        <Metal shape={ready && !locked ? 'star' : 'orb'} />
         <p className="name">K-TradeLocal</p>
         <hgroup>
-          <h1>{pending ? '읽고 있어요' : locked ? '잠긴 파일이 있어요' : ready ? `${YEAR}년 결산이 준비됐어요` : '거래내역서를 더 넣어 주세요'}</h1>
+          <h1>{locked ? '잠긴 파일이 있어요' : ready ? `${YEAR}년 결산이 준비됐어요` : '거래내역서를 더 넣어 주세요'}</h1>
         </hgroup>
         <p className="badge">파일은 이 브라우저 안에서만 읽고 어디로도 보내지 않아요</p>
       </header>
@@ -327,9 +357,9 @@ export default function App() {
         )}
 
         <div className="actions">
-          {ready && !pending && (
-            <a href="#report" role="button" className="foil-button">
-              보고서 보기
+          {ready && (
+            <a href={C ? '#story' : '#report'} role="button" className="foil-button">
+              {C ? '결과 보기' : '보고서 보기'}
             </a>
           )}
           <button type="button" className="secondary" onClick={purge}>
@@ -351,7 +381,7 @@ export default function App() {
               빼기
             </button>
           </header>
-          {it.result ? <Result result={it.result} parsed={it.parsed} /> : <p aria-busy="true">읽는 중…</p>}
+          {it.result && <Result result={it.result} parsed={it.parsed} />}
         </article>
       ))}
     </main>

@@ -2,6 +2,7 @@ import { Fragment, useState } from 'react'
 import { DASH, money, tone } from './format.ts'
 import { YEAR } from './report.ts'
 import Broker from './Broker.tsx'
+import { Logo } from './Logo.tsx'
 import Title from './Title.tsx'
 import { avgCost, type Holding, type Totals as T } from './totals.ts'
 
@@ -71,7 +72,10 @@ export default function Totals({ totals }: { totals: T }) {
                 return (
                   <li key={`${s.key}|${s.currency}`}>
                     <span>
-                      <strong>{s.name}</strong>
+                      <strong>
+                        <Logo name={s.name} />
+                        {s.name}
+                      </strong>
                       <small>
                         남은 수량 {qty(s.heldQty)}주{s.mismatch && ' (실제와 다를 수 있어요)'}
                       </small>
@@ -138,7 +142,8 @@ export default function Totals({ totals }: { totals: T }) {
                     <tr>
                       <th scope="row">
                         <button type="button" className="link" aria-expanded={expanded} onClick={() => toggle(k)}>
-                          {expanded ? '▾' : '▸'} {s.name}
+                          {expanded ? '▾' : '▸'} <Logo name={s.name} />
+                          {s.name}
                         </button>
                         <small className="muted">
                           {' '}
@@ -168,7 +173,7 @@ export default function Totals({ totals }: { totals: T }) {
         </div>
         <p className="muted">
           실현손익은 산 값을 아는 매도만 계산했어요. 원가는 증권사·계좌마다 따로 맞춰요 (토스에서 산 주식을 키움에서 판 것으로 보지 않아요).
-          키움은 잔고를 주지 않아서 남은 수량이 산 수량 − 판 수량이에요. 액면분할이나 입출고가 있던 종목은 “수량 불일치”로 표시해요.
+          키움은 내역서 1쪽의 잔고 현황에서 거꾸로 세어 남은 수량을 맞춰요. 조회 기간이 발급일보다 먼저 끝나면 잔고를 알 수 없어 산 수량 − 판 수량으로 계산해요. 액면분할이나 입출고가 있던 종목은 “수량 불일치”로 표시해요.
         </p>
       </details>
     </article>

@@ -4,7 +4,8 @@ import { Brokers, Papers } from './Broker.tsx'
 import Candle from './Candle.tsx'
 import { tone } from './format.ts'
 import Method from './Method.tsx'
-import { YEAR } from './report.ts'
+import TossOpen from './Open.tsx'
+import { RULES, YEAR } from './report.ts'
 import Result, { type Item } from './Result.tsx'
 import { DevTools, Offline, Promises } from './Safe.tsx'
 import { SOON } from './schema.ts'
@@ -13,6 +14,9 @@ import './chat.css'
 
 // 내가 한 일 하나. 답은 저장하지 않고 지금 상태에서 만들어, 파일이 늘면 숫자도 함께 맞춰진다.
 export type Entry = { ids: number[]; password?: boolean } | { ask: string }
+
+// 결과가 나온 뒤에도 계속 물어볼 수 있는 질문
+const CALC = '숫자는 어떻게 계산했어?'
 
 // 안전 답에 인터넷을 끊고 해 보기 버튼이 있어서 warm을 받아 만든다.
 const faq = (warm: () => Promise<boolean>): { ask: string; mood: Mood; answer: ReactNode }[] => [
@@ -38,6 +42,7 @@ const faq = (warm: () => Promise<boolean>): { ask: string; mood: Mood; answer: R
       <>
         <p>증권사에서 이 이름의 PDF를 받아 주세요.</p>
         <Papers />
+        <TossOpen />
         <p>{SOON}은 준비 중이에요.</p>
         <p>
           지금은 해외주식 거래를 읽어요. {YEAR - 1}년에 산 주식을 올해 팔았다면 {YEAR - 1}년 내역서도 같이 넣어 주세요. 여러 개를 한꺼번에
@@ -55,6 +60,22 @@ const faq = (warm: () => Promise<boolean>): { ask: string; mood: Mood; answer: R
         <Promises />
         <Offline warm={warm} />
         <DevTools />
+      </>
+    ),
+  },
+  {
+    ask: CALC,
+    mood: 'happy',
+    answer: (
+      <>
+        <p>올린 거래내역서에 적힌 거래만 보고 계산해요.</p>
+        <ul>
+          <li>번 돈은 산 값을 아는 매도만 더해요. 조회 기간 전에 산 주식을 팔았다면 그 매도는 빠져요.</li>
+          <li>아직 들고 있는 주식의 손익은 들어 있지 않아요.</li>
+          <li>익절 타율에서 수익률 ±{RULES.flatPct}% 이내인 본전 매도는 횟수에서 빼요.</li>
+          <li>원화와 달러 거래가 섞이면 금액을 합친 숫자는 빼요.</li>
+        </ul>
+        <p>빠진 매도가 몇 건인지는 보고서 맨 아래 "이 보고서가 본 데이터"에 적어 둬요.</p>
       </>
     ),
   },
@@ -138,7 +159,7 @@ export default function Chat({
   }, [log.length, pending])
 
   const asked = new Set(log.map((e) => 'ask' in e && e.ask))
-  const asks = (answers ?? FAQ).map((q) => q.ask).filter((q) => !asked.has(q))
+  const asks = (answers ? [...answers, { ask: CALC }] : FAQ).map((q) => q.ask).filter((q) => !asked.has(q))
   const has = (e: Entry, id: number) => 'ids' in e && e.ids.includes(id)
   const lastFiles = log.findLastIndex((e) => items.some((it) => has(e, it.id)))
 

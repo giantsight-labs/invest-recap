@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { buildFunnel } from '../src/funnel.ts'
 import { buildReport } from '../src/report.ts'
 import type { Trade } from '../src/schema.ts'
 import { buildCards, buildStory } from '../src/story.ts'
@@ -114,4 +115,17 @@ test('장면 카드: 표지·유형을 빼고 빨리 판 주식 · 불타기 · 
   const dip = buildCards(r).find((s) => s.id === 'dip')!
   assert.equal(dip.big, '가상주식')
   assert.match(dip.sub, /싸게 1번 더 샀어요/)
+})
+
+test('C안은 사고판 횟수와 보통 보유 기간을 먼저 보여 주고 나머지는 A안과 같다', () => {
+  const r = buildReport([[t('2026-01-05', 'BUY', 10, 1000), t('2026-02-04', 'SELL', 10, 1200)]], { year: 2026 })!
+  const f = buildFunnel(r)
+  assert.deepEqual(f[0].rows, [['산 횟수', '1번'], ['판 횟수', '1번']])
+  assert.deepEqual(f[1].rows, [['', '30일']])
+  assert.deepEqual(f.slice(2).map((x) => [x.id, x.rows[0][1]]), buildStory(r).slice(1).map((x) => [x.id, x.big]))
+  assert.equal(new Set(f.map((x) => x.id)).size, f.length)
+
+  // 팔지 않았으면 보유 기간 화면이 없다
+  const kept = buildFunnel(buildReport([[t('2026-01-05', 'BUY', 10, 1000)]], { year: 2026 })!)
+  assert.deepEqual(kept.map((x) => x.id), ['count', 'hold', 'type'])
 })

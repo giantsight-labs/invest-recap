@@ -346,6 +346,7 @@ article:not(.report) td:nth-child(-n + 4) {
 }
 
 .summary {
+  container-type: inline-size; /* 큰 금액 글자 크기를 카드 폭에 맞춘다 */
   word-break: keep-all;
 }
 
@@ -437,9 +438,10 @@ article:not(.report) td:nth-child(-n + 4) {
   letter-spacing: -0.02em;
 }
 
-/* 통화가 여럿이면 통화마다 한 줄 */
+/* 통화가 여럿이면 통화마다 한 줄. 금액이 길면(--n 글자) 카드 폭에 들어오게 글자를 줄인다 */
 .big span {
   display: block;
+  font-size: min(1em, 160cqi / var(--n, 1));
 }
 
 .ends {
@@ -638,7 +640,7 @@ article:not(.report) td:nth-child(-n + 4) {
 
 .stocks button {
   display: grid;
-  grid-template-columns: 1fr 4rem 9rem; /* 고정 폭이라 줄마다 작은 선이 같은 자리에 선다 */
+  grid-template-columns: 1fr 4rem minmax(9rem, auto); /* 보통은 고정 폭이라 줄마다 작은 선이 같은 자리에 선다. 큰 금액이면 넓어진다 */
   align-items: center;
   gap: 1rem;
   width: 100%;
@@ -727,6 +729,7 @@ button.more {
 
 .pill {
   justify-self: end;
+  white-space: nowrap;
   font-weight: 700;
   text-align: right;
 }
@@ -1080,4 +1083,31 @@ nav .method li {
 }
 .broker + .broker {
   margin-left: 0.6em;
+}
+
+/* 종목 로고. 어두운 로고가 밤 화면에서도 보이게 흰 바탕을 깐다 */
+.logo {
+  margin-right: 0.4em;
+  border-radius: 4px;
+  background: #fff;
+  vertical-align: -0.25em;
+  object-fit: contain;
+}
+
+/* 토스 앱 바로가기 (Open.tsx). 휴대폰에서만 그려지고, 어두운 소개 화면과 밝은 대화 화면에서 함께 쓴다 */
+.open {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+.open a {
+  padding: 0.625rem 1.125rem;
+  border: 1px solid currentColor;
+  border-radius: 99rem;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+.open small {
+  opacity: 0.7;
 }
