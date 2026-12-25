@@ -43,15 +43,20 @@
   outline-offset: 3px;
 }
 
-/* 파일 넣기 버튼. 진짜 입력창은 숨기되 키보드 초점은 받는다 */
+/* 파일 넣기 버튼. 화면 아래에 본문 폭으로 떠 있다. 밝은 안전 단락 위에서도 보이게 무지갯빛과 그림자를 쓴다. 진짜 입력창은 숨기되 키보드 초점은 받는다 */
 .landing .pick {
-  position: relative;
-  display: inline-block;
+  position: fixed;
+  bottom: max(1.5rem, env(safe-area-inset-bottom));
+  inset-inline: var(--gutter);
+  z-index: 10;
   width: auto;
-  margin: 0;
-  padding: 1rem 1.75rem;
+  max-width: calc(72rem - 2 * var(--gutter)); /* 넓은 화면에서는 본문 폭에 맞춘다 */
+  margin: 0 auto;
+  padding: 1.125rem 1.5rem;
   border-radius: 99rem;
-  background: var(--s-fg);
+  background: var(--s-foil);
+  box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.35);
+  text-align: center;
   color: var(--s-ink);
   font-size: 1.0625rem;
   font-weight: 600;
@@ -59,10 +64,11 @@
 }
 .landing .pick:hover,
 .landing .pick[data-dragging] {
-  background: var(--s-foil);
+  filter: brightness(1.08);
 }
 .landing .pick:has(:focus-visible) {
   outline: 2px solid var(--s-fg);
+  box-shadow: 0 0 0 6px var(--s-ink); /* 밝은 단락 위에서도 초점이 보이게 */
   outline-offset: 3px;
 }
 .pick input {
@@ -85,7 +91,7 @@
 }
 .landing .hero {
   margin-inline: auto;
-  padding: 1.5rem var(--gutter) 2rem;
+  padding: 1.5rem var(--gutter) 7.5rem; /* 아래는 떠 있는 버튼 자리 */
 }
 .landing .hero .name {
   font-weight: 600;
@@ -323,7 +329,8 @@
   }
 }
 
-.end {
+.landing .end {
+  padding-bottom: 9rem; /* 떠 있는 버튼에 가리지 않게 */
   display: flex;
   flex-direction: column;
   align-items: center;
