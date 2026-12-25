@@ -12,7 +12,8 @@ const IDS = Object.keys(BROKER) as Id[]
 export default function Broker({ id }: { id: Id }) {
   return (
     <span className="broker">
-      <img src={LOGO[id]} alt="" width={20} height={20} />
+      {/* 이 페이지의 인터넷을 끊은 뒤에는 못 받을 수 있다 */}
+      <img src={LOGO[id]} alt="" width={20} height={20} onError={(e) => (e.currentTarget.hidden = true)} />
       {BROKER[id]}
     </span>
   )

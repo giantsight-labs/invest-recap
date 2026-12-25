@@ -288,12 +288,13 @@
   border-radius: 1.25rem;
   background: color-mix(in srgb, var(--s-ink) 6%, transparent);
 }
-.landing .safe .offline ol {
-  margin: 0;
-  padding-left: 1.25rem;
+/* 끊은 뒤의 알림 자리. 비어 있을 때는 간격을 차지하지 않는다 */
+.landing .safe .offline [role='status']:empty {
+  position: absolute;
 }
-.landing .safe .offline li {
-  margin-bottom: 0.25rem;
+/* 첫 화면의 작은 글씨 색은 어두운 바탕용이라 이 밝은 상자에서는 흐리다 */
+.landing .safe .offline small {
+  color: color-mix(in srgb, var(--s-ink) 72%, transparent);
 }
 .landing .safe .offline button {
   width: auto;
