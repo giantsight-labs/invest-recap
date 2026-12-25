@@ -239,7 +239,7 @@ export default function Chat({
   return (
     <main className="chat" data-empty={!log.length || undefined}>
       <header>
-        <strong>K-TradeLocal</strong>
+        <strong>투자 연말결산</strong>
         <Method />
         {log.length > 0 && (
           <button type="button" className="secondary" onClick={onPurge}>

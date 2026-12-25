@@ -78,7 +78,7 @@ export function Source() {
   return (
     <p className="source">
       이 서비스의 코드는 모두 공개돼 있어요.{' '}
-      <a href="https://github.com/giantsight-official/k-tradelocal" target="_blank" rel="noreferrer">
+      <a href="https://github.com/giantsight-labs/invest-recap" target="_blank" rel="noreferrer">
         GitHub에서 소스 보기
       </a>{' '}
       (AGPL-3.0)
