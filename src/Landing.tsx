@@ -52,7 +52,7 @@ export default function Landing({
         <div className="hero-metal">
           <Hero />
         </div>
-        <p className="name">투자 연말결산</p>
+        <p className="name">스노우볼</p>
         <div className="hero-text">
           <h1>
             {YEAR}년 내 투자,
