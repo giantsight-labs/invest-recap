@@ -1,9 +1,10 @@
 // 파일을 넣기 전의 첫 화면: 무엇인지 → 어떻게 쓰는지 → 왜 안전한지. 안전 문구는 코드와 CSP(public/_headers)로 지켜지는 것만 적는다.
 import { type ReactNode, useEffect, useState } from 'react'
-import { Brokers, Papers } from './Broker.tsx'
+import { BrokerList, Brokers } from './Broker.tsx'
 import { type Shape, still } from './metal.ts'
 import Open from './Open.tsx'
 import Method from './Method.tsx'
+import Preview from './Preview.tsx'
 import { YEAR } from './report.ts'
 import { DevTools, Offline, Promises, Source } from './Safe.tsx'
 import { SOON } from './schema.ts'
@@ -59,7 +60,6 @@ export default function Landing({
             <br />
             한눈에 돌아보기
           </h1>
-          <p>증권사 거래내역서를 넣으면 올해의 투자 결산을 만들어요. 파일은 서버로 보내지 않고 내 브라우저 안에서만 읽어요.</p>
           {cta}
           <small>
             <Brokers /> PDF · 가입 없음 · 업로드 없음
@@ -74,7 +74,7 @@ export default function Landing({
             얼마나 벌었는지, 어떤 종목이 잘됐는지, 나는 어떻게 사고파는 사람인지 보여 줘요. 증권사가 달라도 같은 종목은 합쳐서
             계산해요.
           </p>
-          <Slot label="예시 보고서 미리보기 (가짜 데이터로 만든 표지 · 성향 카드)" width="22rem" ratio="4 / 5" />
+          <Preview />
         </div>
         <figure>
           <dl>
@@ -94,7 +94,7 @@ export default function Landing({
         <ol>
           <li>
             <h3>증권사에서 PDF를 받아요</h3>
-            <Papers />
+            <BrokerList />
             <Open />
             <p>{SOON}은 준비 중이에요.</p>
             <p>
