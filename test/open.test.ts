@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { tossLink } from '../src/open.ts'
+import { kiwoomLink, tossLink } from '../src/open.ts'
 
 const ANDROID = 'Mozilla/5.0 (Linux; Android 13; SM-G781N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36'
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
@@ -25,6 +25,17 @@ test('아이폰은 토스 앱 주소로 같은 화면을 연다', () => {
   assert.equal(landing(link), '/settings/certifications/form/11')
 })
 
+test('안드로이드는 키움 앱을 지정한 주소로 거래내역서 화면을 연다', () => {
+  const link = kiwoomLink(ANDROID)!
+  assert.ok(link.startsWith('intent://heromtshost?menu=5751&'))
+  assert.match(link, /#Intent;scheme=heromts;.*package=com\.kiwoom\.heromts;end$/)
+})
+
+test('아이폰은 키움 앱 주소로 같은 화면을 연다', () => {
+  assert.equal(kiwoomLink(IPHONE), 'heromts://applink?code=&menu=5751&from=')
+})
+
 test('휴대폰이 아니면 바로가기를 만들지 않는다', () => {
   assert.equal(tossLink(MAC), null)
+  assert.equal(kiwoomLink(MAC), null)
 })

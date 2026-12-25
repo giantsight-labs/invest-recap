@@ -4,7 +4,7 @@ import { Brokers, Papers } from './Broker.tsx'
 import Candle from './Candle.tsx'
 import { tone } from './format.ts'
 import Method from './Method.tsx'
-import TossOpen from './Open.tsx'
+import Open from './Open.tsx'
 import { RULES, YEAR } from './report.ts'
 import Result, { type Item } from './Result.tsx'
 import { DevTools, Offline, Promises } from './Safe.tsx'
@@ -42,7 +42,7 @@ const faq = (warm: () => Promise<boolean>): { ask: string; mood: Mood; answer: R
       <>
         <p>증권사에서 이 이름의 PDF를 받아 주세요.</p>
         <Papers />
-        <TossOpen />
+        <Open />
         <p>{SOON}은 준비 중이에요.</p>
         <p>
           지금은 해외주식 거래를 읽어요. {YEAR - 1}년에 산 주식을 올해 팔았다면 {YEAR - 1}년 내역서도 같이 넣어 주세요. 여러 개를 한꺼번에

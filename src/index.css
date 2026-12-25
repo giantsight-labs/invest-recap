@@ -1094,7 +1094,7 @@ nav .method li {
   object-fit: contain;
 }
 
-/* 토스 앱 바로가기 (Open.tsx). 휴대폰에서만 그려지고, 어두운 소개 화면과 밝은 대화 화면에서 함께 쓴다 */
+/* 증권사 앱 바로가기 (Open.tsx). 휴대폰에서만 그려지고, 어두운 소개 화면과 밝은 대화 화면에서 함께 쓴다 */
 .open {
   display: grid;
   gap: 0.5rem;

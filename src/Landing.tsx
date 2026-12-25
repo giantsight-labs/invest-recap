@@ -2,7 +2,7 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import { Brokers, Papers } from './Broker.tsx'
 import { type Shape, still } from './metal.ts'
-import TossOpen from './Open.tsx'
+import Open from './Open.tsx'
 import Method from './Method.tsx'
 import { YEAR } from './report.ts'
 import { DevTools, Offline, Promises } from './Safe.tsx'
@@ -95,7 +95,7 @@ export default function Landing({
           <li>
             <h3>증권사에서 PDF를 받아요</h3>
             <Papers />
-            <TossOpen />
+            <Open />
             <p>{SOON}은 준비 중이에요.</p>
             <p>
               지금은 해외주식 거래를 읽어요. {YEAR - 1}년에 산 주식을 올해 팔았다면 {YEAR - 1}년 내역서도 함께 준비해 주세요.
