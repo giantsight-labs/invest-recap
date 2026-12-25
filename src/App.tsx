@@ -11,6 +11,7 @@ import Report from './Report.tsx'
 import Result, { type Item } from './Result.tsx'
 import Slot from './Slot.tsx'
 import { buildReport, MARKET, overlap, splitMarkets, YEAR } from './report.ts'
+import { cutPage } from './cut.ts'
 import type { Currency } from './schema.ts'
 import { Highlight, Metal } from './Cards.tsx'
 import { Logos } from './Logo.tsx'
@@ -57,6 +58,7 @@ export default function App() {
   // 지금 읽는 파일의 id. 있는 동안 기다리는 화면을 보여 준다
   const [batch, setBatch] = useState<number[] | null>(null)
   const [picked, setPicked] = useState<Currency>()
+  const [offline, setOffline] = useState(false) // 이 페이지의 인터넷을 끊었다. 새로고침해야 풀린다
   // 파일을 넣기 전의 첫 화면은 소개 페이지다
   const landing = items.length === 0
   const loading = batch !== null
@@ -104,10 +106,12 @@ export default function App() {
     reader().postMessage(req)
   }
 
-  // 인터넷을 끊고 해 보기 전에 읽는 프로그램을 받아 둔다. 파일 id와 겹치지 않게 -1로 묻는다.
-  function warm() {
+  // 이 페이지의 인터넷을 끊는다. 끊은 뒤에는 아무것도 못 받으므로 글꼴과 읽는 프로그램을 먼저 받는다.
+  async function cut() {
+    await Promise.allSettled([...document.fonts].map((f) => f.load()))
     const w = reader()
-    return new Promise<boolean>((done) => {
+    // 파일 id와 겹치지 않게 -1로 묻는다
+    const ready = await new Promise<boolean>((done) => {
       const on = (e: MessageEvent<WorkerResponse>) => {
         if (e.data.id !== -1) return
         w.removeEventListener('message', on)
@@ -117,6 +121,10 @@ export default function App() {
       w.addEventListener('error', () => done(false), { once: true })
       w.postMessage({ id: -1 } satisfies WorkerRequest)
     })
+    const ok = ready && (await cutPage())
+    if (ok) setOffline(true)
+    else worker.current = null // 다음에는 새 Worker로 다시 받는다
+    return ok
   }
 
   async function add(files: File[]) {
@@ -186,6 +194,8 @@ export default function App() {
     setTried(false)
     setBatch(null)
     setPicked(undefined)
+    // 끊은 뒤에는 새 Worker를 받을 수 없어 페이지를 새로 연다. 연결도 다시 이어진다.
+    if (offline) location.reload()
   }
 
   const locked = items.some((it) => it.result?.kind === 'need-password')
@@ -292,7 +302,7 @@ export default function App() {
       </main>
     )
 
-  if (landing) return <Landing picker={picker} dragging={dragging} warm={warm} />
+  if (landing) return <Landing picker={picker} dragging={dragging} offline={offline} cut={cut} />
 
   return (
     <main className="container night">
@@ -302,7 +312,9 @@ export default function App() {
         <hgroup>
           <h1>{locked ? '잠긴 파일이 있어요' : ready ? `${YEAR}년 결산이 준비됐어요` : '거래내역서를 더 넣어 주세요'}</h1>
         </hgroup>
-        <p className="badge">파일은 이 브라우저 안에서만 읽고 어디로도 보내지 않아요</p>
+        <p className="badge">
+          {offline ? '이 페이지의 인터넷을 끊은 채로 읽었어요' : '파일은 이 브라우저 안에서만 읽고 어디로도 보내지 않아요'}
+        </p>
       </header>
 
       <article>

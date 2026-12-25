@@ -34,11 +34,13 @@ function Hero() {
 export default function Landing({
   picker,
   dragging,
-  warm,
+  offline,
+  cut,
 }: {
   picker: ReactNode
   dragging: boolean
-  warm: () => Promise<boolean>
+  offline: boolean
+  cut: () => Promise<boolean>
 }) {
   const cta = (
     <label className="pick" data-dragging={dragging || undefined}>
@@ -121,7 +123,7 @@ export default function Landing({
             내 기기를 떠나지 않아요
           </h2>
           <Promises />
-          <Offline warm={warm} />
+          <Offline offline={offline} cut={cut} />
           <DevTools />
           <Source />
         </div>
