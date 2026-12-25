@@ -31,32 +31,35 @@ export function Promises() {
   )
 }
 
-// 인터넷을 끊고 넣어 보게 한다. 읽는 프로그램(Worker와 WASM)은 보통 첫 파일 때 받으므로 먼저 받아 둔다.
-export function Offline({ warm }: { warm: () => Promise<boolean> }) {
-  const [state, setState] = useState<'idle' | 'busy' | 'ready' | 'fail'>('idle')
+// 이 페이지의 인터넷을 끊고 넣어 보게 한다. 끊는 일은 App의 cut이 한다. 되돌리는 길은 새로고침뿐이다.
+export function Offline({ offline, cut }: { offline: boolean; cut: () => Promise<boolean> }) {
+  const [state, setState] = useState<'idle' | 'busy' | 'fail'>('idle')
   async function go() {
     setState('busy')
-    setState((await warm()) ? 'ready' : 'fail')
+    setState((await cut()) ? 'idle' : 'fail')
   }
   return (
     <div className="offline">
       <h3>인터넷을 끊고 해 보세요</h3>
-      <p>인터넷이 끊긴 채로도 결산이 나온다면, 파일이 밖으로 나갈 길이 없다는 뜻이에요.</p>
-      <ol>
-        <li>아래 버튼으로 파일 읽는 프로그램을 먼저 받아 두세요. (약 10MB)</li>
-        <li>와이파이와 모바일 데이터를 끄거나 비행기 모드로 바꾸세요.</li>
-        <li>거래내역서를 넣어 보세요. 그대로 읽고 결산까지 만들어요.</li>
-      </ol>
-      {state === 'ready' ? (
-        <p role="status">
-          <strong>✓ 준비됐어요. 이제 인터넷을 끄고 거래내역서를 넣어 보세요.</strong>
-        </p>
+      <p>버튼을 누르면 이 페이지의 인터넷 연결을 끊어요. 끊긴 채로도 결산이 나오는지 직접 확인해 보세요.</p>
+      <div role="status">
+        {offline && <strong>✓ 이 페이지의 인터넷을 끊었어요. 이제 거래내역서를 넣어 보세요.</strong>}
+      </div>
+      {offline ? (
+        <button type="button" onClick={() => location.reload()}>
+          다시 연결하기
+        </button>
       ) : (
         <button type="button" onClick={go} disabled={state === 'busy'} aria-busy={state === 'busy' || undefined}>
-          {state === 'busy' ? '받는 중' : '읽는 프로그램 미리 받기'}
+          {state === 'busy' ? '끊을 준비를 하는 중' : '이 페이지 인터넷 끊기'}
         </button>
       )}
-      {state === 'fail' && <p role="alert">받지 못했어요. 인터넷이 연결된 상태에서 다시 눌러 주세요.</p>}
+      {state === 'fail' && <p role="alert">끊지 못했어요. 새로고침한 뒤 다시 눌러 주세요.</p>}
+      <small>
+        {offline
+          ? '새로고침해도 다시 연결돼요. 끊긴 동안에는 종목과 증권사 로고가 안 보일 수 있어요.'
+          : '파일을 읽는 데 필요한 것(약 13MB)을 받은 다음 끊어요. 기기의 와이파이나 다른 앱은 그대로예요.'}
+      </small>
     </div>
   )
 }
