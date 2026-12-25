@@ -1,14 +1,14 @@
 <div align="center">
 
-<img src="public/favicon.svg" width="88" alt="투자 연말결산 아이콘" />
+<img src="public/favicon.svg" width="88" alt="스노우볼 아이콘" />
 
-# 투자 연말결산
+# 스노우볼 (SNOWBALL)
 
-**거래내역서만 넣으면, 올해 내 투자를 한눈에 정리해 드려요.**
+**증권사 거래내역서만 넣으면, 올해 내 투자를 한눈에 정리해 주는 연말결산 서비스예요.**
 
 가입 없음 · 업로드 없음 · 무료
 
-[trade.giantsight.com](https://trade.giantsight.com) (공개 준비 중)
+[snowball.giantsight.com](https://snowball.giantsight.com) (공개 준비 중)
 
 </div>
 
@@ -27,7 +27,7 @@
 - 🧭 **나는 어떤 투자자인지**: 사고파는 습관으로 본 투자 유형
 - 🧩 **모두 합치면 어떤지**: 여러 증권사 거래를 종목별로 합친 결과
 
-![결산 화면 예시. 매수·매도 횟수와 금액, 투자 유형이 보인다](docs/images/report.jpg)
+![결산 화면 예시. 투자 유형, 올해의 성적표, 효자 종목을 한 장씩 보여 준다](docs/images/result.jpg)
 
 <sub>예시 화면의 거래는 모두 가상 데이터예요.</sub>
 

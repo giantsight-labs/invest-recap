@@ -122,7 +122,7 @@ async function draw(title: string, type: string, nums: [string, string][]): Prom
     put(k, x, y, col - 32, 500, 30, color('--s-muted'))
     put(v, x, y + 62, col - 32, 700, 50, color('--s-fg'))
   })
-  put('투자 연말결산 by GiantSight · 거래내역서는 내 기기를 떠나지 않아요', P, H - 72, W - 2 * P, 500, 28, color('--s-muted'))
+  put('스노우볼 · 거래내역서는 내 기기를 떠나지 않아요', P, H - 72, W - 2 * P, 500, 28, color('--s-muted'))
   return new Promise((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error('이미지를 만들지 못했어요'))), 'image/png'))
 }
 
@@ -145,7 +145,7 @@ export function Highlight({ report }: { report: Report }) {
   const rows = axes.map((a): [string, string] => [a.axis, a.label ? `${a.label}${a.value ? ` · ${a.value}` : ''}` : '아직 몰라요'])
 
   async function copyText() {
-    const text = [`${title} · ${typeName(type)}`, ...nums.map(([k, v]) => `${k}: ${v}`), '투자 연말결산 by GiantSight'].join('\n')
+    const text = [`${title} · ${typeName(type)}`, ...nums.map(([k, v]) => `${k}: ${v}`), '스노우볼'].join('\n')
     try {
       await navigator.clipboard.writeText(text)
       setSaid('글을 복사했어요. 붙여 넣으면 돼요.')
@@ -161,7 +161,7 @@ export function Highlight({ report }: { report: Report }) {
       setSaid('이미지를 복사했어요. 붙여 넣으면 돼요.')
     } catch {
       // 클립보드에 이미지를 못 넣는 브라우저는 파일로 저장한다
-      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await image), download: `투자-연말결산-${c.year}-${MARKET[x.currency]}.png` })
+      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await image), download: `스노우볼-투자결산-${c.year}-${MARKET[x.currency]}.png` })
       a.click()
       setTimeout(() => URL.revokeObjectURL(a.href), 1000)
       setSaid('이미지를 파일로 저장했어요.')
