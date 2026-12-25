@@ -43,8 +43,8 @@
   outline-offset: 3px;
 }
 
-/* 파일 넣기 버튼. 화면 아래에 본문 폭으로 떠 있다. 밝은 안전 단락 위에서도 보이게 무지갯빛과 그림자를 쓴다. 진짜 입력창은 숨기되 키보드 초점은 받는다 */
-.landing .pick {
+/* 시작하기 버튼. 화면 아래에 본문 폭으로 떠 있다. 밝은 안전 단락 위에서도 보이게 무지갯빛과 그림자를 쓴다. */
+.landing .start {
   position: fixed;
   bottom: max(1.5rem, env(safe-area-inset-bottom));
   inset-inline: var(--gutter);
@@ -57,26 +57,20 @@
   background: var(--s-foil);
   box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.35);
   text-align: center;
+  text-decoration: none;
   color: var(--s-ink);
   font-size: 1.0625rem;
   font-weight: 600;
   cursor: pointer;
 }
-.landing .pick:hover,
-.landing .pick[data-dragging] {
+.landing .start:hover,
+.landing .start[data-dragging] {
   filter: brightness(1.08);
 }
-.landing .pick:has(:focus-visible) {
+.landing .start:focus-visible {
   outline: 2px solid var(--s-fg);
   box-shadow: 0 0 0 6px var(--s-ink); /* 밝은 단락 위에서도 초점이 보이게 */
   outline-offset: 3px;
-}
-.pick input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  opacity: 0;
 }
 
 /* 첫 장면: 좁으면 금속 아래 글, 넓으면 글 옆에 금속 */

@@ -59,8 +59,9 @@ export default function App() {
   const [batch, setBatch] = useState<number[] | null>(null)
   const [picked, setPicked] = useState<Currency>()
   const [offline, setOffline] = useState(false) // 이 페이지의 인터넷을 끊었다. 새로고침해야 풀린다
-  // 파일을 넣기 전의 첫 화면은 소개 페이지다
-  const landing = items.length === 0
+  // 파일을 넣기 전에는 소개 페이지고, 거기서 시작하기를 누르면 파일 넣는 화면(#start)이다
+  const empty = items.length === 0
+  const landing = empty && page !== '#start'
   const loading = batch !== null
   useEffect(() => {
     scrollTo({ top: 0, behavior: 'instant' })
@@ -193,6 +194,7 @@ export default function App() {
     setTried(false)
     setBatch(null)
     setPicked(undefined)
+    location.hash = ''
     // 끊은 뒤에는 새 Worker를 받을 수 없어 페이지를 새로 연다. 연결도 다시 이어진다.
     if (offline) location.reload()
   }
@@ -292,7 +294,7 @@ export default function App() {
           <article>
             <h2>아직 볼 보고서가 없어요</h2>
             <p>{YEAR}년 거래가 담긴 거래내역서를 먼저 넣어 주세요. 파일을 어디에도 저장하지 않아서 새로고침하면 다시 넣어야 해요.</p>
-            <a href="#" role="button">
+            <a href="#start" role="button">
               파일 넣으러 가기
             </a>
           </article>
@@ -302,41 +304,48 @@ export default function App() {
       </main>
     )
 
-  if (landing) return <Landing picker={picker} dragging={dragging} offline={offline} cut={cut} />
+  if (landing) return <Landing dragging={dragging} offline={offline} cut={cut} />
 
   return (
     <main className="container night">
+      {empty && (
+        <nav>
+          <a href="#">← 처음으로</a>
+        </nav>
+      )}
       <header>
         <Metal shape={ready && !locked ? 'star' : 'orb'} />
         <p className="name">스노우볼</p>
         <hgroup>
-          <h1>{locked ? '잠긴 파일이 있어요' : ready ? `${YEAR}년 결산이 준비됐어요` : '거래내역서를 더 넣어 주세요'}</h1>
+          <h1>{locked ? '잠긴 파일이 있어요' : ready ? `${YEAR}년 결산이 준비됐어요` : empty ? '거래내역서를 넣어 주세요' : '거래내역서를 더 넣어 주세요'}</h1>
         </hgroup>
         <p className="badge">
-          {offline ? '이 페이지의 인터넷을 끊은 채로 읽었어요' : '파일은 이 브라우저 안에서만 읽고 어디로도 보내지 않아요'}
+          {offline ? (empty ? '이 페이지의 인터넷을 끊어 뒀어요' : '이 페이지의 인터넷을 끊은 채로 읽었어요') : '파일은 이 브라우저 안에서만 읽고 어디로도 보내지 않아요'}
         </p>
       </header>
 
       <article>
         <label className="drop" data-dragging={dragging || undefined}>
           {picker}
-          <strong>{dragging ? '여기에 놓으세요' : '거래내역서 더 넣기'}</strong>
+          <strong>{dragging ? '여기에 놓으세요' : empty ? '거래내역서 넣기' : '거래내역서 더 넣기'}</strong>
           <span className="muted">눌러서 고르거나 끌어다 놓으세요. 여러 개도 돼요.</span>
           <span className="muted"><Brokers /> PDF · {YEAR}년 결산이에요. 2025년에 산 주식을 팔았다면 2025년 내역서도 같이 넣어 주세요</span>
         </label>
 
         {locked && <Password files={lockedFiles} wrong={tried} onSubmit={retry} />}
 
-        <div className="actions">
-          {ready && (
-            <a href="#story" role="button" className="foil-button">
-              결과 보기
-            </a>
-          )}
-          <button type="button" className="secondary" onClick={purge}>
-            모두 지우기
-          </button>
-        </div>
+        {!empty && (
+          <div className="actions">
+            {ready && (
+              <a href="#story" role="button" className="foil-button">
+                결과 보기
+              </a>
+            )}
+            <button type="button" className="secondary" onClick={purge}>
+              모두 지우기
+            </button>
+          </div>
+        )}
       </article>
 
       {items.map((it) => (
