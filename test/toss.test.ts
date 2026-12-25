@@ -115,3 +115,40 @@ test('숫자 개수가 맞지 않는 거래는 추측하지 않고 unparsed로 �
   assert.deepEqual(trades, expected)
   assert.deepEqual(unparsed, [{ page: 1, lines: broken.map((l) => l.text) }])
 })
+
+// 한 거래의 셀. 숫자는 윗줄(원화)과 아랫줄(달러) 순서다.
+const row = (date: string, kind: string, name: string, krw: string[], usd: string[] = []): Line[] => {
+  const cell = (x: number, y: number, text: string): Line => ({ x, y, w: 30, h: 9, text })
+  return [
+    cell(57, 425, date), cell(108, 425, kind), ...(name ? [cell(173, 425, name)] : []),
+    ...krw.map((t, i) => cell(297 + i * 50, 425, t)), ...usd.map((t, i) => cell(402 + i * 50, 435, `($ ${t})`)),
+  ]
+}
+
+test('배당: 적힌 금액은 세후이므로 세금을 더해 세전 금액으로 되돌린다', () => {
+  const div = row('2025.03.01', '외화증권배당금입금', '가상전자(US00000B2022)',
+    ['1,400.00', '0', '11,900', '11,900', '0', '0', '2,100', '0', '0', '140,000'],
+    ['8.50', '8.50', '0.00', '0.00', '1.50', '0.00', '100.00'])
+  const { trades, unparsed } = parseToss([[...pages[0], ...div]], FILE)
+  const t = trades.at(-1)!
+  assert.deepEqual(unparsed, [])
+  assert.deepEqual([t.side, t.ticker, t.grossAmount, t.tax, t.netAmount, t.balanceQty], ['DIVIDEND', 'US00000B2022', 10, 1.5, 8.5, undefined])
+  assert.equal(verify(t).status, 'PASS')
+})
+
+test('이자·이체 같은 현금 이동은 원화 표에서도 달러 표에서도 넣지 않고, 못 읽은 거래로도 세지 않는다', () => {
+  const zero = Array<string>(10).fill('0')
+  const cash = [
+    ...row('2025.03.01', '외화이자세금출금', '', zero),
+    ...row('2025.03.02', '이체입금', '홍길동', zero),
+    ...row('2025.03.03', '외화이자입금', '', zero, Array<string>(7).fill('0.00')),
+  ]
+  assert.deepEqual(parseToss([[...pages[0], ...cash], pages[1]], FILE), { trades: expected, unparsed: [] })
+})
+
+test('원화 표의 주식 매매는 아직 읽지 않고 unparsed로 알린다', () => {
+  const krw = row('2025.03.01', '구매', '가상국내전자', ['1', '1,000', '1,000', '1,000', '0', '0', '0', '0', '1', '9,000'])
+  const { trades, unparsed } = parseToss([[...pages[0], ...krw], pages[1]], FILE)
+  assert.deepEqual(trades, expected)
+  assert.equal(unparsed.length, 1)
+})
