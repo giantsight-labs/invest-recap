@@ -23,7 +23,7 @@ const STATUS = { PASS: '통과', FAIL: '오차', SKIP: '제외' }
 const usd = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 })
 
 export default function Result({ result, parsed }: { result: WorkerResponse; parsed?: Parsed | null }) {
-  if (result.kind === 'need-password') return <p className="muted">🔒 위에 비밀번호를 넣으면 열 수 있어요.</p>
+  if (result.kind === 'need-password') return <p className="muted">🔒 위의 ‘비밀번호 입력하기’를 눌러 비밀번호를 넣으면 열 수 있어요.</p>
   if (!parsed)
     return (
       <>
