@@ -1,4 +1,4 @@
-// 휴대폰에서만 보이는 증권사 앱 바로가기. 첫 화면(Landing)의 서류 안내 아래에 쓴다.
+// 휴대폰에서만 보이는 증권사 앱 바로가기. 첫 화면(Landing)의 지원 증권사 목록 아래에 쓴다.
 import { kiwoomLink, meritzLink, tossLink } from './open.ts'
 import { YEAR } from './report.ts'
 
