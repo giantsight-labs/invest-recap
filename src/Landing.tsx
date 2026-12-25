@@ -1,6 +1,7 @@
 // 파일을 넣기 전의 첫 화면: 무엇인지 → 어떻게 쓰는지 → 왜 안전한지. 안전 문구는 코드와 CSP(vercel.json)로 지켜지는 것만 적는다.
 import { type ReactNode, useEffect, useState } from 'react'
 import { type Shape, still } from './metal.ts'
+import TossOpen from './Open.tsx'
 import Method from './Method.tsx'
 import { YEAR } from './report.ts'
 import { DevTools, Offline, Promises } from './Safe.tsx'
@@ -104,6 +105,7 @@ export default function Landing({
                 </div>
               ))}
             </dl>
+            <TossOpen />
             <p>{SOON}은 준비 중이에요.</p>
             <p>
               지금은 해외주식 거래를 읽어요. {YEAR - 1}년에 산 주식을 올해 팔았다면 {YEAR - 1}년 내역서도 함께 준비해 주세요.

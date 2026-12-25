@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { tossLink } from '../src/open.ts'
+
+const ANDROID = 'Mozilla/5.0 (Linux; Android 13; SM-G781N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36'
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
+const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+
+// 토스 앱은 url 값을 풀어 증권 웹을 열고, 증권 웹은 nextLandingUrl 값을 풀어 그 화면으로 간다. 두 번 풀어야 경로가 나온다.
+function landing(link: string): string | null {
+  const url = new URLSearchParams(link.slice(link.indexOf('?') + 1).split('#')[0]).get('url')!
+  return new URL(url).searchParams.get('nextLandingUrl')
+}
+
+test('안드로이드는 토스 앱을 지정한 주소로 거래내역서 발급 화면을 연다', () => {
+  const link = tossLink(ANDROID)!
+  assert.ok(link.startsWith('intent://securities?'))
+  assert.ok(link.endsWith('#Intent;scheme=supertoss;package=viva.republica.toss;end'))
+  assert.equal(landing(link), '/settings/certifications/form/11')
+})
+
+test('아이폰은 토스 앱 주소로 같은 화면을 연다', () => {
+  const link = tossLink(IPHONE)!
+  assert.ok(link.startsWith('supertoss://securities?'))
+  assert.equal(landing(link), '/settings/certifications/form/11')
+})
+
+test('휴대폰이 아니면 바로가기를 만들지 않는다', () => {
+  assert.equal(tossLink(MAC), null)
+})
