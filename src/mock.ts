@@ -154,8 +154,10 @@ export const CASES: Record<string, () => Item[]> = {
   ok: () => [pdf('토스증권-2026.pdf', base('토스증권-2026.pdf', 2026, sellAt(1.15)))],
   // 손실: 판 가격을 25% 낮춤
   loss: () => [pdf('토스증권-2026.pdf', base('토스증권-2026.pdf', 2026, sellAt(0.75)))],
-  // 원화와 달러 거래가 섞임
+  // 해외와 국내를 모두 거래함: 결산을 나눠 본다
   mixed: () => [pdf('토스증권-2026.pdf', base('토스증권-2026.pdf')), pdf('키움.pdf', krw())],
+  // 국내주식만 거래함
+  krw: () => [pdf('키움.pdf', krw())],
   // 표본 부족: 거래 세 건
   few: () => [pdf('토스증권-2026.pdf', base('토스증권-2026.pdf', 2026, [ROWS[1], ROWS[2], ROWS[12]]))],
   // 종목 12개

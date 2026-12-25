@@ -1,11 +1,11 @@
 // C안 결과 화면 (#story). 결과를 하나씩 넘겨 보고, 마지막 화면에서 모두 모아 본다. 무엇을 보여 줄지는 funnel.ts가 정한다.
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import type { Step } from './funnel.ts'
 import { Logo } from './Logo.tsx'
 import './funnel.css'
 
 // 값이나 덧붙임 글이 종목명일 때만 로고가 붙는다. 숫자나 문장은 로고 표에 없어서 아무것도 그리지 않는다.
-export default function Funnel({ steps, year }: { steps: Step[]; year: number }) {
+export default function Funnel({ steps, year, switcher }: { steps: Step[]; year: number; switcher: ReactNode }) {
   const [at, setAt] = useState(0)
   const s = steps[at] // 없으면 총 정리 화면
 
@@ -15,6 +15,7 @@ export default function Funnel({ steps, year }: { steps: Step[]; year: number })
         <a href="#">← 파일 넣기</a>
         <span className="muted">{s ? `${at + 1} / ${steps.length}` : '총 정리'}</span>
       </nav>
+      {switcher}
       <progress value={Math.min(at + 1, steps.length)} max={steps.length} aria-label="진행" />
 
       {/* key가 바뀌면 다시 그려져 등장 효과가 화면마다 처음부터 돈다 */}

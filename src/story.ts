@@ -28,8 +28,7 @@ export function buildStory({ coverage: c, metrics: x, axes, type }: Report): Sli
     },
   ]
 
-  // 금액은 달러로만 보여 준다.
-  const r = x.realized.find((r) => r.currency === 'USD')
+  const r = x.realized[0]
   if (r && r.cost > 0)
     slides.push({
       id: 'return',
@@ -38,8 +37,7 @@ export function buildStory({ coverage: c, metrics: x, axes, type }: Report): Sli
       sub: `번 돈 ${money(r.pnl, r.currency, true)}`,
     })
 
-  // 통화가 다르면 번 돈을 견줄 수 없어 뺀다 (보고서 요약 카드와 같은 규칙).
-  const top = x.realized.length === 1 ? x.byStock[0] : undefined
+  const top = x.byStock[0]
   if (top && top.pnl > 0)
     slides.push({ id: 'best', kicker: '가장 많이 번 종목', big: top.name, sub: `번 돈 ${money(top.pnl, top.currency, true)}` })
 
@@ -98,9 +96,9 @@ export function buildCards(report: Report): Slide[] {
     a && cards.push({ id, kicker, big: a.name, sub: `평균 단가보다 ${signed(a.gapPct)} ${how} ${a.count}번 더 샀어요` })
   add('pyramid', 'BEST 불타기', x.pyramids[0], '비싸게')
   add('dip', 'BEST 물타기', x.dips[0], '싸게')
-  const top = (id: 'topBuy' | 'topSell', kicker: string, t: Report['metrics']['usd']['topBuy']) =>
-    t && cards.push({ id, kicker, big: t.name, sub: `${money(t.amount, 'USD')} · ${t.count}번` })
-  top('topBuy', '가장 많이 산 종목', x.usd.topBuy)
-  top('topSell', '가장 많이 판 종목', x.usd.topSell)
+  const top = (id: 'topBuy' | 'topSell', kicker: string, t: Report['metrics']['amount']['topBuy']) =>
+    t && cards.push({ id, kicker, big: t.name, sub: `${money(t.amount, x.currency)} · ${t.count}번` })
+  top('topBuy', '가장 많이 산 종목', x.amount.topBuy)
+  top('topSell', '가장 많이 판 종목', x.amount.topSell)
   return cards
 }

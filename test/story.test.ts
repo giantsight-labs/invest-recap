@@ -83,15 +83,12 @@ test('유형 장면은 보고서의 이름과 축별 라벨·내 값을 보여 �
   assert.ok(unnamed.card!.every(([, v]) => v === '아직 몰라요'))
 })
 
-test('통화가 섞이면 가장 많이 번 종목 장면을 뺀다', () => {
+test('국내주식 결산은 금액을 원화로 보여 준다', () => {
   const won = (x: Trade): Trade => ({ ...x, currency: 'KRW' })
-  const s = story([
-    t('2026-01-05', 'BUY', 1, 1000),
-    won(t('2026-01-05', 'BUY', 1, 100000, '원화주식')),
-    t('2026-02-04', 'SELL', 1, 2000),
-    won(t('2026-02-04', 'SELL', 1, 150000, '원화주식')),
-  ])
-  assert.ok(!s.some((x) => x.id === 'best'))
+  const r = buildReport([[won(t('2026-01-05', 'BUY', 1, 100000)), won(t('2026-02-04', 'SELL', 1, 150000))]], { year: 2026 })!
+  const sub = Object.fromEntries(buildCards(r).map((x) => [x.id, x.sub]))
+  assert.match(sub.return, /₩50,000/)
+  assert.match(sub.topBuy, /₩100,000/)
 })
 
 test('장면 카드: 표지·유형을 빼고 빨리 판 주식 · 불타기 · 물타기 · 많이 산·판 종목을 더한다', () => {
