@@ -2,7 +2,6 @@
 // 보여 줄 값이 없는 화면은 뺀다. 종목 별명(효자·눈물·최애)은 친근하게, 숫자 이름과 유형은 담백하게 쓴다.
 import { DASH, money } from './format.ts'
 import { type Report, RULES, typeName } from './report.ts'
-import type { Currency } from './schema.ts'
 
 // 화면의 금속 그림. metal.ts의 Shape 중 하나여야 한다 (Funnel.tsx가 Metal에 넘길 때 확인된다).
 // metal.ts는 브라우저 전용이라 테스트가 읽는 이 파일에서는 가져오지 않는다.
@@ -23,13 +22,11 @@ export type Step = {
 
 const signed = (n: number) => `${n > 0 ? '+' : ''}${n.toFixed(1)}%`
 const tone = (n: number) => (Math.abs(n) < 1e-9 ? undefined : n > 0 ? 'up' : 'down')
-const CCY: Record<Currency, string> = { USD: '달러', KRW: '원화' }
 const day = (n: number) => (Math.round(n) === 0 ? '당일' : `${Math.round(n)}일`)
 
 export function buildFunnel(report: Report): Step[] {
   const { metrics: x, axes, type, subtype } = report
   const steps: Step[] = []
-  const many = x.realized.length > 1 // 통화가 둘이면 금액을 통화마다 따로 적는다
 
   // 1. 유형을 먼저 보여 주고 뒤의 화면이 근거가 된다. 유형이 없으면 이 화면을 빼고 매매부터 시작한다.
   if (type)
@@ -48,9 +45,7 @@ export function buildFunnel(report: Report): Step[] {
       summary: subtype ? `${subtype.label} 성향의 ${typeName(type)}` : typeName(type),
     })
 
-  // 2. 금액은 달러 거래만 더한 값이다 (report.ts usd)
-  const usd = x.usd.buy > 0 || x.usd.sell > 0
-  const only = x.mixed ? ' (달러 거래)' : ''
+  // 2.
   steps.push({
     id: 'trades',
     group: '성적',
@@ -63,12 +58,8 @@ export function buildFunnel(report: Report): Step[] {
     stats: [
       [
         { label: '거래 종목', value: `${x.tickers}개` },
-        ...(usd
-          ? [
-              { label: `총 매수 금액${only}`, value: money(x.usd.buy, 'USD') },
-              { label: `총 매도 금액${only}`, value: money(x.usd.sell, 'USD') },
-            ]
-          : []),
+        { label: '총 매수 금액', value: money(x.amount.buy, x.currency) },
+        { label: '총 매도 금액', value: money(x.amount.sell, x.currency) },
       ],
     ],
     notes: ['같은 날 같은 종목을 나눠 사거나 팔면 한 번으로 세요.'],
@@ -76,28 +67,18 @@ export function buildFunnel(report: Report): Step[] {
   })
 
   // 3. 총 실현 손익과 실현 수익률은 다른 숫자라 이름과 뜻을 따로 적는다
-  if (x.realized.length) {
-    const main = x.realized.find((r) => r.currency === 'USD') ?? x.realized[0]
-    const krw = !many && main.currency === 'USD' ? x.realizedKrw : undefined
+  const main = x.realized[0]
+  if (main) {
+    const krw = main.currency === 'USD' ? x.realizedKrw : undefined
     steps.push({
       id: 'grade',
       group: '성적',
       title: '올해의 성적표',
       shape: tone(main.pnl) === 'up' ? 'rise' : tone(main.pnl) === 'down' ? 'sink' : 'orb',
-      rows: x.realized.flatMap((r): Row[] => [
-        {
-          label: `총 실현 손익${many ? ` (${CCY[r.currency]})` : ''}`,
-          value: money(r.pnl, r.currency, true),
-          caption: '올해 매도로 확정한 총 손익',
-          tone: tone(r.pnl),
-        },
-        {
-          label: `실현 수익률${many ? ` (${CCY[r.currency]})` : ''}`,
-          value: signed((r.pnl / r.cost) * 100),
-          caption: '매도 완료된 매매의 수익률',
-          tone: tone(r.pnl),
-        },
-      ]),
+      rows: [
+        { label: '총 실현 손익', value: money(main.pnl, main.currency, true), caption: '올해 매도로 확정한 총 손익', tone: tone(main.pnl) },
+        { label: '실현 수익률', value: signed((main.pnl / main.cost) * 100), caption: '매도 완료된 매매의 수익률', tone: tone(main.pnl) },
+      ],
       stats: krw && [[{ label: '원화로 본 실현 손익', value: money(Math.round(krw.pnl), 'KRW', true) }]],
       notes: ['아직 들고 있는 주식의 손익은 넣지 않았어요.'],
       basis: [
@@ -108,7 +89,7 @@ export function buildFunnel(report: Report): Step[] {
         ...(krw ? ['원화 금액은 산 날과 판 날의 환율로 바꿨어요.'] : []),
         ...(x.unpriced > 0 ? [`얼마에 샀는지 모르는 매도 ${x.unpriced}번은 뺐어요.`] : []),
       ],
-      summary: x.realized.map((r) => `${money(r.pnl, r.currency, true)} · ${signed((r.pnl / r.cost) * 100)}`).join(' / '),
+      summary: `${money(main.pnl, main.currency, true)} · ${signed((main.pnl / main.cost) * 100)}`,
     })
   }
 
@@ -126,15 +107,15 @@ export function buildFunnel(report: Report): Step[] {
         { label: '총 수수료', value: fee, caption: '사고팔 때 낸 수수료와 세금' },
         { label: '총 배당금', value: dividend, caption: x.dividends.length ? '세금을 떼고 받은 금액' : '올해 받은 배당금이 없어요' },
       ],
-      stats: x.mixed || !x.feeRatio ? undefined : [[{ label: '거래 금액 중 수수료', value: `${(x.feeRatio * 100).toFixed(2)}%` }]],
+      stats: !x.feeRatio ? undefined : [[{ label: '거래 금액 중 수수료', value: `${(x.feeRatio * 100).toFixed(2)}%` }]],
       notes: ['수수료는 총 실현 손익에 이미 반영했고, 배당금은 넣지 않았어요.'],
       summary: `수수료 ${fee} · 배당금 ${dividend}`,
     })
   }
 
-  // 5~6. 통화가 다르면 손익을 견줄 수 없어 종목 순위를 내지 않는다. byStock은 실현 손익이 큰 순서다.
-  const best = many ? undefined : x.byStock[0]
-  const worst = many ? undefined : x.byStock.at(-1)
+  // 5~6. byStock은 실현 손익이 큰 순서다.
+  const best = x.byStock.at(0)
+  const worst = x.byStock.at(-1)
   const stock = (s: NonNullable<typeof best>): Row[][] => [
     [
       { label: '실현 손익', value: money(s.pnl, s.currency, true), tone: tone(s.pnl) },

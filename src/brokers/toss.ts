@@ -1,4 +1,5 @@
-// 토스증권 거래내역서(달러 주식거래) → Trade[]. 실제 파일 1개(2025년, 6쪽, 69건)로 확인한 양식만 다룬다.
+// 토스증권 거래내역서 → Trade[]. 실제 파일 2개(달러 주식거래 6쪽 69건, 원화+달러 전체 8쪽 108건)로 확인한 양식만 다룬다.
+// 원화+달러로 받으면 원화 표가 먼저, 달러 표가 다음 쪽부터 나온다. 원화 표의 주식 매매는 실제 파일로 확인하지 못해 unparsed로 돌려준다.
 import { type Line, maskAccount, type Parsed, type Trade, type Unparsed } from '../schema.ts'
 
 // 열 경계(x). 거래일자 57, 거래구분 108, 종목명 173, 숫자 297 이상에서 시작한다.
@@ -10,7 +11,9 @@ const DATE = /^\d{4}\.\d{2}\.\d{2}$/
 const USD = /\(\$\s*[\d,.]+\)/g
 const NUM = /\d[\d,.]*/g
 const ISIN = /\(([A-Z]{2}[A-Z0-9]{9}\d)\)$/
-const SIDES: Record<string, Trade['side']> = { 구매: 'BUY', 판매: 'SELL' }
+const SIDES: Record<string, Trade['side']> = { 구매: 'BUY', 판매: 'SELL', 외화증권배당금입금: 'DIVIDEND' }
+// 주식과 상관없는 현금 이동이라 거래에 넣지 않는다 (외화이자입금, 외화이자세금출금, 이체입금 확인).
+const CASH = /(?:이체|이자|이자세금|환전)(?:입금|출금)$/
 
 // 윗줄(원화) 10개: 환율, 거래수량, 거래대금, 정산금액, 단가, 수수료, 제세금, 변제/연체합, 잔고, 잔액
 // 아랫줄(달러) 7개: 거래대금, 정산금액, 단가, 수수료, 제세금, 변제/연체합, 잔액
@@ -46,11 +49,19 @@ export function parseToss(pages: Line[][], file: string): Parsed {
 
     const close = () => {
       if (!cur) return
-      const { date, side, krw, usd } = cur
+      const { date, side: kind, krw, usd } = cur
+      if (CASH.test(kind)) {
+        cur = null
+        return
+      }
       if (krw.length !== KRW_COUNT || usd.length !== USD_COUNT) {
         unparsed.push({ page, lines: cur.raw })
       } else {
         const isin = ISIN.exec(cur.name)
+        const side = SIDES[kind] ?? 'ETC'
+        const tax = num(usd[4])
+        // 배당 행의 거래대금은 정산금액과 같은 세후 금액이다 (잔액이 늘어난 만큼과 같다). 세금을 더해 세전으로 되돌린다.
+        const grossAmount = side === 'DIVIDEND' ? Math.round((num(usd[0]) + tax) * 1e6) / 1e6 : num(usd[0])
         trades.push({
           id: `${file}#${page}-${row}`,
           tradeDate: date.replaceAll('.', '-'),
@@ -58,16 +69,16 @@ export function parseToss(pages: Line[][], file: string): Parsed {
           accountMasked,
           ticker: isin?.[1], // 원본에 있는 식별자는 ISIN뿐이다.
           name: cur.name.replace(ISIN, '').trim(),
-          side: SIDES[side] ?? 'ETC',
+          side,
           qty: num(krw[1]),
           price: num(usd[2]),
           currency: 'USD',
-          grossAmount: num(usd[0]),
+          grossAmount,
           fee: num(usd[3]),
-          tax: num(usd[4]),
+          tax,
           netAmount: num(usd[1]),
           fxRate: num(krw[0]),
-          balanceQty: num(krw[8]),
+          ...(side === 'DIVIDEND' ? {} : { balanceQty: num(krw[8]) }), // 배당 행의 잔고는 0으로 찍혀 보유 수량이 아니다
           source: { file, page, row },
         })
       }
