@@ -3,15 +3,57 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="증권사 거래내역서를 넣으면 2026년 투자 결산을 만들어요. 파일은 내 브라우저 안에서만 읽고 어디로도 보내지 않아요." />
-    <meta property="og:title" content="2026 투자 연말결산 | GiantSight" />
-    <meta property="og:description" content="증권사 거래내역서를 넣으면 2026년 투자 결산을 만들어요. 파일은 내 브라우저 안에서만 읽고 어디로도 보내지 않아요." />
-    <meta property="og:type" content="website" />
-    <link rel="icon" href="data:," />
     <title>2026 투자 연말결산 | GiantSight</title>
+    <meta name="description" content="토스·키움·메리츠증권 거래내역서 PDF를 넣으면 올해의 수익률, 많이 번 종목, 투자 유형을 정리해 드려요. 파일은 내 브라우저 안에서만 읽어요." />
+    <link rel="canonical" href="https://trade.giantsight.com/" />
+    <meta name="theme-color" content="#0a0a0a" />
+    <link rel="icon" href="data:," />
+
+    <!-- 카카오톡·SNS 공유 미리보기. 연도가 바뀌면 og.jpg의 글자도 함께 바꾼다 -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="투자 연말결산" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta property="og:url" content="https://trade.giantsight.com/" />
+    <meta property="og:title" content="2026 투자 연말결산 | GiantSight" />
+    <meta property="og:description" content="올해 내 투자는 어땠을까요? 거래내역서로 만드는 투자 결산이에요. 파일은 어디로도 보내지 않아요." />
+    <meta property="og:image" content="https://trade.giantsight.com/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="2026 투자 연말결산. 거래내역서로 돌아보는 올해의 투자" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "투자 연말결산",
+        "url": "https://trade.giantsight.com/",
+        "description": "토스·키움·메리츠증권 거래내역서 PDF를 넣으면 올해의 수익률, 많이 번 종목, 투자 유형을 정리해 드려요. 파일은 내 브라우저 안에서만 읽어요.",
+        "image": "https://trade.giantsight.com/og.jpg",
+        "inLanguage": "ko",
+        "applicationCategory": "FinanceApplication",
+        "operatingSystem": "Web",
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "KRW"
+        },
+        "publisher": {
+          "@type": "Organization",
+          "name": "GiantSight",
+          "url": "https://giantsight.com/"
+        }
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <h1>2026 투자 연말결산</h1>
+      <p>증권사 거래내역서 PDF로 올해의 투자를 정리해 드려요. 토스증권, 키움증권, 메리츠증권을 지원해요.</p>
+      <p>파일을 서버로 보내지 않고 브라우저 안에서 읽기 때문에 JavaScript를 켜야 쓸 수 있어요.</p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
