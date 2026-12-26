@@ -5,7 +5,7 @@ import { type Report, RULES, typeName } from './report.ts'
 
 // 화면의 금속 그림. metal.ts의 Shape 중 하나여야 한다 (Funnel.tsx가 Metal에 넘길 때 확인된다).
 // metal.ts는 브라우저 전용이라 테스트가 읽는 이 파일에서는 가져오지 않는다.
-type Art = 'orb' | 'rise' | 'sink' | 'star' | 'hourglass' | 'ring' | 'band'
+type Art = 'coin' | 'rise' | 'sink' | 'gold' | 'stack' | 'pie' | 'candles'
 export type Row = { label?: string; value: string; caption?: string; tone?: 'up' | 'down' }
 export type Step = {
   id: 'type' | 'trades' | 'grade' | 'costs' | 'best' | 'tears' | 'favorite' | 'steady' | 'exits' | 'hold' | 'adds'
@@ -33,7 +33,7 @@ export function buildFunnel(report: Report): Step[] {
     steps.push({
       id: 'type',
       title: '올해의 투자 유형',
-      shape: 'orb',
+      shape: 'coin',
       rows: [{ label: subtype && `${subtype.label} 성향의`, value: typeName(type) }],
       notes: [`${type.label} · ${type.basis}`, ...(subtype ? [`${subtype.label} · ${subtype.basis}`] : [])],
       basis: [
@@ -50,7 +50,7 @@ export function buildFunnel(report: Report): Step[] {
     id: 'trades',
     group: '성적',
     title: '올해의 매매',
-    shape: 'band',
+    shape: 'candles',
     rows: [
       { label: '매수 횟수', value: `${x.buys}번` },
       { label: '매도 횟수', value: `${x.sells}번` },
@@ -74,7 +74,7 @@ export function buildFunnel(report: Report): Step[] {
       id: 'grade',
       group: '성적',
       title: '올해의 성적표',
-      shape: tone(main.pnl) === 'up' ? 'rise' : tone(main.pnl) === 'down' ? 'sink' : 'orb',
+      shape: tone(main.pnl) === 'up' ? 'rise' : tone(main.pnl) === 'down' ? 'sink' : 'coin',
       rows: [
         { label: '총 실현 손익', value: money(main.pnl, main.currency, true), caption: '올해 매도로 확정한 총 손익', tone: tone(main.pnl) },
         { label: '실현 수익률', value: signed((main.pnl / main.cost) * 100), caption: '매도 완료된 매매의 수익률', tone: tone(main.pnl) },
@@ -102,7 +102,7 @@ export function buildFunnel(report: Report): Step[] {
       id: 'costs',
       group: '성적',
       title: '수수료와 배당금',
-      shape: 'orb',
+      shape: 'coin',
       rows: [
         { label: '총 수수료', value: fee, caption: '사고팔 때 낸 수수료와 세금' },
         { label: '총 배당금', value: dividend, caption: x.dividends.length ? '세금을 떼고 받은 금액' : '올해 받은 배당금이 없어요' },
@@ -127,7 +127,7 @@ export function buildFunnel(report: Report): Step[] {
       id: 'best',
       group: '종목',
       title: '효자 종목',
-      shape: 'star',
+      shape: 'gold',
       rows: [{ value: best.name }],
       stats: stock(best),
       notes: ['올해 가장 많이 번 종목이에요.'],
@@ -152,7 +152,7 @@ export function buildFunnel(report: Report): Step[] {
       id: 'favorite',
       group: '종목',
       title: '최애 종목',
-      shape: 'ring',
+      shape: 'candles',
       rows: [{ value: most.name }],
       stats: [
         [
@@ -170,7 +170,7 @@ export function buildFunnel(report: Report): Step[] {
       id: 'steady',
       group: '종목',
       title: '꾸준히 산 종목',
-      shape: 'hourglass',
+      shape: 'stack',
       rows: [{ value: x.steady.name }],
       stats: [
         [
@@ -191,7 +191,7 @@ export function buildFunnel(report: Report): Step[] {
       id: 'exits',
       group: '성적',
       title: '익절과 손절',
-      shape: 'ring',
+      shape: 'pie',
       rows: [{ label: '익절 비율', value: rate }],
       stats: [
         [
@@ -230,7 +230,7 @@ export function buildFunnel(report: Report): Step[] {
       id: 'hold',
       group: '습관',
       title: '보유 기간',
-      shape: 'hourglass',
+      shape: 'stack',
       rows: x.holdMean === undefined ? [top] : [{ label: '평균 보유 기간', value: day(x.holdMean) }],
       stats: x.holdMean === undefined ? undefined : [[top, ...(quick ? [quick] : [])]],
       notes: [x.holdMean === undefined ? '아직 판 주식이 없어 들고 있는 기간만 보여 줘요.' : '판 주식을 사서 팔 때까지 들고 있던 기간이에요.'],
