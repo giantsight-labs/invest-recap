@@ -6,10 +6,8 @@ import { YEAR } from './report.ts'
 
 const AXES: [string, string][] = [
   ['매매 빈도', '꾸준한 · 4.2번'],
-  ['보유 기간', '중기 · 46일'],
-  ['손실 대응', '균형 · 1.12배'],
-  ['매수 방식', '하락 매수 · 78%'],
-  ['집중도', '분산 · 54.3%'],
+  ['보유 기간', '스윙 · 46일'],
+  ['매수 방식', '물타기 · 62%'],
 ]
 
 export default function Preview() {
@@ -20,7 +18,7 @@ export default function Preview() {
       <svg className="merge" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true">
         <path d="M50 0C50 40 150 20 150 60M150 0V60M250 0C250 40 150 20 150 60" />
       </svg>
-      <TypeCard label={`${YEAR}년 투자 유형`} name="하락 매수 투자자" rows={AXES} />
+      <TypeCard label={`${YEAR}년 투자 유형`} name="물타기 투자자" rows={AXES} />
       <Unsupported />
     </div>
   )

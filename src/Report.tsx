@@ -23,14 +23,16 @@ const MEANING: Record<string, string> = {
   느긋한: `한 달에 ${p1}번 이하로 가끔 매매해요`,
   꾸준한: `한 달에 ${p1}~${p2}번 정도 매매해요`,
   활발한: `한 달에 ${p2}번 넘게 자주 매매해요`,
-  단기: `산 주식을 보통 ${d1}일 안에 팔아요`,
-  장기: `산 주식을 보통 ${d2}일 넘게 들고 있어요`,
+  단타: `산 주식을 보통 ${d1}일 안에 팔아요`,
+  스윙: `산 주식을 보통 ${d1 + 1}~${d2}일 들고 있다 팔아요`,
+  장투: `산 주식을 보통 ${d2}일 넘게 들고 있어요`,
   모으는: '산 주식을 대부분 팔지 않고 모으고 있어요',
-  '빠른 손절': '손실 난 주식을 수익 난 주식보다 빨리 정리해요',
-  '느린 손절': '손실 난 주식을 수익 난 주식보다 오래 들고 있어요',
-  '상승 매수': '오른 주식을 더 사는 편이에요',
-  '하락 매수': '내린 주식을 더 사서 평균 단가를 낮추는 편이에요',
-  집중: '몇 종목에 돈을 몰아서 사요',
+  불타기: '들고 있는 주식을 평균 단가보다 비싸게 더 사는 편이에요',
+  물타기: '들고 있는 주식을 평균 단가보다 싸게 더 사는 편이에요',
+  '신규 진입': '들고 있지 않던 종목을 새로 사는 편이에요',
+  칼손절: '손실 난 주식을 수익 난 주식보다 빨리 정리해요',
+  버티기: '손실 난 주식을 수익 난 주식보다 오래 들고 있어요',
+  레버리지: `산 금액의 ${RULES.leverage * 100}% 이상이 2배·3배 상품이에요`,
 }
 
 function Head({ cols }: { cols: string[] }) {
@@ -313,7 +315,8 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
         {type && <p className="muted">{type.sample}의 기록으로 정했어요</p>}
         <ul className="traits">
           {axes.map((a) => {
-            const s = SCALES[a.axis]
+            // 눈금은 pos가 있는 축에만 그린다. 매수 방식·레버리지는 SCALES에 없다
+            const s = SCALES[a.axis] ?? { zones: [], cuts: [], ticks: [] }
             const edges = [0, ...s.ticks, 1]
             const k = s.zones.indexOf(a.label!)
             const at = (n: number) => ({ '--at': n }) as CSSProperties
@@ -322,7 +325,7 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
                 <div>
                   <strong>{a.axis}</strong>
                   {a === type && <span className="tag">이름에 쓰임</span>}
-                  {/* 모으는: 눈금이 없어 라벨 옆에 근거를 적는다 */}
+                  {/* 모으는·매수 방식·레버리지: 눈금이 없어 라벨 옆에 근거를 적는다 */}
                   {(a.pos !== undefined || !a.label) && <small>{a.basis}</small>}
                 </div>
                 {a.pos === undefined ? (
@@ -330,7 +333,7 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
                 ) : (
                   <>
                     <p className="unseen">
-                      {a.label}, 내 값 {a.value}. 구간 {s.zones.join(', ')}, 경계 {s.cuts.join(', ')}
+                      {a.label}, 내 값 {a.value}. 구간 {s.zones.filter(Boolean).join(', ')}, 경계 {s.cuts.join(', ')}
                     </p>
                     <div className="scale" aria-hidden style={{ '--pos': a.pos } as CSSProperties}>
                       <b>{a.value}</b>

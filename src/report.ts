@@ -13,14 +13,14 @@ export const YEAR = 2026
 export const RULES = {
   flatPct: 1, // 수익률 ±1% 이내는 본전
   minCloses: 5, // 보유 기간 축 판정에 필요한 매도 수
-  minEach: 3, // 손실 대응 축 판정에 필요한 손절·익절 각각의 수
-  minAdds: 5, // 매수 방식 축 판정에 필요한 추가 매수 수 (종목마다 하루 한 번)
-  minDeals: 5, // 매매 빈도 판정에 필요한 사고판 횟수, 집중도·모으는 판정에 필요한 산 횟수
+  minEach: 3, // 손절 방식 축 판정에 필요한 손절·익절 각각의 수
+  minBuys: 5, // 매수 방식 축 판정에 필요한 매수 수 (종목마다 하루 한 번)
+  minDeals: 5, // 매매 빈도 판정에 필요한 사고판 횟수, 레버리지·모으는 판정에 필요한 산 횟수
   perMonth: [2, 10], // 느긋한 | 꾸준한 | 활발한
-  holdDays: [7, 90], // 단기 | 중기 | 장기
-  wait: [0.7, 1.5], // 빠른 손절 | 균형 | 느린 손절
-  addDown: [0.4, 0.6], // 상승 매수 | 혼합 | 하락 매수
-  top3: 0.7, // 이상이면 집중
+  holdDays: [7, 90], // 단타 | 스윙 | 장투
+  wait: [0.7, 1.5], // 칼손절 | 이름 없음 | 버티기
+  buyShare: 0.5, // 매수 중 이 비율을 넘는 쪽(불타기·물타기·신규 진입)이 매수 방식이다
+  leverage: 0.5, // 산 금액 중 2배·3배 상품 비중이 이 이상이면 레버리지 투자자
   accumulate: 0.8, // 매수 금액 중 보유 비율이 이 이상이고
   fewSells: 0.2, // 판 횟수가 산 횟수의 이 비율 이하면 모으는 투자자
   staleRatio: 2, // 보유 중 경과일 중앙값이 매도 보유일 중앙값의 이 배수 이상이면 근거에 적는다
@@ -32,21 +32,18 @@ export const RULES = {
 // 퍼센트. 소수 첫째 자리가 0이면 떼고, 부동소수점 찌꺼기는 toFixed가 지운다.
 const rate = (n: number) => `${Number((n * 100).toFixed(1))}%`
 
-// 구간이 셋인 축. end = 눈금 끝값, text = 경계·값을 적는 법
+// 구간이 셋인 축. end = 눈금 끝값, text = 경계·값을 적는 법. 이름이 빈 구간은 유형으로 부르지 않는다
 const BANDS = {
   '매매 빈도': { zones: ['느긋한', '꾸준한', '활발한'], cuts: RULES.perMonth, end: 30, text: (n: number) => `${n}번` },
-  '보유 기간': { zones: ['단기', '중기', '장기'], cuts: RULES.holdDays, end: 365, text: (n: number) => `${n}일` },
-  '손실 대응': { zones: ['빠른 손절', '균형', '느린 손절'], cuts: RULES.wait, end: 3, text: (n: number) => `${n}배` },
-  '매수 방식': { zones: ['상승 매수', '혼합', '하락 매수'], cuts: RULES.addDown, end: 1, text: rate },
+  '보유 기간': { zones: ['단타', '스윙', '장투'], cuts: RULES.holdDays, end: 365, text: (n: number) => `${n}일` },
+  '손절 방식': { zones: ['칼손절', '', '버티기'], cuts: RULES.wait, end: 3, text: (n: number) => `${n}배` },
 }
 
 // 판정과 화면 눈금이 같은 값을 쓴다. zones는 낮은 쪽부터, ticks = 눈금 위 경계 위치 0~1 (cuts와 같은 순서)
-export const SCALES: Record<string, { zones: string[]; cuts: string[]; ticks: number[] }> = {
-  ...Object.fromEntries(
-    Object.entries(BANDS).map(([k, b]) => [k, { zones: b.zones, cuts: b.cuts.map(b.text), ticks: [1 / 3, 2 / 3] }]),
-  ),
-  집중도: { zones: ['분산', '집중'], cuts: [rate(RULES.top3)], ticks: [RULES.top3] },
-}
+// 매수 방식과 레버리지는 눈금이 없다.
+export const SCALES: Record<string, { zones: string[]; cuts: string[]; ticks: number[] }> = Object.fromEntries(
+  Object.entries(BANDS).map(([k, b]) => [k, { zones: b.zones, cuts: b.cuts.map(b.text), ticks: [1 / 3, 2 / 3] }]),
+)
 
 type Lot = { buy?: Trade; qty: number; cost?: number; costKrw?: number }
 // buy 없음 = 조회 기간 전에 산 기초 보유분, cost 없음 = 원가 불명
@@ -74,6 +71,7 @@ export type Matched = {
   addDown: number // 보유분 평균 단가보다 싸게 산 추가 매수 횟수
   addUp: number // 비싸게 산 추가 매수 횟수
   adds: Add[] // 추가 매수 하나하나 (addDown + addUp건)
+  fresh: number // 들고 있지 않던 종목을 산 횟수 (다 팔고 다시 산 것 포함, 종목마다 하루 한 번)
   reentries: Reentry[]
 }
 
@@ -144,10 +142,11 @@ export type Metrics = {
 export type Perf = { winRate?: number; returnPct?: number } // 승률(본전 제외), 금액 가중 수익률(%)
 export type Axis = {
   axis: string
-  label?: string // 없음 = 표본 부족
+  label?: string // 없음 = 표본 부족이거나 이름 없는 구간
   basis: string
-  // 아래 셋은 label이 있을 때만
-  pos?: number // 눈금 위 위치 0~1. 모으는 투자자는 단기~장기 사이 값이 아니라 없음
+  // 아래는 label이 있을 때만
+  pos?: number // 눈금 위 위치 0~1. 눈금이 없는 축(매수 방식·레버리지)과 모으는 투자자는 없음
+  lean?: number // 매수 방식·손절 방식이 치우친 정도. 0 = 가운데, 1/6 = 이름이 붙는 경계, 0.5 = 끝
   value?: string // 눈금에 적을 내 값
   sample?: string // 판정에 쓴 거래 수. 화면이 "${sample}의 기록으로 정했어요"로 쓴다
 }
@@ -166,7 +165,7 @@ export type Report = {
     year?: number // 분석 중인 해. 없음 = 전체 기간
   }
   metrics: Metrics
-  axes: Axis[]
+  axes: Axis[] // 화면에 보여 줄 축. 매수 방식·손절 방식·레버리지는 이름이 없으면 뺀다
   type?: Axis // axes 중 이름이 된 축. 없음 = 아직 몰라요
   subtype?: Axis // 두 번째로 뚜렷한 축 (보조 성향). 없을 수 있다
 }
@@ -277,7 +276,7 @@ export function match(
   asOf = trades.reduce((d, t) => (t.tradeDate > d ? t.tradeDate : d), ''),
   stock = stockKeys(trades),
 ): Matched {
-  const out: Matched = { closes: [], open: [], excluded: [], addDown: 0, addUp: 0, adds: [], reentries: [] }
+  const out: Matched = { closes: [], open: [], excluded: [], addDown: 0, addUp: 0, adds: [], fresh: 0, reentries: [] }
   const groups = new Map<string, Trade[]>()
   for (const t of trades.filter((t) => isDeal(t) || t.moved)) {
     const k = `${t.broker}|${t.accountMasked}|${stock(t)}`
@@ -318,6 +317,8 @@ export function match(
           else if (unit > average) out.addUp++
           if (unit !== average) out.adds.push({ buy: t, gapPct: ((unit - average) / average) * 100 })
         }
+        // 들고 있는 것이 없을 때 산 것은 신규 진입이다. 원가를 모르는 보유분이 있으면 어느 쪽으로도 세지 않는다.
+        if (held <= EPS && t.tradeDate >= from && t.tradeDate !== lastBuyDay) out.fresh++
         lastBuyDay = t.tradeDate
         if (held <= EPS && lastSell && t.tradeDate >= from) out.reentries.push({ sell: lastSell, buy: t })
         const ok = verify(t).status === 'PASS'
@@ -665,7 +666,8 @@ function banded(axis: keyof typeof BANDS, v: number, basis: string, sample: stri
 }
 
 // 표본은 매매 결정 단위로 센다. 나눠 체결된 5건은 한 번의 결정이다.
-// 판정은 화면에 보이는 자릿수로 반올림한 값으로 한다. "7일"로 보이는데 중기가 되는 일이 없게 한다.
+// 판정은 화면에 보이는 자릿수로 반올림한 값으로 한다. "7일"로 보이는데 스윙이 되는 일이 없게 한다.
+// 돌려주는 순서는 [매매 빈도, 보유 기간, 매수 방식, 손절 방식, 레버리지]로 고정이다 (typesOf가 이 순서로 받는다).
 export function classify(x: Metrics, m: Matched, stock: (t: Trade) => string): Axis[] {
   const count = (cs: Close[]) => new Set(cs.map((c) => decision(c.sell, stock))).size
   const timed = count(m.closes.filter((c) => c.holdDays !== undefined))
@@ -673,12 +675,9 @@ export function classify(x: Metrics, m: Matched, stock: (t: Trade) => string): A
   const winCs = m.closes.filter((c) => c.returnPct !== undefined && c.returnPct >= RULES.flatPct)
   const cuts = count(cutCs)
   const wins = count(winCs)
-  const adds = m.addDown + m.addUp
   const deals = x.buys + x.sells
   const holdDays = x.holdMedian === undefined ? undefined : Math.round(x.holdMedian)
   const wait = x.waitRatio === undefined ? undefined : Number(x.waitRatio.toFixed(2))
-  const top3 = Number(x.top3Share.toFixed(3))
-  const addDown = x.addDownRatio === undefined ? undefined : Number(x.addDownRatio.toFixed(3))
 
   const hold: Axis =
     x.heldRatio >= RULES.accumulate && x.buys >= RULES.minDeals && x.sells <= x.buys * RULES.fewSells
@@ -698,67 +697,89 @@ export function classify(x: Metrics, m: Matched, stock: (t: Trade) => string): A
             `판 ${timed}번`,
           )
 
-  // 손실 대응은 판 것만 본다. 팔지 않고 오래 든 매수분이 많으면 근거에 적어 둔다 (현재가가 없어 손익은 모른다).
+  // 매수 방식: 매수를 불타기·물타기·신규 진입으로 나눠 절반을 넘는 쪽. 없으면 이름이 없다.
+  const ways: [string, number][] = [
+    ['불타기', m.addUp],
+    ['물타기', m.addDown],
+    ['신규 진입', m.fresh],
+  ]
+  const bought = sum(ways.map(([, n]) => n))
+  const [way, wayCount] = ways.reduce((a, b) => (b[1] > a[1] ? b : a))
+  const share = bought ? Number((wayCount / bought).toFixed(3)) : 0
+  const mix = ways.map(([k, n]) => `${k} ${n}번`).join(', ')
+  const buy: Axis =
+    bought < RULES.minBuys
+      ? { axis: '매수 방식', basis: `산 횟수 ${bought}번 (${RULES.minBuys}번 이상 필요)` }
+      : share <= RULES.buyShare
+        ? { axis: '매수 방식', basis: `산 ${bought}번 중 ${mix}. 절반을 넘는 쪽이 없음` }
+        : {
+            axis: '매수 방식',
+            label: way,
+            basis: `산 ${bought}번 중 ${mix}`,
+            value: rate(share),
+            sample: `산 ${bought}번`,
+            // 절반(경계)이 1/6, 전부가 0.5가 되게 해 손절 방식의 눈금 거리와 견준다
+            lean: (1 + (2 * (share - RULES.buyShare)) / (1 - RULES.buyShare)) / 6,
+          }
+
+  // 손절 방식은 판 것만 본다. 팔지 않고 오래 든 매수분이 많으면 근거에 적어 둔다 (현재가가 없어 손익은 모른다).
   const stale =
     x.openMedian !== undefined && x.holdMedian !== undefined && x.openMedian >= x.holdMedian * RULES.staleRatio
       ? ` · 아직 안 판 주식은 보통 ${Math.round(x.openMedian)}일째 들고 있음`
       : ''
-  const loss: Axis =
+  const band =
     cuts < RULES.minEach || wins < RULES.minEach || wait === undefined
-      ? { axis: '손실 대응', basis: `손실 매도 ${cuts}번, 수익 매도 ${wins}번 (각 ${RULES.minEach}번 이상 필요)${stale}` }
+      ? undefined
       : banded(
-          '손실 대응',
+          '손절 방식',
           wait,
           wait === Infinity
             ? `수익 난 주식은 모두 산 날 팔고 손실 난 주식은 더 오래 들고 있었음${stale}`
             : `손실 난 주식을 수익 난 주식의 ${wait.toFixed(2)}배 기간 들고 있었음${stale}`,
           `수익·손실로 판 ${count([...cutCs, ...winCs])}번`,
-          wait === Infinity ? `${BANDS['손실 대응'].end}배 넘음` : `${wait.toFixed(2)}배`,
+          wait === Infinity ? `${BANDS['손절 방식'].end}배 넘음` : `${wait.toFixed(2)}배`,
         )
+  const cut: Axis = !band
+    ? { axis: '손절 방식', basis: `손실 매도 ${cuts}번, 수익 매도 ${wins}번 (각 ${RULES.minEach}번 이상 필요)${stale}` }
+    : band.label
+      ? { ...band, lean: Math.abs(band.pos! - 0.5) }
+      : { axis: '손절 방식', basis: band.basis }
 
-  const add: Axis =
-    adds < RULES.minAdds || addDown === undefined
-      ? { axis: '매수 방식', basis: `추가로 산 횟수 ${adds}번 (${RULES.minAdds}번 이상 필요)` }
-      : banded(
-          '매수 방식',
-          addDown,
-          `추가로 산 ${adds}번 중 ${rate(addDown)}를 평균 단가보다 싸게 삼`,
-          `추가로 산 ${adds}번`,
-        )
+  const lev = Number((x.leverage.x2 + x.leverage.x3).toFixed(3))
+  const leverage: Axis =
+    x.buys < RULES.minDeals
+      ? { axis: '레버리지', basis: `산 횟수 ${x.buys}번 (${RULES.minDeals}번 이상 필요)` }
+      : lev < RULES.leverage
+        ? { axis: '레버리지', basis: `산 금액의 ${rate(lev)}가 2배·3배 상품` }
+        : { axis: '레버리지', label: '레버리지', basis: `산 금액의 ${rate(lev)}가 2배·3배 상품`, value: rate(lev), sample: `산 ${x.buys}번` }
 
   return [
     deals < RULES.minDeals
       ? { axis: '매매 빈도', basis: `사고판 횟수 ${deals}번 (${RULES.minDeals}번 이상 필요)` }
       : banded('매매 빈도', Number(x.perMonth.toFixed(1)), `한 달에 평균 ${x.perMonth.toFixed(1)}번 매매`, `사고판 ${deals}번`, `${x.perMonth.toFixed(1)}번`),
     hold,
-    loss,
-    add,
-    x.buys < RULES.minDeals
-      ? { axis: '집중도', basis: `산 횟수 ${x.buys}번 (${RULES.minDeals}번 이상 필요)` }
-      : {
-          axis: '집중도',
-          label: SCALES['집중도'].zones[top3 >= RULES.top3 ? 1 : 0],
-          basis: x.tickers <= 3 ? `거래한 종목이 ${x.tickers}개` : `${x.tickers}개 종목 중 상위 3종목에 산 금액의 ${rate(top3)}`,
-          pos: top3,
-          value: rate(top3),
-          sample: `산 ${x.buys}번`,
-        },
+    buy,
+    cut,
+    leverage,
   ]
 }
 
-// 이름이 된 축. 없음 = 거래가 부족해 이름이 없음
-// 보유 기간이 뚜렷하면(모으는·단기·장기) 매매 전체를 가장 잘 말해 주므로 먼저 쓴다.
-// 아니면 손실 대응·매수 방식 중 가운데에서 더 먼 습관(같으면 손실 대응), 그다음 집중, 마지막이 매매 빈도다.
-// 같은 순서에서 그다음으로 맞는 축이 보조 성향이다. 가운데 구간(중기·균형·혼합·분산)은 성향으로 부르지 않는다.
-export function typesOf([freq, hold, loss, add, top]: Axis[]): Axis[] {
-  const far = (a: Axis) => Math.abs((a.pos ?? 0.5) - 0.5)
-  const habits = [loss, add]
-    .filter((a) => a.label && a.label !== '균형' && a.label !== '혼합')
-    .sort((a, b) => far(b) - far(a))
-  return [...(hold.label && hold.label !== '중기' ? [hold] : []), ...habits, ...(top.label === '집중' ? [top] : []), ...(freq.label ? [freq] : [])]
+// 이름이 될 수 있는 축을 순서대로. 첫째가 이름, 둘째가 보조 성향이고, 비어 있으면 거래가 부족해 이름이 없다.
+// 1. 레버리지: 해당하는 사람이 적고, 해당하면 매매를 가장 잘 말해 준다.
+// 2. 보유 기간이 모으는·단타·장투
+// 3. 매수 방식·손절 방식 중 더 치우친 쪽 (같으면 손절 방식), 그다음 다른 쪽
+// 4. 보유 기간이 스윙
+// 5. 위에 아무것도 없을 때만 매매 빈도. 매매 빈도는 보조 성향이 되지 않는다.
+export function typesOf([freq, hold, buy, cut, leverage]: Axis[]): Axis[] {
+  const habits = [cut, buy].filter((a) => a.label).sort((a, b) => b.lean! - a.lean!)
+  const swing = hold.label === '스윙'
+  const found = [...(leverage.label ? [leverage] : []), ...(hold.label && !swing ? [hold] : []), ...habits, ...(swing ? [hold] : [])]
+  return found.length || !freq.label ? found : [freq]
 }
 export const typeOf = (axes: Axis[]): Axis | undefined => typesOf(axes)[0]
 export const typeName = (a?: Axis) => (a ? `${a.label} 투자자` : '아직 몰라요')
+// 매수 방식·손절 방식·레버리지는 이름이 없으면 화면에서 뺀다. 매매 빈도와 보유 기간은 "아직 몰라요"로 남긴다.
+const shown = (axes: Axis[]) => axes.filter((a, i) => i < 2 || a.label)
 
 // 해외주식과 국내주식은 거래 통화로 가른다.
 export const MARKET: Record<Currency, string> = { USD: '해외주식', KRW: '국내주식' }
@@ -808,7 +829,7 @@ export function buildReport(files: Trade[][], options: { year?: number } = {}): 
       year,
     },
     metrics: x,
-    axes,
+    axes: shown(axes),
     type: typesOf(axes)[0],
     subtype: typesOf(axes)[1],
   }
