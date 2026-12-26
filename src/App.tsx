@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import Broker from './Broker.tsx'
-import { parseFile } from './brokers/index.ts'
+import Bug from './Bug.tsx'
+import { isBlocking, readPages } from './bug.ts'
 import Funnel, { Recap } from './Funnel.tsx'
 import { buildFunnel } from './funnel.ts'
 import Guide, { Shortcuts } from './Guide.tsx'
@@ -69,6 +70,7 @@ export default function App() {
   const [dragging, setDragging] = useState(false)
   // 지금 읽는 파일의 id. 있는 동안 기다리는 화면을 보여 준다
   const [batch, setBatch] = useState<number[] | null>(null)
+  const [alerts, setAlerts] = useState<number[]>([]) // 통째로 못 읽어 알림 창으로 보여 줄 파일의 id
   const [picked, setPicked] = useState<Currency>()
   const online = useSyncExternalStore(onNet, () => navigator.onLine)
   const [prep, setPrep] = useState<Net['prep']>('idle')
@@ -96,7 +98,7 @@ export default function App() {
                   // 원본 바이트는 비밀번호를 다시 넣을 때만 쓴다. 그 밖의 결과면 놓아 준다.
                   bytes: r.kind === 'need-password' ? it.bytes : new Uint8Array(),
                   result: r,
-                  parsed: r.kind === 'pdf' ? parseFile(r.pages, it.name) : null,
+                  ...(r.kind === 'pdf' ? readPages(r.pages, it.name) : { parsed: null }),
                 }
               : it,
           ),
@@ -213,6 +215,7 @@ export default function App() {
     setItems([])
     setTried(false)
     setBatch(null)
+    setAlerts([])
     setPicked(undefined)
     location.hash = ''
     setPrep('idle') // 읽는 프로그램도 함께 내려가 다시 받아야 한다
@@ -220,6 +223,7 @@ export default function App() {
 
   const lockedFiles = items.filter((it) => it.result?.kind === 'need-password').map((it) => it.name)
   const locked = lockedFiles.length > 0
+  const failures = useMemo(() => items.filter((it) => alerts.includes(it.id)), [items, alerts])
   // 파기(setItems([]))하면 보고서도 함께 사라진다.
   const files = useMemo(() => items.flatMap((it) => (it.parsed ? [it.parsed.trades] : [])), [items])
   const trades = useMemo(() => files.flat(), [files])
@@ -295,14 +299,21 @@ export default function App() {
       {jump}
       <Report report={report} unparsed={unparsed} />
       {totals.stocks.length > 0 && <Totals totals={totals} />}
-      <Notice />
+      <Notice items={items} />
     </Logos>
   )
+
+  // 다 읽었다. 통째로 못 읽은 파일은 알림 창에 모아 한 번만 알린다
+  function finish() {
+    const bad = items.filter((it) => batch?.includes(it.id) && isBlocking(it)).map((it) => it.id)
+    setAlerts((prev) => [...prev, ...bad])
+    setBatch(null)
+  }
 
   if (batch) {
     const read = items.filter((it) => batch.includes(it.id)).reduce((n, it) => n + (it.parsed?.trades.length ?? 0), 0)
     return (
-      <Loading pending={pending} ok={ready && !locked && read > 0} trades={read} onDone={() => setBatch(null)} onPurge={purge} />
+      <Loading pending={pending} ok={ready && !locked && read > 0} trades={read} onDone={finish} onPurge={purge} />
     )
   }
 
@@ -405,9 +416,11 @@ export default function App() {
               빼기
             </button>
           </header>
-          {it.result && <Result result={it.result} parsed={it.parsed} />}
+          {it.result && <Result item={it} />}
         </article>
       ))}
+      {/* 비밀번호 창과 겹치지 않게 잠긴 파일을 먼저 푼다 */}
+      {failures.length > 0 && !locked && <Bug items={failures} attach onClose={() => setAlerts([])} />}
 
       {empty && <Offline {...net} />}
 
@@ -416,7 +429,7 @@ export default function App() {
         <summary>{empty ? '증권사별로 이렇게 받아요' : '다른 증권사 거래내역서 받는 법'}</summary>
         <Guide />
       </details>
-      <Notice />
+      <Notice items={items} />
     </main>
   )
 }

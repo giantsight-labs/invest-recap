@@ -11,23 +11,22 @@ import nh from './assets/brokers/nh.png'
 import samsung from './assets/brokers/samsung.png'
 import shinhan from './assets/brokers/shinhan.png'
 import toss from './assets/brokers/toss.png'
-import { BROKER, type Trade } from './schema.ts'
+import { BROKER, OTHERS, type Trade } from './schema.ts'
 
 type Id = Trade['broker']
 const LOGO: Record<Id, string> = { TOSS: toss, KIWOOM: kiwoom, MERITZ: meritz }
 const IDS = Object.keys(BROKER) as Id[]
 
-// 아직 못 읽는 증권사. 파서를 더하면 여기서 빼고 BROKER와 LOGO에 넣는다.
-const UNSUPPORTED = [
-  ['한국투자증권', korea],
-  ['미래에셋증권', mirae],
-  ['삼성증권', samsung],
-  ['KB증권', kb],
-  ['NH투자증권', nh],
-  ['신한투자증권', shinhan],
-  ['하나증권', hana],
-  ['대신증권', daishin],
-]
+const OTHER_LOGO: Record<(typeof OTHERS)[number], string> = {
+  한국투자증권: korea,
+  미래에셋증권: mirae,
+  삼성증권: samsung,
+  KB증권: kb,
+  NH투자증권: nh,
+  신한투자증권: shinhan,
+  하나증권: hana,
+  대신증권: daishin,
+}
 
 function Name({ logo, name }: { logo: string; name: string }) {
   return (
@@ -61,9 +60,9 @@ export function Unsupported() {
     <div className="unsupported">
       <p id="unsupported">현재 미지원</p>
       <ul aria-labelledby="unsupported">
-        {UNSUPPORTED.map(([name, logo]) => (
+        {OTHERS.map((name) => (
           <li key={name}>
-            <Name logo={logo} name={name} />
+            <Name logo={OTHER_LOGO[name]} name={name} />
           </li>
         ))}
       </ul>

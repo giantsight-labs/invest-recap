@@ -1,11 +1,14 @@
 // 파일 하나를 읽은 결과: 건수, 거래 표, 읽지 못한 거래.
+import { useMemo } from 'react'
 import { YEAR } from './report.ts'
 import Broker from './Broker.tsx'
+import Bug from './Bug.tsx'
+import { problem, type Crash } from './bug.ts'
 import { BROKERS, type Parsed, type Trade } from './schema.ts'
 import { verify } from './verify.ts'
 import type { WorkerResponse } from './worker.ts'
 
-export type Item = { id: number; name: string; bytes: Uint8Array; result?: WorkerResponse; parsed?: Parsed | null }
+export type Item = { id: number; name: string; bytes: Uint8Array; result?: WorkerResponse; parsed?: Parsed | null; crash?: Crash }
 
 export const NO_READER = '파일을 읽는 프로그램을 불러오지 못했어요.'
 
@@ -25,8 +28,13 @@ const STATUS = { PASS: '통과', FAIL: '오차', SKIP: '제외' }
 const SIDE: Record<Trade['side'], string> = { BUY: '매수', SELL: '매도', DIVIDEND: '배당', ETC: '기타' }
 const usd = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 })
 
-export default function Result({ result, parsed }: { result: WorkerResponse; parsed?: Parsed | null }) {
+export default function Result({ item }: { item: Item }) {
+  const { result, parsed, crash } = item
+  // 창을 연 채로 화면이 다시 그려져도 가린 글을 새로 만들지 않게 같은 배열을 쓴다
+  const items = useMemo(() => [item], [item])
+  if (!result) return null
   if (result.kind === 'need-password') return <p className="muted">🔒 위의 ‘비밀번호 입력하기’를 눌러 비밀번호를 넣으면 열 수 있어요.</p>
+  const bug = problem(item) && <Bug items={items} attach label="이 문제 제보하기" />
   if (!parsed)
     return (
       <>
@@ -35,12 +43,15 @@ export default function Result({ result, parsed }: { result: WorkerResponse; par
             ? '파일을 읽는 프로그램을 받지 못했어요. 인터넷을 잠깐 켜고, 이 파일을 뺀 다음 다시 넣어 주세요.'
             : result.kind === 'error'
             ? '파일을 열지 못했어요. 파일이 깨졌거나 거래내역서가 아닐 수 있어요.'
-            : `아직 읽을 수 없는 양식이에요. ${BROKERS}의 거래내역서 PDF를 넣어 주세요. 다른 증권사는 아직 지원하지 않아요.`}
+            : crash
+              ? '파일은 열었지만 거래를 읽다가 문제가 생겼어요.'
+              : `아직 읽을 수 없는 양식이에요. ${BROKERS}의 거래내역서 PDF를 넣어 주세요. 다른 증권사는 아직 지원하지 않아요.`}
         </p>
         <details>
           <summary>{result.kind === 'error' ? '오류 내용 보기' : '파일에서 읽은 글자 보기'}</summary>
           <pre>{rawText(result)}</pre>
         </details>
+        {bug}
       </>
     )
 
@@ -109,6 +120,7 @@ export default function Result({ result, parsed }: { result: WorkerResponse; par
           <pre>{parsed.unparsed.map((u) => `p${u.page}  ${u.lines.join(' | ')}`).join('\n')}</pre>
         </>
       )}
+      {bug}
     </>
   )
 }

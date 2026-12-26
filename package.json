@@ -9,6 +9,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "deploy": "npm run build && wrangler deploy",
+    "reports": "node scripts/reports.ts",
     "test": "node --test \"test/*.test.ts\""
   },
   "dependencies": {

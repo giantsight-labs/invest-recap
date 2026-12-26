@@ -1411,6 +1411,66 @@ button.password-open {
   color: inherit;
 }
 
+.notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* 오류 제보 창 (Bug.tsx). 틀은 계산 방식 창(.method)을 함께 쓴다 */
+.file .bug-open {
+  margin-top: 1rem;
+  border: 1px solid var(--pico-muted-color); /* 카드와 바탕색이 같아 테두리로 구분한다 */
+}
+
+.bug {
+  font-size: 1rem;
+}
+
+.bug textarea {
+  resize: vertical;
+}
+
+.bug ul {
+  padding-left: 1.125rem;
+  overflow-wrap: anywhere;
+}
+
+.bug > article > footer {
+  text-align: left;
+}
+
+.bug form {
+  margin: 0;
+}
+
+.bug pre {
+  max-height: 16rem;
+  overflow: auto;
+  font-size: 0.75rem;
+}
+
+.bug-buttons {
+  display: grid;
+  gap: 0.5rem;
+}
+
+/* Pico가 창 안의 둘째 버튼에 주는 왼쪽 여백을 없앤다 */
+.method.bug > article footer button {
+  width: 100%;
+  margin: 0;
+}
+
+.bug .receipt {
+  white-space: nowrap;
+  user-select: all;
+}
+
+.bug .erase {
+  margin: 1.5rem 0 0;
+  font-size: 0.875rem;
+}
+
 .notice .source {
   margin: 1rem 0 0;
   color: inherit;

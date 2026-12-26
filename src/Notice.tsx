@@ -1,5 +1,7 @@
 // 화면 맨 아래의 유의사항과 소스 안내. 같은 내용이 docs/계산-방식.md의 "유의사항" 절에 있어 고칠 때 함께 고친다.
+import Bug from './Bug.tsx'
 import Method from './Method.tsx'
+import type { Item } from './Result.tsx'
 import { Source } from './Safe.tsx'
 
 const ITEMS = [
@@ -12,7 +14,8 @@ const ITEMS = [
   '화면에 나오는 증권사와 제휴하거나 인증받은 서비스가 아니에요.',
 ]
 
-export default function Notice() {
+// items: 오류 제보에 문제를 요약해 담을 파일들
+export default function Notice({ items = [] }: { items?: Item[] }) {
   return (
     <footer className="notice">
       <h2>유의사항</h2>
@@ -21,7 +24,10 @@ export default function Notice() {
           <li key={t}>{t}</li>
         ))}
       </ul>
-      <Method label="계산 방식 보기" />
+      <div className="notice-actions">
+        <Method label="계산 방식 보기" />
+        <Bug items={items} />
+      </div>
       <Source />
     </footer>
   )

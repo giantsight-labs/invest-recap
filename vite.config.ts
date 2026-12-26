@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
@@ -8,8 +9,19 @@ const headers = Object.fromEntries(
   [...readFileSync('public/_headers', 'utf8').matchAll(/^ +([\w-]+): (.+)$/gm)].map((m) => [m[1], m[2]]),
 )
 
+// 오류 제보에 적는 앱 버전
+function build() {
+  try {
+    return execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim()
+  } catch {
+    return 'unknown'
+  }
+}
+
 export default defineConfig({
   plugins: [react()],
+  define: { 'import.meta.env.VITE_BUILD': JSON.stringify(build()) },
+  server: { proxy: { '/api': 'http://localhost:8787' } }, // 오류 제보 서버(npx wrangler dev)
   preview: { headers },
   worker: { format: 'es' },
   optimizeDeps: { exclude: ['mupdf'] },
