@@ -38,6 +38,7 @@ export function buildFunnel(report: Report): Step[] {
       notes: [`${type.label} · ${type.basis}`, ...(subtype ? [`${subtype.label} · ${subtype.basis}`] : [])],
       basis: [
         '매매 빈도, 보유 기간, 손실 대응, 매수 방식, 집중도 다섯 가지를 봐요.',
+        '같은 날 같은 종목을 나눠 사거나 판 것은 한 번으로 묶어서 봐요.',
         '가장 뚜렷한 것이 유형이고, 그다음으로 뚜렷한 것이 보조 성향이에요.',
         '금융회사의 투자성향 진단이나 투자 권유가 아니에요.',
       ],
@@ -62,7 +63,7 @@ export function buildFunnel(report: Report): Step[] {
         { label: '총 매도 금액', value: money(x.amount.sell, x.currency) },
       ],
     ],
-    notes: ['같은 날 같은 종목을 나눠 사거나 팔면 한 번으로 세요.'],
+    notes: ['거래내역서에 적힌 매수와 매도를 모두 셌어요.'],
     summary: `매수 ${x.buys}번 · 매도 ${x.sells}번 · 종목 ${x.tickers}개`,
   })
 

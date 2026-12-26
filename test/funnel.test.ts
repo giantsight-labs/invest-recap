@@ -94,13 +94,13 @@ test('꾸준히 산 종목은 세 달 이상 산 종목이 있을 때만, 불타
     t('2026-01-05', 'BUY', 10, 1000),
     t('2026-02-05', 'BUY', 10, 1200), // 평균 100보다 비싸게 (불타기)
     t('2026-03-05', 'BUY', 10, 900), // 평균 110보다 싸게 (물타기)
-    t('2026-03-05', 'BUY', 1, 90), // 같은 날 두 번째 매수는 세지 않는다
+    t('2026-03-05', 'BUY', 1, 90), // 같은 날 두 번째 매수: 산 횟수에는 넣고 물타기에는 세지 않는다
     t('2026-01-05', 'BUY', 1, 50, '다른주식'),
     t('2026-02-05', 'BUY', 1, 50, '다른주식'),
   ])
   const steady = step(f, 'steady')
   assert.equal(steady.rows[0].value, '가상주식')
-  assert.deepEqual(steady.stats![0].map((s) => s.value.replace('\u2060', '')), ['3달', '3번', '$3,190.00'])
+  assert.deepEqual(steady.stats![0].map((s) => s.value.replace('\u2060', '')), ['3달', '4번', '$3,190.00'])
   const adds = step(f, 'adds')
   assert.deepEqual(adds.rows.map((r) => [r.label, r.value]), [['불타기 종목', '가상주식'], ['물타기 종목', '가상주식']])
   assert.match(adds.rows[0].caption!, /20\.0% 비싸게 1번 더 샀어요 · \$1,200\.00/)

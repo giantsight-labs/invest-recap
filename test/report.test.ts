@@ -119,7 +119,13 @@ test('8 두 계좌의 같은 종목', () => {
 
 test('9 매매 결정 묶음', () => {
   const trades = [t('01-01', 'BUY', 1, 100), t('01-01', 'BUY', 1, 101), t('01-01', 'BUY', 1, 102)]
-  assert.equal(metrics(trades, match(trades)).buys, 1)
+  const x = metrics(trades, match(trades))
+  // 화면의 횟수는 거래내역서 건수 그대로, 유형 판정은 묶은 횟수로 한다
+  assert.deepEqual([x.buys, x.sells], [3, 0])
+  assert.deepEqual(x.decisions, { buys: 1, sells: 0 })
+  assert.equal(x.byMonth[0].buys, 3)
+  assert.equal(x.perMonth, 1)
+  assert.equal(x.mostTraded[0].trades, 3)
 })
 
 test('10 본전 구간', () => {
@@ -381,7 +387,7 @@ test('26 가장 자주 사고판 종목', () => {
   const s = (ticker: string) => ({ ticker, name: `종목${ticker}` })
   const trades = [
     t('01-02', 'BUY', 1, 100, s('A')),
-    t('01-02', 'BUY', 1, 100, s('A')), // 같은 날 나눠 산 것은 1번
+    t('01-02', 'BUY', 1, 100, s('A')), // 같은 날 나눠 산 것도 따로 센다
     t('01-03', 'BUY', 1, 500, s('B')),
     t('01-03', 'BUY', 1, 50, s('C')),
     t('01-03', 'BUY', 1, 10, s('D')),
@@ -389,8 +395,8 @@ test('26 가장 자주 사고판 종목', () => {
     t('01-10', 'SELL', 1, 600, s('B')),
   ]
   assert.deepEqual(metrics(trades, match(trades)).mostTraded, [
+    { name: '종목A', currency: 'USD', trades: 3, amount: 500 },
     { name: '종목B', currency: 'USD', trades: 2, amount: 1100 },
-    { name: '종목A', currency: 'USD', trades: 2, amount: 500 },
     { name: '종목C', currency: 'USD', trades: 1, amount: 50 },
   ])
 })

@@ -202,7 +202,7 @@ export function Highlight({ report }: { report: Report }) {
         </button>
       </div>
       <p className="muted" role="status">
-        {said || '이미지와 글은 이 기기에서 만들어요. 본전(±1%)인 매도는 횟수에서 뺐어요.'}
+        {said || '이미지와 글은 이 기기에서 만들어요. 익절·손절은 같은 날 나눠 판 것을 한 번으로 세고, 본전(±1%)은 뺐어요.'}
       </p>
     </article>
   )
