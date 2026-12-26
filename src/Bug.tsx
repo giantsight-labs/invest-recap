@@ -35,7 +35,7 @@ export default function Bug({ items, label = '오류 제보하기', attach = fal
   const [note, setNote] = useState('')
   const [broker, setBroker] = useState('')
   const [receipt, setReceipt] = useState('')
-  const online = useSyncExternalStore(onNet, () => navigator.onLine)
+  const online = useSyncExternalStore(onNet, () => navigator.onLine, () => true)
   const alert = onClose !== undefined
   // 글자를 가리는 일은 창을 열 때만 한다
   const report = useMemo(

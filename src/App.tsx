@@ -61,7 +61,7 @@ function Jump({ to }: { to: [id: string, label: string][] }) {
 }
 
 export default function App() {
-  const page = useSyncExternalStore(onHash, () => location.hash)
+  const page = useSyncExternalStore(onHash, () => location.hash, () => '')
   const worker = useRef<Worker | null>(null)
   const [first] = useState(seed) // 개발 화면의 ?mock=케이스. 배포에서는 빈 목록
   const nextId = useRef(first.length)
@@ -73,13 +73,18 @@ export default function App() {
   const [batch, setBatch] = useState<number[] | null>(null)
   const [alerts, setAlerts] = useState<number[]>([]) // 통째로 못 읽어 알림 창으로 보여 줄 파일의 id
   const [picked, setPicked] = useState<Currency>()
-  const online = useSyncExternalStore(onNet, () => navigator.onLine)
+  const online = useSyncExternalStore(onNet, () => navigator.onLine, () => true)
   const [prep, setPrep] = useState<Net['prep']>('idle')
   // 파일을 넣기 전에는 소개 페이지고, 거기서 시작하기를 누르면 파일 넣는 화면(#start)이다
   const empty = items.length === 0
   const landing = empty && page !== '#start'
   const loading = batch !== null
+  const opened = useRef(false)
   useEffect(() => {
+    // 첫 화면은 이 코드보다 먼저 보인다. 그사이 내려 읽던 자리를 옮기지 않는다
+    const first = !opened.current
+    opened.current = true
+    if (first && landing) return
     scrollTo({ top: 0, behavior: 'instant' })
   }, [page, landing, loading])
 
