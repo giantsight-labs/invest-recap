@@ -14,7 +14,7 @@ export const RULES = {
   flatPct: 1, // 수익률 ±1% 이내는 본전
   minCloses: 5, // 보유 기간 축 판정에 필요한 매도 수
   minEach: 3, // 손실 대응 축 판정에 필요한 손절·익절 각각의 수
-  minAdds: 5, // 매수 방식 축 판정에 필요한 추가 매수 수 (종목마다 하루 한 번)
+  minAdds: 5, // 매수 방식 축 판정에 필요한 추가 매수 수
   minDeals: 5, // 매매 빈도 판정에 필요한 사고판 횟수, 집중도·모으는 판정에 필요한 산 횟수
   perMonth: [2, 10], // 느긋한 | 꾸준한 | 활발한
   holdDays: [7, 90], // 단기 | 중기 | 장기
@@ -23,7 +23,8 @@ export const RULES = {
   top3: 0.7, // 이상이면 집중
   accumulate: 0.8, // 매수 금액 중 보유 비율이 이 이상이고
   fewSells: 0.2, // 판 횟수가 산 횟수의 이 비율 이하면 모으는 투자자
-  staleRatio: 2, // 보유 중 경과일 중앙값이 매도 보유일 중앙값의 이 배수 이상이면 근거에 적는다
+  samePct: 0.05, // 평균 단가와의 차이가 이보다 작으면(화면에 0.0%) 같은 값에 산 것으로 보고 추가 매수로 세지 않는다
+  staleRatio: 2, // 보유 중 경과일 중앙값이 매도 보유일 중앙값의 이 배수 이상이면 성향 카드에 덧붙인다
   minBets: 6, // 베팅 크기별 성과를 비교하는 데 필요한 원가를 아는 매도 수
   minMonths: 6, // 분기별 변화를 보여 주는 데 필요한 거래 기간
   steadyMonths: 3, // 꾸준히 산 종목으로 부르는 데 필요한 산 달 수
@@ -78,7 +79,8 @@ export type Matched = {
 }
 
 export type Metrics = {
-  buys: number // 매매 결정 횟수 (같은 날 같은 종목 같은 방향은 한 번)
+  // 횟수는 모두 거래내역서에 적힌 건수 그대로다. 같은 날 같은 종목을 나눠 거래해도 묶지 않는다
+  buys: number
   sells: number
   tradingDays: number
   perMonth: number
@@ -101,12 +103,11 @@ export type Metrics = {
   worst?: Close
   oldestOpen?: OpenLot
   heldRatio: number // 매수 금액 중 아직 보유 중인 비율
-  // 익절·손절·본전은 매매 결정 단위로 센다: 같은 날 같은 종목을 나눠 판 것은 합쳐서 한 번이고 수익률도 합쳐서 낸다
   cuts: number
   wins: number
   flats: number
-  priced: number // 원가를 아는 매도 거래 수 (나눠 판 것도 따로 센다)
-  unpriced: number // 원가를 몰라 익절·손절로 나누지 못한 매도 결정 수
+  priced: number // 원가를 아는 매도 수 (cuts + wins + flats)
+  unpriced: number // 원가를 몰라 익절·손절로 나누지 못한 매도 수
   avgCutPct?: number // 매도 금액 가중 평균. 소수점 매도 한 건이 큰 매도와 같은 한 표가 되지 않게 한다
   avgWinPct?: number
   waitRatio?: number // 손절 평균 보유일 ÷ 익절 평균 보유일 (매도 금액 가중). 익절만 모두 당일이면 Infinity, 둘 다 당일이면 1
@@ -141,12 +142,14 @@ export type Metrics = {
   busiest?: { month: string; trades: number } // 매매 횟수가 가장 많은 달. 같으면 이른 달
 }
 
-export type Perf = { winRate?: number; returnPct?: number } // 승률(본전 제외), 금액 가중 수익률(%)
+export type Perf = { wins: number; cuts: number; returnPct?: number } // 익절·손절 횟수, 금액 가중 수익률(%)
 export type Axis = {
   axis: string
   label?: string // 없음 = 표본 부족
-  basis: string
-  // 아래 셋은 label이 있을 때만
+  basis: string // label이 있으면 lead를 받는 짧은 한 문장, 없으면 무엇이 모자란지
+  aside?: string // 성향 카드에만 덧붙이는 말
+  // 아래 넷은 label이 있을 때만
+  lead?: string // 근거의 핵심 숫자. 크게 보여 준다
   pos?: number // 눈금 위 위치 0~1. 모으는 투자자는 단기~장기 사이 값이 아니라 없음
   value?: string // 눈금에 적을 내 값
   sample?: string // 판정에 쓴 거래 수. 화면이 "${sample}의 기록으로 정했어요"로 쓴다
@@ -175,9 +178,6 @@ const EPS = 0.000001
 const r6 = (n: number) => Math.round(n * 1e6) / 1e6 // 소수점 주식 수량
 const days = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 864e5 // YYYY-MM-DD는 UTC로 해석된다
 const isDeal = (t: Trade) => t.side === 'BUY' || t.side === 'SELL'
-// 매매 결정: 같은 계좌에서 같은 날 같은 종목을 같은 방향으로 나눠 거래한 것은 한 번이다.
-const decision = (t: Trade, stock: (t: Trade) => string) =>
-  `${t.broker}|${t.accountMasked}|${t.tradeDate}|${stock(t)}|${t.side}`
 // 원화 환산. 원화 거래는 그대로, 외화 거래는 환율이 적혀 있을 때만 값이 있다 (키움은 환율을 주지 않는다).
 const krw = (t: Trade, amount = t.netAmount) => (t.currency === 'KRW' ? amount : t.fxRate === undefined ? undefined : amount * t.fxRate)
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
@@ -211,11 +211,10 @@ function holdMedian(cs: Close[]): number | undefined {
 
 // 원가를 아는 매도만 받는다. 수익률은 손익 합 ÷ 원가 합이다.
 function perf(cs: Close[]): Perf {
-  const w = cs.filter((c) => c.returnPct! >= RULES.flatPct).length
-  const l = cs.filter((c) => c.returnPct! <= -RULES.flatPct).length
   const cost = sum(cs.map((c) => c.cost!))
   return {
-    winRate: w + l ? w / (w + l) : undefined,
+    wins: cs.filter((c) => c.returnPct! >= RULES.flatPct).length,
+    cuts: cs.filter((c) => c.returnPct! <= -RULES.flatPct).length,
     returnPct: cost ? (sum(cs.map((c) => c.sell.netAmount - c.cost!)) / cost) * 100 : undefined,
   }
 }
@@ -291,7 +290,6 @@ export function match(
     let held = opening(group)
     if (held > 0) lots.push({ qty: held })
     let lastSell: Trade | undefined
-    let lastBuyDay = ''
     let mismatch = ''
 
     const first = group[0]
@@ -310,15 +308,17 @@ export function match(
       if (t.side === 'BUY') {
         const known = lots.filter((l) => l.cost !== undefined)
         const knownQty = sum(known.map((l) => l.qty))
-        // 추가 매수는 하루 한 번: 그날 첫 매수만 그 전까지의 평균 단가와 비교한다.
-        if (knownQty > EPS && t.tradeDate >= from && t.tradeDate !== lastBuyDay) {
+        // 들고 있는 주식을 더 살 때마다 그 직전까지의 평균 단가와 비교한다.
+        if (knownQty > EPS && t.tradeDate >= from) {
           const average = sum(known.map((l) => l.cost!)) / knownQty
-          const unit = t.netAmount / t.qty
-          if (unit < average) out.addDown++
-          else if (unit > average) out.addUp++
-          if (unit !== average) out.adds.push({ buy: t, gapPct: ((unit - average) / average) * 100 })
+          const gapPct = ((t.netAmount / t.qty - average) / average) * 100
+          // 같은 값에 나눠 산 것은 수수료 반올림만큼만 다르다
+          if (Math.abs(gapPct) >= RULES.samePct) {
+            if (gapPct < 0) out.addDown++
+            else out.addUp++
+            out.adds.push({ buy: t, gapPct })
+          }
         }
-        lastBuyDay = t.tradeDate
         if (held <= EPS && lastSell && t.tradeDate >= from) out.reentries.push({ sell: lastSell, buy: t })
         const ok = verify(t).status === 'PASS'
         lots.push({ buy: t, qty: t.qty, cost: ok ? t.netAmount : undefined, costKrw: ok ? krw(t) : undefined })
@@ -380,12 +380,8 @@ export function match(
 export function metrics(trades: Trade[], m: Matched, stock = stockKeys(trades), aliases?: Map<string, Set<string>>): Metrics {
   const deals = trades.filter(isDeal)
 
-  // 같은 날 같은 종목을 여러 번 나눠 산 것은 매매 결정 하나로 센다.
-  const decisions = new Map<string, Trade>()
-  for (const t of deals) decisions.set(decision(t, stock), t)
-  const counted = [...decisions.values()]
-  const buys = counted.filter((t) => t.side === 'BUY').length
-  const sells = counted.length - buys
+  const buys = deals.filter((t) => t.side === 'BUY').length
+  const sells = deals.length - buys
 
   const byMonth: Metrics['byMonth'] = []
   if (deals.length) {
@@ -397,7 +393,7 @@ export function metrics(trades: Trade[], m: Matched, stock = stockKeys(trades), 
       byMonth.push({ month, buys: 0, sells: 0, buy: 0, sell: 0, netBuy: 0 })
     }
     const at = new Map(byMonth.map((b) => [b.month, b]))
-    for (const t of counted) at.get(t.tradeDate.slice(0, 7))![t.side === 'BUY' ? 'buys' : 'sells']++
+    for (const t of deals) at.get(t.tradeDate.slice(0, 7))![t.side === 'BUY' ? 'buys' : 'sells']++
     for (const t of deals) {
       const b = at.get(t.tradeDate.slice(0, 7))!
       b[t.side === 'BUY' ? 'buy' : 'sell'] += t.netAmount
@@ -423,16 +419,6 @@ export function metrics(trades: Trade[], m: Matched, stock = stockKeys(trades), 
     }
     return w ? total / w : undefined
   }
-  // 익절·손절 횟수와 평균 수익률은 매매 결정 단위다. 같은 날 나눠 판 것을 합쳐 수익률을 다시 낸다.
-  const sold = new Map<string, { net: number; cost: number }>()
-  for (const c of priced) {
-    const s = sold.get(decision(c.sell, stock)) ?? { net: 0, cost: 0 }
-    sold.set(decision(c.sell, stock), { net: s.net + c.sell.netAmount, cost: s.cost + c.cost! })
-  }
-  const exits = [...sold.values()].map((s) => ({ net: s.net, pct: ((s.net - s.cost) / s.cost) * 100 }))
-  const winExits = exits.filter((e) => e.pct >= RULES.flatPct)
-  const cutExits = exits.filter((e) => e.pct <= -RULES.flatPct)
-  const exitPct = (es: typeof exits) => (es.length ? sum(es.map((e) => e.pct * e.net)) / sum(es.map((e) => e.net)) : undefined)
   const cutHold = wavg(cutCloses, (c) => c.holdDays)
   const winHold = wavg(winCloses, (c) => c.holdDays)
 
@@ -530,20 +516,20 @@ export function metrics(trades: Trade[], m: Matched, stock = stockKeys(trades), 
   const lev = priced.filter((c) => product(stock(c.sell)).leverage)
 
   const traded = new Map<string, Metrics['mostTraded'][number]>()
-  for (const t of counted) {
+  for (const t of deals) {
     const s = traded.get(stock(t)) ?? { name: t.name, currency: t.currency, trades: 0, amount: 0 }
     traded.set(stock(t), { ...s, trades: s.trades + 1 })
   }
   for (const t of deals) traded.get(stock(t))!.amount += t.netAmount
 
-  // 가장 많이 산·판 종목 (금액 기준, 횟수는 매매 결정 수)
+  // 가장 많이 산·판 종목 (금액 기준, 횟수는 거래 건수)
   const top = (side: Trade['side']): Top | undefined => {
     const by = new Map<string, Top>()
     for (const t of deals.filter((t) => t.side === side)) {
       const s = by.get(stock(t)) ?? { name: t.name, amount: 0, count: 0 }
       by.set(stock(t), { ...s, amount: s.amount + t.netAmount })
     }
-    for (const t of counted) if (t.side === side) by.get(stock(t))!.count++
+    for (const t of deals) if (t.side === side) by.get(stock(t))!.count++
     return extreme([...by.values()], (s) => s.amount, 1)
   }
   // 종목마다 추가 매수를 모아 횟수가 많은 순으로. 같으면 평균 단가와 더 많이 벌어진 쪽이 먼저
@@ -561,13 +547,13 @@ export function metrics(trades: Trade[], m: Matched, stock = stockKeys(trades), 
       .slice(0, 5)
   }
 
-  // 꾸준히 산 종목: 산 달 수가 가장 많은 종목. 횟수는 매매 결정 수, 금액은 정산금액 합
+  // 꾸준히 산 종목: 산 달 수가 가장 많은 종목. 횟수는 거래 건수, 금액은 정산금액 합
   const steadyBy = new Map<string, { name: string; currency: Currency; months: Set<string>; count: number; amount: number }>()
   const steadyAt = (t: Trade) => {
     if (!steadyBy.has(stock(t))) steadyBy.set(stock(t), { name: t.name, currency: t.currency, months: new Set(), count: 0, amount: 0 })
     return steadyBy.get(stock(t))!
   }
-  for (const t of counted)
+  for (const t of deals)
     if (t.side === 'BUY') {
       steadyAt(t).months.add(t.tradeDate.slice(0, 7))
       steadyAt(t).count++
@@ -588,7 +574,7 @@ export function metrics(trades: Trade[], m: Matched, stock = stockKeys(trades), 
     buys,
     sells,
     tradingDays: new Set(deals.map((t) => t.tradeDate)).size,
-    perMonth: byMonth.length ? (buys + sells) / byMonth.length : 0,
+    perMonth: byMonth.length ? deals.length / byMonth.length : 0,
     currency: deals[0]?.currency ?? 'KRW',
     byMonth,
     holdMedian: holdMedian(m.closes),
@@ -609,13 +595,13 @@ export function metrics(trades: Trade[], m: Matched, stock = stockKeys(trades), 
     worst: extreme(priced, (c) => c.returnPct, -1),
     oldestOpen: extreme(m.open, (o) => o.heldDays, 1),
     heldRatio: bought ? stillHeld / bought : 0,
-    cuts: cutExits.length,
-    wins: winExits.length,
-    flats: exits.length - cutExits.length - winExits.length,
+    cuts: cutCloses.length,
+    wins: winCloses.length,
+    flats: priced.length - cutCloses.length - winCloses.length,
     priced: priced.length,
-    unpriced: sells - exits.length,
-    avgCutPct: exitPct(cutExits),
-    avgWinPct: exitPct(winExits),
+    unpriced: sells - priced.length,
+    avgCutPct: wavg(cutCloses, (c) => c.returnPct),
+    avgWinPct: wavg(winCloses, (c) => c.returnPct),
     waitRatio: cutHold === undefined || winHold === undefined ? undefined : cutHold === winHold ? 1 : cutHold / winHold,
     addDownRatio: adds ? m.addDown / adds : undefined,
     tickers: new Set(deals.map(stock)).size,
@@ -656,94 +642,102 @@ export function metrics(trades: Trade[], m: Matched, stock = stockKeys(trades), 
 }
 
 // 구간이 셋인 축. 경계가 눈금 1/3, 2/3에 오도록 조각마다 직선으로 잇고, 끝값 이상은 1에 붙인다.
-function banded(axis: keyof typeof BANDS, v: number, basis: string, sample: string, value = BANDS[axis].text(v)): Axis {
+function banded(axis: keyof typeof BANDS, v: number, lead: string, basis: string, sample: string, value = BANDS[axis].text(v)): Axis {
   const {
     zones,
     cuts: [a, b],
     end,
   } = BANDS[axis]
   const pos = v <= a ? v / a / 3 : v <= b ? (1 + (v - a) / (b - a)) / 3 : v >= end ? 1 : (2 + (v - b) / (end - b)) / 3
-  return { axis, label: zones[v <= a ? 0 : v <= b ? 1 : 2], basis, pos, value, sample }
+  return { axis, label: zones[v <= a ? 0 : v <= b ? 1 : 2], lead, basis, pos, value, sample }
 }
 
-// 표본은 매매 결정 단위로 센다. 나눠 체결된 5건은 한 번의 결정이다.
+// 표본은 거래내역서에 적힌 건수로 센다.
 // 판정은 화면에 보이는 자릿수로 반올림한 값으로 한다. "7일"로 보이는데 중기가 되는 일이 없게 한다.
-export function classify(x: Metrics, m: Matched, stock: (t: Trade) => string): Axis[] {
-  const count = (cs: Close[]) => new Set(cs.map((c) => decision(c.sell, stock))).size
-  const timed = count(m.closes.filter((c) => c.holdDays !== undefined))
-  const cutCs = m.closes.filter((c) => c.returnPct !== undefined && c.returnPct <= -RULES.flatPct)
-  const winCs = m.closes.filter((c) => c.returnPct !== undefined && c.returnPct >= RULES.flatPct)
-  const cuts = count(cutCs)
-  const wins = count(winCs)
+export function classify(x: Metrics, m: Matched): Axis[] {
+  const timed = m.closes.filter((c) => c.holdDays !== undefined).length
   const adds = m.addDown + m.addUp
-  const deals = x.buys + x.sells
+  const { buys, sells, cuts, wins } = x
+  const deals = buys + sells
   const holdDays = x.holdMedian === undefined ? undefined : Math.round(x.holdMedian)
   const wait = x.waitRatio === undefined ? undefined : Number(x.waitRatio.toFixed(2))
   const top3 = Number(x.top3Share.toFixed(3))
   const addDown = x.addDownRatio === undefined ? undefined : Number(x.addDownRatio.toFixed(3))
 
   const hold: Axis =
-    x.heldRatio >= RULES.accumulate && x.buys >= RULES.minDeals && x.sells <= x.buys * RULES.fewSells
+    x.heldRatio >= RULES.accumulate && buys >= RULES.minDeals && sells <= buys * RULES.fewSells
       ? {
           axis: '보유 기간',
           label: '모으는',
-          basis: `산 금액의 ${rate(x.heldRatio)}를 아직 들고 있음`,
+          lead: rate(x.heldRatio),
+          basis: '산 금액 중 아직 들고 있는 비율이에요',
           value: rate(x.heldRatio),
-          sample: `산 ${x.buys}번`,
+          sample: `산 ${buys}번`,
         }
       : timed < RULES.minCloses || holdDays === undefined
         ? { axis: '보유 기간', basis: `언제 샀는지 아는 매도 ${timed}번 (${RULES.minCloses}번 이상 필요)` }
         : banded(
             '보유 기간',
             holdDays,
-            `판 주식 ${timed}번을 보통 ${holdDays}일 들고 있었음`,
+            holdDays === 0 ? '당일' : `${holdDays}일`,
+            '판 주식을 보통 이만큼 들고 있었어요',
             `판 ${timed}번`,
           )
 
-  // 손실 대응은 판 것만 본다. 팔지 않고 오래 든 매수분이 많으면 근거에 적어 둔다 (현재가가 없어 손익은 모른다).
-  const stale =
+  // 손실 대응은 판 것만 본다. 팔지 않고 오래 든 매수분이 많으면 덧붙여 둔다 (현재가가 없어 손익은 모른다).
+  const waitText = wait === undefined ? '' : wait === Infinity ? `${BANDS['손실 대응'].end}배 넘음` : `${wait.toFixed(2)}배`
+  const aside =
     x.openMedian !== undefined && x.holdMedian !== undefined && x.openMedian >= x.holdMedian * RULES.staleRatio
-      ? ` · 아직 안 판 주식은 보통 ${Math.round(x.openMedian)}일째 들고 있음`
-      : ''
-  const loss: Axis =
-    cuts < RULES.minEach || wins < RULES.minEach || wait === undefined
-      ? { axis: '손실 대응', basis: `손실 매도 ${cuts}번, 수익 매도 ${wins}번 (각 ${RULES.minEach}번 이상 필요)${stale}` }
+      ? `아직 안 판 주식은 보통 ${Math.round(x.openMedian)}일째 들고 있어요`
+      : undefined
+  const loss: Axis = {
+    ...(cuts < RULES.minEach || wins < RULES.minEach || wait === undefined
+      ? { axis: '손실 대응', basis: `손실 매도 ${cuts}번, 수익 매도 ${wins}번 (각 ${RULES.minEach}번 이상 필요)` }
       : banded(
           '손실 대응',
           wait,
-          wait === Infinity
-            ? `수익 난 주식은 모두 산 날 팔고 손실 난 주식은 더 오래 들고 있었음${stale}`
-            : `손실 난 주식을 수익 난 주식의 ${wait.toFixed(2)}배 기간 들고 있었음${stale}`,
-          `수익·손실로 판 ${count([...cutCs, ...winCs])}번`,
-          wait === Infinity ? `${BANDS['손실 대응'].end}배 넘음` : `${wait.toFixed(2)}배`,
-        )
+          waitText,
+          wait <= RULES.wait[0]
+            ? '손실 난 주식을 수익 난 주식의 이만큼만 들고 있었어요'
+            : wait <= RULES.wait[1]
+              ? '손실 난 주식도 수익 난 주식과 비슷하게 들고 있었어요'
+              : '손실 난 주식을 수익 난 주식보다 오래 들고 있었어요',
+          `수익·손실로 판 ${cuts + wins}번`,
+          waitText,
+        )),
+    aside,
+  }
 
+  const cheap = m.addDown >= m.addUp // 근거는 더 자주 한 쪽으로 말한다
   const add: Axis =
     adds < RULES.minAdds || addDown === undefined
       ? { axis: '매수 방식', basis: `추가로 산 횟수 ${adds}번 (${RULES.minAdds}번 이상 필요)` }
       : banded(
           '매수 방식',
           addDown,
-          `추가로 산 ${adds}번 중 ${rate(addDown)}를 평균 단가보다 싸게 삼`,
+          `${adds}번 중 ${cheap ? m.addDown : m.addUp}번`,
+          `평균 단가보다 ${cheap ? '싸게' : '비싸게'} 더 샀어요`,
           `추가로 산 ${adds}번`,
         )
 
   return [
     deals < RULES.minDeals
       ? { axis: '매매 빈도', basis: `사고판 횟수 ${deals}번 (${RULES.minDeals}번 이상 필요)` }
-      : banded('매매 빈도', Number(x.perMonth.toFixed(1)), `한 달에 평균 ${x.perMonth.toFixed(1)}번 매매`, `사고판 ${deals}번`, `${x.perMonth.toFixed(1)}번`),
+      : banded('매매 빈도', Number(x.perMonth.toFixed(1)), `한 달 ${x.perMonth.toFixed(1)}번`, '평균 이만큼 사고팔았어요', `사고판 ${deals}번`, `${x.perMonth.toFixed(1)}번`),
     hold,
     loss,
     add,
-    x.buys < RULES.minDeals
-      ? { axis: '집중도', basis: `산 횟수 ${x.buys}번 (${RULES.minDeals}번 이상 필요)` }
+    buys < RULES.minDeals
+      ? { axis: '집중도', basis: `산 횟수 ${buys}번 (${RULES.minDeals}번 이상 필요)` }
       : {
           axis: '집중도',
           label: SCALES['집중도'].zones[top3 >= RULES.top3 ? 1 : 0],
-          basis: x.tickers <= 3 ? `거래한 종목이 ${x.tickers}개` : `${x.tickers}개 종목 중 상위 3종목에 산 금액의 ${rate(top3)}`,
+          ...(x.tickers <= 3
+            ? { lead: `${x.tickers}종목`, basis: '거래한 종목이 이게 전부예요' }
+            : { lead: rate(top3), basis: '산 금액 중 상위 3종목의 비중이에요' }),
           pos: top3,
           value: rate(top3),
-          sample: `산 ${x.buys}번`,
+          sample: `산 ${buys}번`,
         },
   ]
 }
@@ -760,6 +754,10 @@ export function typesOf([freq, hold, loss, add, top]: Axis[]): Axis[] {
   return [...(hold.label && hold.label !== '중기' ? [hold] : []), ...habits, ...(top.label === '집중' ? [top] : []), ...(freq.label ? [freq] : [])]
 }
 export const typeOf = (axes: Axis[]): Axis | undefined => typesOf(axes)[0]
+// 화면에 크게 보여 주는 유형의 근거. 이름이 있는 축만 남긴다.
+export type Proof = { axis: string; label: string; lead: string; text: string }
+export const proofsOf = (axes: (Axis | undefined)[]): Proof[] =>
+  axes.flatMap((a) => (a?.label && a.lead ? [{ axis: a.axis, label: a.label, lead: a.lead, text: a.basis }] : []))
 export const typeName = (a?: Axis) => (a ? `${a.label} 투자자` : '아직 몰라요')
 
 // 해외주식과 국내주식은 거래 통화로 가른다.
@@ -797,7 +795,7 @@ export function buildReport(files: Trade[][], options: { year?: number } & Known
   const trades = year === undefined ? all : all.filter((t) => t.tradeDate.startsWith(`${year}-`))
   const deals = trades.filter(isDeal)
   const x = metrics(trades, m, stock, names)
-  const axes = classify(x, m, stock)
+  const axes = classify(x, m)
   return {
     coverage: {
       from: deals[0].tradeDate,
