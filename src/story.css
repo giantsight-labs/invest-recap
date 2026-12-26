@@ -5,7 +5,8 @@
   --s-fg: #f3f2ef;
   --s-muted: #a3a19c;
   --s-line: #ffffff2e;
-  --s-card: #151517; /* 카드 뒷면 · 장면 카드 */
+  --s-card: #1d1d21; /* 카드. 검은 바탕(--s-bg)에서 판이 보일 만큼 밝다 */
+  --s-edge: #ffffff1f; /* 카드 테두리 */
   --s-ink: #0b0b0c; /* 카드 앞면 글자 */
   --s-metal: radial-gradient(circle at 50% 38%, #4a4a52, transparent 45%); /* WebGL이 안 될 때 */
   --s-foil: linear-gradient(150deg, #e9e4f2, #bcd6f5 35%, #f2c9b8 65%, #dfeee2);
