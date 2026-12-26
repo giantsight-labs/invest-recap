@@ -80,3 +80,43 @@ test('잔고가 거래와 맞지 않거나 조회 기간이 발급일과 다르�
   const { trades } = parseKiwoom(pages, FILE)
   assert.equal(dedupe([past, trades]).trades.length, trades.length)
 })
+
+// 원화 거래 한 건. 윗줄: 수량, 거래금액, 수수료, 변제/연체합, 예수금. 아랫줄: 단가, 거래금액(외), 거래세, 소득/주민세, 예수금(외)
+const won = (y: number, kind: string, name: string, top: string[], bottom: string[]): Line[] => {
+  const cell = (x: number, dy: number, text: string): Line => ({ x, y: y + dy, w: 30, h: 9, text })
+  return [
+    cell(22, 0, '2026/04/01'), cell(73, 0, name), ...top.map((t, i) => cell(221 + i * 70, 0, t)),
+    cell(22, 12, 'KRW'), cell(73, 12, kind), ...bottom.map((t, i) => cell(221 + i * 70, 12, t)),
+  ]
+}
+
+test('원화 매매와 배당은 검산을 통과한 것만 읽고, 맞지 않으면 unparsed로 알린다', () => {
+  const read = (...row: Parameters<typeof won>) => parseKiwoom([won(...row)], FILE)
+  const ok = read(100, '장내매도', '가상국내전자', ['4', '312,000', '45', '0', '9,000,000'], ['78,000', '0', '500', '61', '0'])
+  assert.deepEqual(ok.unparsed, [])
+  assert.deepEqual(ok.trades.map((t) => [t.side, t.currency, t.qty, t.price, t.fee, t.tax, t.netAmount]), [['SELL', 'KRW', 4, 78000, 45, 561, 311394]])
+
+  const div = read(100, '배당금입금', '가상국내전자', ['0', '1,000', '0', '0', '9,000,000'], ['0', '0', '0', '154', '0'])
+  assert.deepEqual([div.trades.map((t) => [t.side, t.netAmount]), div.unparsed.length], [[['DIVIDEND', 846]], 0])
+
+  // 거래금액이 수량 × 단가와 다르다. 배당 금액이 0이다
+  for (const bad of [
+    read(100, '장내매도', '가상국내전자', ['4', '300,000', '45', '0', '9,000,000'], ['78,000', '0', '500', '61', '0']),
+    read(100, '배당금입금', '가상국내전자', ['0', '0', '0', '0', '9,000,000'], ['0', '0', '0', '0', '0']),
+  ])
+    assert.deepEqual([bad.trades.length, bad.unparsed.length], [0, 1])
+
+  // 매매가 아닌 원화 행은 검산할 수 없어 그대로 둔다
+  assert.equal(read(100, '주식병합입고', '가상국내전자', ['3', '0', '0', '0', '0'], ['0', '0', '0', '0', '0']).trades[0].moved, true)
+})
+
+test('검산에 실패한 매매가 있는 종목은 잔고를 거꾸로 세지 않는다', () => {
+  const read = (gross: string) => {
+    const extra = won(5000, '장내매수', '가상전자', ['1', gross, '0', '0', '0'], ['1,000', '0', '0', '0', '0'])
+    return parseKiwoom([...pages, extra], FILE).trades.filter((t) => t.side === 'BUY' || t.side === 'SELL')
+  }
+  const balances = (ts: Trade[], name: string) => ts.filter((t) => t.name === name).map((t) => t.balanceQty)
+  assert.deepEqual(balances(read('1,000'), '가상전자'), [13, 14])
+  assert.deepEqual(balances(read('9,000'), '가상전자'), [undefined])
+  assert.deepEqual(balances(read('9,000'), '가상닷컴'), [1, 0]) // 다른 종목은 그대로 채운다
+})

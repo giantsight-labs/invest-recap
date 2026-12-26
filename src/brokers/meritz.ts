@@ -120,7 +120,8 @@ export function parseMeritz(pages: Line[][], file: string): Parsed {
         ...(side !== 'DIVIDEND' && !kind.endsWith('대금') && balanceQty !== undefined && !(isEnglish(kind) && balanceQty === 0) ? { balanceQty } : {}),
         source: { file, page, row },
       }
-      if (known || sure(t)) trades.push(t)
+      // 원화 거래는 아는 적요여도 실제 파일로 확인하지 못해, 검산을 통과할 때만 넣는다.
+      if ((known && ccy === 'USD') || sure(t)) trades.push(t)
       else miss()
     }
   })

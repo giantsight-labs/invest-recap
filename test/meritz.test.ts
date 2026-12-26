@@ -74,3 +74,19 @@ test('매매 행의 아랫줄이나 종목코드가 없으면 버리지 않고 �
   // 종목코드가 없는 입금·RP 행은 그대로 빠진다
   assert.equal(parseMeritz(pages, FILE).unparsed.length, 2)
 })
+
+test('원화 배당은 검산을 통과한 것만 읽고, 맞지 않으면 unparsed로 알린다', () => {
+  // 배당 행의 통화를 비우면 원화 거래다. 금액도 원화처럼 바꾼다
+  const y = pages[2].find((l) => l.text.includes('2026.09.11'))!.y
+  const read = (net: string) => {
+    const texts: Record<string, string> = { USD: '', '1.00': '1,000', '0.15': '154', '0.85': net }
+    const won = pages.map((ls, i) =>
+      i !== 2 ? ls : ls.map((l) => (l.y >= y - 8 && l.y < y + 30 && l.text.trim() in texts ? { ...l, text: texts[l.text.trim()] } : l)).filter((l) => l.text !== ''),
+    )
+    const { trades, unparsed } = parseMeritz(won, FILE)
+    return { t: trades.find((t) => t.currency === 'KRW'), count: trades.length, unparsed: unparsed.length }
+  }
+  const ok = read('846')
+  assert.deepEqual([ok.t?.side, ok.t?.grossAmount, ok.t?.tax, ok.t?.netAmount, ok.count, ok.unparsed], ['DIVIDEND', 1000, 154, 846, expected.length, 2])
+  assert.deepEqual(read('700'), { t: undefined, count: expected.length - 1, unparsed: 3 })
+})
