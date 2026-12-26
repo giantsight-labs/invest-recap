@@ -1,7 +1,7 @@
 // 거래 → 투자 성향 보고서. 순수 함수만 둔다 (개발 기획서 "투자 성향 보고서").
 import type { Currency, Trade } from './schema.ts'
 import { type Product, productOf } from './product.ts'
-import { stockKeys, type Tickers, unify } from './stock.ts'
+import { type Known, stockKeys, unify } from './stock.ts'
 import { verify } from './verify.ts'
 
 // MVP는 이 해의 결산 보고서만 만든다. 보고서·합계·거래 표에는 이 해 거래만 나오고,
@@ -777,10 +777,11 @@ export function splitMarkets(files: Trade[][], year: number): { currency: Curren
 }
 
 // tickers = 종목 기준표 (src/tickers.ts). 없으면 같이 올린 거래의 이름이 같을 때만 다른 증권사의 종목을 합친다.
-export function buildReport(files: Trade[][], options: { year?: number; tickers?: Tickers } = {}): Report | null {
+// links = 사용자가 직접 이은 종목.
+export function buildReport(files: Trade[][], options: { year?: number } & Known = {}): Report | null {
   const { trades: deduped, duplicates } = dedupe(files)
   // 종목 키는 전체 거래로 정해야 연도를 골라도 같은 종목이 같은 키를 받는다.
-  const { trades: all, stock, names } = unify(deduped, options.tickers)
+  const { trades: all, stock, names } = unify(deduped, options.tickers, options.links)
   const years = [...new Set(all.filter(isDeal).map((t) => Number(t.tradeDate.slice(0, 4))))]
   if (!years.length) return null
   const year = options.year !== undefined && years.includes(options.year) ? options.year : undefined
