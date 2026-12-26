@@ -1,6 +1,6 @@
 # 개발 안내
 
-React, TypeScript, Vite로 만든 정적 웹 앱입니다. 서버는 없습니다.
+React, TypeScript, Vite로 만든 정적 웹 앱입니다. 서버는 오류 제보를 받는 `server/index.ts` 하나뿐입니다.
 
 ## 시작하기
 
@@ -55,8 +55,20 @@ PDF를 넣으면 **글자 추출 → 증권사 판별과 해석 → 검산 → �
 
 - 보안 헤더(CSP)는 `public/_headers`에만 적습니다. `<meta>` 태그로 넣은 CSP는 Worker에 적용되지 않습니다.
 - ‘이 페이지 인터넷 끊기’(`src/cut.ts`)만 예외로 `<meta>` CSP를 겹쳐 넣습니다. Worker에는 닿지 않으므로 Worker 안에서는 통신 기능을 지웁니다. 끊은 뒤에 새로 받아야 하는 코드(동적 import 등)를 넣으면 끊긴 화면에서 동작하지 않습니다.
-- 파일을 밖으로 보내거나 기기에 저장하는 코드는 넣지 않습니다.
+- 파일이나 거래 내용을 밖으로 보내거나 기기에 저장하는 코드는 넣지 않습니다.
+- 예외는 오류 제보 하나입니다. 사용자가 ‘동의하고 보내기’를 눌렀을 때만 `src/bug.ts`가 정한 항목을 보냅니다. PDF 원본, 파일 이름, 비밀번호, 가리지 않은 글자는 담지 않습니다. 글자를 가리는 규칙은 `src/mask.ts`에 있고, 남길 말을 더할 때는 종목이나 사람 이름이 될 수 있는 말이 아닌지 확인합니다. 접수 서버(`server/index.ts`)는 한 번 더 가려서 저장하고 IP를 저장하지 않습니다.
 - "모두 지우기"는 Worker를 끝내고 참조를 놓는 것입니다. JS로는 메모리를 0으로 덮어쓸 수 없어서 물리적 소거는 보장하지 않습니다.
+
+## 오류 제보 보기
+
+```sh
+npm run reports                  # 같은 오류끼리 묶어서 보기
+npm run reports -- <접수 번호>    # 가린 글자를 local-samples/reports/에 저장하고 지금 파서로 읽어 보기
+```
+
+저장된 파일은 `test/fixtures/`와 같은 형식입니다. 0이 아닌 숫자가 모두 9라 날짜와 금액은 지어낸 값으로 바꿔서 테스트에 넣습니다.
+
+내 컴퓨터에서 접수까지 해 보려면 `npm run build`, `npx wrangler d1 migrations apply DB --local`, `npx wrangler dev`를 차례로 실행합니다. `npm run dev` 화면의 제보도 이 서버로 갑니다.
 
 ## 배포
 
@@ -66,3 +78,12 @@ Cloudflare Workers의 정적 파일 호스팅을 씁니다. 설정은 `wrangler.
 npx wrangler login
 npm run deploy    # 빌드 후 배포
 ```
+
+오류 제보 저장소(D1)는 처음 한 번 만들고, 나온 `database_id`를 `wrangler.jsonc`의 `d1_databases`에 적습니다. `migrations/`가 바뀌면 배포 전에 두 번째 명령을 다시 실행합니다.
+
+```sh
+npx wrangler d1 create invest-recap-reports
+npx wrangler d1 migrations apply DB --remote
+```
+
+제보는 매일 한 번, 90일이 지난 것을 지웁니다. D1은 복구용 사본(Time Travel)을 최대 30일 더 가지고 있습니다.

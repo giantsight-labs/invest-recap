@@ -1,5 +1,7 @@
 // 화면 맨 아래의 유의사항. 같은 내용이 docs/계산-방식.md의 "유의사항" 절에 있어 고칠 때 함께 고친다.
+import Bug from './Bug.tsx'
 import Method from './Method.tsx'
+import type { Item } from './Result.tsx'
 import { BROKER } from './schema.ts'
 
 const ITEMS = [
@@ -11,8 +13,8 @@ const ITEMS = [
   `${Object.values(BROKER).join('·')}과 제휴하거나 인증받은 서비스가 아니에요.`,
 ]
 
-// method: 계산 방식 버튼을 함께 보여 줄지. 바로 위에 같은 버튼이 있는 화면에서는 뺀다.
-export default function Notice({ method = true }: { method?: boolean }) {
+// method: 계산 방식 버튼을 함께 보여 줄지. 바로 위에 같은 버튼이 있는 화면에서는 뺀다. items: 오류 제보에 문제를 요약해 담을 파일들.
+export default function Notice({ method = true, items = [] }: { method?: boolean; items?: Item[] }) {
   return (
     <footer className="notice">
       <h2>유의사항</h2>
@@ -21,7 +23,10 @@ export default function Notice({ method = true }: { method?: boolean }) {
           <li key={t}>{t}</li>
         ))}
       </ul>
-      {method && <Method label="계산 방식 보기" at="유의사항" />}
+      <div className="notice-actions">
+        {method && <Method label="계산 방식 보기" at="유의사항" />}
+        <Bug items={items} />
+      </div>
     </footer>
   )
 }

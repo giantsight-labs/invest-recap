@@ -195,6 +195,13 @@ export const CASES: Record<string, () => Item[]> = {
   locked: () => [pdf('토스증권-2026.pdf', base('토스증권-2026.pdf')), other('키움-잠김.pdf', (i) => ({ id: i, kind: 'need-password' }))],
   // 모르는 양식
   unknown: () => [other('다른증권사.pdf', (i) => ({ id: i, kind: 'pdf', pages: [[{ x: 40, y: 60, w: 200, h: 12, text: 'OO증권 거래내역서' }]] }))],
+  // 파서가 읽다가 멈춤
+  crash: () => [
+    {
+      ...other('토스-멈춤.pdf', (i) => ({ id: i, kind: 'pdf', pages: [[{ x: 40, y: 60, w: 200, h: 12, text: '홍길동 123-45-678989 가상전자' }]] })),
+      crash: { broker: 'TOSS', at: 'TypeError toss.ts:1:1', page: 1 },
+    },
+  ],
   // 열기 실패
   error: () => [other('깨진파일.pdf', (i) => ({ id: i, kind: 'error', message: 'Error: cannot open document' }))],
   // 읽는 중
