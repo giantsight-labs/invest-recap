@@ -31,7 +31,7 @@ const IDS = Object.keys(GUIDE) as Trade['broker'][]
 
 // 파일 고르기 아래의 증권사 바로가기. 앱을 열 수 있으면(↗) 발급 화면을 열고, 없으면(↓) 아래의 받는 순서로 간다.
 // 주소의 #은 화면을 나누는 데 쓰고 있어 링크 대신 버튼으로 옮긴다.
-export function Shortcuts() {
+export function Shortcuts({ more = false }: { more?: boolean }) {
   function show(id: string) {
     const card = document.getElementById(`guide-${id}`)
     card?.closest('details')?.setAttribute('open', '')
@@ -40,7 +40,7 @@ export function Shortcuts() {
   }
   return (
     <div className="shortcuts">
-      <p className="muted">거래내역서가 아직 없다면</p>
+      <p className="muted">{more ? '다른 증권사 거래내역서 받기' : '거래내역서가 아직 없다면'}</p>
       <ul>
         {IDS.map((id) => {
           const href = GUIDE[id].link(navigator.userAgent)

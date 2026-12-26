@@ -186,7 +186,12 @@ button.secondary:hover {
   outline-offset: 2px;
 }
 
-/* 파일 넣는 상자: 결과 보기 → 비밀번호 → 넣는 칸 → 모두 지우기 */
+/* 이미 넣은 뒤에는 결과 보고서 보기가 먼저라 넣는 칸을 낮춘다 */
+.drop[data-more] {
+  padding-block: 1.25rem;
+}
+
+/* 파일 넣는 상자: 넣은 증권사 → 결과 보고서 보기 → 비밀번호 → 넣는 칸 → 증권사 바로가기 → 모두 지우기 */
 .put {
   display: grid;
   gap: 1rem;
@@ -197,6 +202,25 @@ button.secondary:hover {
 .put > button {
   justify-self: start;
   width: auto;
+}
+/* 넣은 증권사: 이름만 나란히 */
+.put .read {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  padding: 0;
+  font-weight: 600;
+}
+.put .read li {
+  margin: 0;
+  list-style: none;
+}
+/* 이 화면에서 가장 먼저 누를 버튼 */
+.put .cta {
+  padding-block: 1rem;
+  font-size: 1.125rem;
+  font-weight: 700;
+  text-align: center;
 }
 /* 증권사 바로가기 */
 .shortcuts p {
