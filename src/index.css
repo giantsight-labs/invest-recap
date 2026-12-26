@@ -143,6 +143,11 @@ button.secondary:hover {
   word-break: keep-all;
 }
 
+/* 한 덩어리로 줄을 바꾸는 말 */
+.phrase {
+  display: inline-block;
+}
+
 /* 파일 넣는 칸: 칸 전체가 버튼이다. 진짜 입력창은 숨기되 키보드 초점은 받는다 */
 .drop {
   display: flex;
@@ -224,6 +229,7 @@ button.secondary:hover {
 }
 /* 증권사 바로가기 */
 .shortcuts p {
+  text-wrap: balance;
   margin: 0 0 0.5rem;
   font-size: 0.875rem;
 }

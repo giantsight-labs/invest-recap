@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useState } from 'react'
 import type { Shape } from './metal.ts'
 import { YEAR } from './report.ts'
 import { Metal } from './Cards.tsx'
+import SafeLine from './SafeLine.tsx'
 import './loading.css'
 
 const STEP = 900 // 단계마다 적어도 머무는 시간(ms)
@@ -55,7 +56,7 @@ export default function Loading({
           ))}
         </div>
         <footer>
-          <small>안전해요! 거래내역서는 서버로 보내지 않고 내 기기에서만 읽어요</small>
+          <small><SafeLine /></small>
           <button type="button" className="secondary" onClick={onPurge}>
             모두 지우기
           </button>

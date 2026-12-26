@@ -92,8 +92,14 @@
   font-size: clamp(2rem, 9vw, 3rem);
   line-height: 1.12;
 }
-.night > header :is(hgroup, .badge) {
-  max-width: calc(100% - 9rem);
+.night > header hgroup {
+  /* 아주 좁아도 제목의 '거래내역서를'이 한 줄에 들어가게 */
+  max-width: max(100% - 9rem, 10.75rem);
+}
+@media (max-width: 22rem) {
+  .night > header .metal {
+    width: 8.5rem;
+  }
 }
 .night > header .badge {
   padding: 0;
