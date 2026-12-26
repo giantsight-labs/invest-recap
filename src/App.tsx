@@ -23,6 +23,7 @@ import { buildTotals } from './totals.ts'
 import { track } from './track.ts'
 import './night.css'
 import type { WorkerRequest, WorkerResponse } from './worker.ts'
+import SafeLine from './SafeLine.tsx'
 
 // 페이지는 주소의 #만 바꿔 나눈다. 문서를 새로 불러오면 메모리에만 있는 파일이 사라진다.
 const onHash = (cb: () => void) => {
@@ -366,7 +367,7 @@ export default function App() {
           <h1>{locked ? '잠긴 파일이 있어요' : ready ? `${YEAR}년 결산이 준비됐어요` : empty ? '거래내역서를 넣어 주세요' : '거래내역서를 더 넣어 주세요'}</h1>
         </hgroup>
         <p className="badge">
-          안전해요! 거래내역서는 서버로 보내지 않고 내 기기에서만 읽어요
+          <SafeLine />
         </p>
       </header>
 
