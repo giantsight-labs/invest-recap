@@ -1,10 +1,10 @@
-// 안전 문구와 직접 확인하는 방법. 첫 화면(Landing)이 쓴다.
+// 안전 문구와 직접 확인하는 방법. 첫 화면(Landing)과 파일 넣는 화면(App)이 쓴다.
 // 코드와 CSP(public/_headers)로 지켜지는 것만 적는다. 고칠 때 그 둘과 어긋나지 않는지 본다.
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 const SAFE = [
   [
-    '서버로 보내지 않아요',
+    '모두 내 기기에서 계산해요',
     'PDF를 여는 것부터 수익률 계산까지 모두 지금 보고 있는 브라우저 안에서 해요. 직접 오류를 제보할 때만, 이름·계좌·종목·금액을 가린 정보를 먼저 보여 드리고 보내요.',
   ],
   [
@@ -13,7 +13,7 @@ const SAFE = [
   ],
   [
     '밖으로 나가는 길을 막아 뒀어요',
-    '브라우저 보안 규칙(CSP)으로 이 페이지가 이 사이트가 아닌 다른 서버와 연결하지 못하게 묶어 뒀어요. 광고나 방문 분석 도구도 넣지 않았고, 다른 회사의 코드는 브라우저가 실행하지 않아요.',
+    '브라우저 보안 규칙(CSP)으로 이 페이지가 연결할 수 있는 바깥 주소를 하나로 묶어 뒀어요. 어느 단계까지 이용했는지 익명으로 세는 곳(Amplitude)이고, 거래내역은 보내지 않아요. 광고는 없고, 다른 회사의 코드는 브라우저가 실행하지 않아요.',
   ],
   ['계정을 묻지 않아요', '가입도, 증권사 로그인도 없어요. PDF 비밀번호는 파일을 여는 데만 써요.'],
 ]
@@ -31,52 +31,68 @@ export function Promises() {
   )
 }
 
-// 이 페이지의 인터넷을 끊고 넣어 보게 한다. 끊는 일은 App의 cut이 한다. 되돌리는 길은 새로고침뿐이다.
-export function Offline({ offline, cut }: { offline: boolean; cut: () => Promise<boolean> }) {
-  const [state, setState] = useState<'idle' | 'busy' | 'fail'>('idle')
-  async function go() {
-    setState('busy')
-    setState((await cut()) ? 'idle' : 'fail')
-  }
-  return (
-    <div className="offline">
-      <h3>인터넷을 끊고 해 보세요</h3>
-      <p>버튼을 누르면 이 페이지의 인터넷 연결을 끊어요. 끊긴 채로도 결산이 나오는지 직접 확인해 보세요.</p>
-      <div role="status">
-        {offline && <strong>✓ 이 페이지의 인터넷을 끊었어요. 이제 거래내역서를 넣어 보세요.</strong>}
-      </div>
-      {offline ? (
-        <button type="button" onClick={() => location.reload()}>
-          다시 연결하기
-        </button>
-      ) : (
-        <button type="button" onClick={go} disabled={state === 'busy'} aria-busy={state === 'busy' || undefined}>
-          {state === 'busy' ? '끊을 준비를 하는 중' : '이 페이지 인터넷 끊기'}
-        </button>
-      )}
-      {state === 'fail' && <p role="alert">끊지 못했어요. 새로고침한 뒤 다시 눌러 주세요.</p>}
-      <small>
-        {offline
-          ? '새로고침해도 다시 연결돼요. 끊긴 동안에는 종목과 증권사 로고가 안 보일 수 있어요.'
-          : '파일을 읽는 데 필요한 것(약 13MB)을 받은 다음 끊어요. 기기의 와이파이나 다른 앱은 그대로예요.'}
-      </small>
-    </div>
-  )
-}
+// 인터넷 없이 써 보기에 필요한 상태. App이 준다.
+// online: 기기가 인터넷에 연결돼 있는지. prep: 읽는 프로그램과 글꼴을 받아 두었는지. 다 받아야 인터넷을 꺼도 결산이 나온다.
+export type Net = { online: boolean; prep: 'idle' | 'loading' | 'ready' | 'fail'; prepare: () => void }
 
-export function DevTools() {
+// 꺼진 와이파이와 데이터. 휴대폰 빠른 설정의 단추처럼 그린다.
+const OFF = [
+  ['와이파이', 'M2.5 9a14 14 0 0 1 19 0M5.8 12.6a9 9 0 0 1 12.4 0M9 16a4.4 4.4 0 0 1 6 0M12 19.4v.1'],
+  ['데이터', 'M4 20v-3M9.3 20v-6.5M14.7 20V9.5M20 20V5'],
+]
+
+// 와이파이와 데이터를 끄고 써 보게 한다. 첫 화면과 파일 넣는 화면이 함께 쓴다. 보이기 시작하면 필요한 것을 미리 받는다.
+// start: 파일 넣는 화면으로 가는 링크를 보여 줄지. 이미 그 화면이면 뺀다.
+export function Offline({ online, prep, prepare, start }: Net & { start?: boolean }) {
+  const box = useRef<HTMLElement>(null)
+  const [seen, setSeen] = useState(false)
+  useEffect(() => {
+    const view = new IntersectionObserver((es) => es.at(-1)!.isIntersecting && setSeen(true), { rootMargin: '200px' })
+    view.observe(box.current!)
+    return () => view.disconnect()
+  }, [])
+  useEffect(() => {
+    if (seen && prep === 'idle') prepare()
+  }, [seen, prep, prepare])
+
+  const ready = prep === 'ready'
   return (
-    <details>
-      <summary>개발자 도구로 확인하기</summary>
-      <p>
-        컴퓨터 브라우저에서 개발자 도구의 네트워크 탭을 열고 파일을 넣어 보세요. 파일을 읽는 프로그램을 이 사이트에서 내려받는 요청만
-        있고, 내역서를 보내는 요청은 없어요. 오류 제보를 보낼 때 무엇이 나가는지도 여기서 볼 수 있어요.
+    <section ref={box} className="offline" aria-label="인터넷 끄고 써 보기">
+      <ul className="offline-tiles" aria-hidden="true">
+        {OFF.map(([name, d]) => (
+          <li key={name} data-off={online ? undefined : ''}>
+            <svg viewBox="0 0 24 24">
+              <path d={d} />
+              <path d="M3.5 3.5l17 17" />
+            </svg>
+            {name} 끄기
+          </li>
+        ))}
+      </ul>
+      <h3>와이파이와 데이터를 끄고 써 보세요</h3>
+      <p>계산을 모두 내 기기에서 하니까 인터넷이 없어도 결산이 나와요.</p>
+      <p role="status" className="offline-status" data-ready={ready || undefined}>
+        {ready
+          ? online
+            ? '준비됐어요. 이제 인터넷을 꺼도 돼요.'
+            : '✓ 지금 인터넷이 꺼져 있어요. 이대로 거래내역서를 넣어 보세요.'
+          : online
+            ? prep === 'fail'
+              ? '필요한 파일을 받지 못했어요. 새로고침해 주세요.'
+              : '끄기 전에 필요한 파일을 받고 있어요. 잠시만 기다려 주세요.'
+            : '필요한 파일을 받기 전에 인터넷이 꺼졌어요. 잠깐 다시 켜 주세요.'}
       </p>
-    </details>
+      {start && ready && !online && (
+        <a href="#start" role="button">
+          거래내역서 넣기
+        </a>
+      )}
+      <small>이 페이지는 닫거나 새로고침하지 말고 그대로 두세요. 꺼진 동안에는 종목 로고가 안 보일 수 있어요.</small>
+    </section>
   )
 }
 
-// MuPDF가 AGPL이라 쓰는 사람에게 소스를 제공해야 한다. 지우지 않는다.
+// 화면 맨 아래(Notice)에 둔다. MuPDF가 AGPL이라 쓰는 사람에게 소스를 제공해야 한다. 지우지 않는다.
 export function Source() {
   return (
     <p className="source">

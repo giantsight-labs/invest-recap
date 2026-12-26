@@ -139,6 +139,8 @@
 
 /* 내용이 길어 스크롤이 생겨도 버튼은 아래에 붙어 있다. 글이 버튼 뒤로 비치지 않게 바탕을 깐다 */
 .funnel .actions {
+  display: flex;
+  gap: 0.75rem;
   position: sticky;
   bottom: 0;
   margin-top: 0;
@@ -147,6 +149,8 @@
 }
 .funnel .actions > * {
   flex: 1;
+  width: auto;
+  margin: 0;
 }
 
 /* 결과 리포트의 "올해 한눈에 보기": 한 줄에 결과 하나 */

@@ -58,6 +58,11 @@ test('양식에 쓰는 말만 남기고 가린다', () => {
     ['주 원 일', '○ ○ ○'],
     ['키움증권', '○○○○'], // 그 회사 주식일 수 있다
     ['키움증권(주)', '키움증권(주)'],
+    ['Overseas Stock Buy', 'Overseas Stock Buy'],
+    ['T. Rowe Price Dividend', 'X. Xxxx Xxxxx Xxxxxxxx'],
+    ['Kiwoom Securities', 'Xxxxxx Xxxxxxxxxx'],
+    ['Kiwoom Securities Co., Ltd.', 'Kiwoom Securities Co., Xxx.'],
+    ['Super365-USD RP', 'Super365-USD RP'],
     ['１２３ Ａé漢', '999 ○○○'],
   ]
   for (const [from, to] of cases) {

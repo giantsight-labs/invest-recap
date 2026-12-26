@@ -1,10 +1,9 @@
 // 오류 제보 창. '동의하고 보내기'를 눌러야만 가린 정보를 접수 서버(server/index.ts)로 보낸다. 무엇을 담는지는 bug.ts에 있다.
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { buildBug, issueUrl, MAX_TEXT, problem, type BugReport, type Kind, type Outcome } from './bug.ts'
-import { isCut } from './cut.ts'
-import { BROKER, SOON } from './schema.ts'
+import { BROKER, OTHERS } from './schema.ts'
 
-const BROKERS = [...Object.values(BROKER), ...SOON.split(' · '), '다른 증권사']
+const BROKERS = [...Object.values(BROKER), ...OTHERS, '다른 증권사']
 const WHY: Partial<Record<Kind, string>> = {
   unknown: '아직 읽을 수 없는 양식이에요.',
   crash: '파일은 열었지만 거래를 읽다가 문제가 생겼어요.',
@@ -19,6 +18,15 @@ type Props = {
   onClose?: () => void // 있으면 버튼 없이 바로 열리는 알림 창이다. 왜 못 읽었는지부터 보여 준다
 }
 
+const onNet = (cb: () => void) => {
+  addEventListener('online', cb)
+  addEventListener('offline', cb)
+  return () => {
+    removeEventListener('online', cb)
+    removeEventListener('offline', cb)
+  }
+}
+
 export default function Bug({ items, label = '오류 제보하기', attach = false, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const id = useId() // 한 화면에 창이 여럿일 수 있다
@@ -27,6 +35,7 @@ export default function Bug({ items, label = '오류 제보하기', attach = fal
   const [note, setNote] = useState('')
   const [broker, setBroker] = useState('')
   const [receipt, setReceipt] = useState('')
+  const online = useSyncExternalStore(onNet, () => navigator.onLine)
   const alert = onClose !== undefined
   // 글자를 가리는 일은 창을 열 때만 한다
   const report = useMemo(
@@ -164,23 +173,18 @@ export default function Bug({ items, label = '오류 제보하기', attach = fal
                 </details>
               )}
               <p>거래내역서 원본과 파일 이름, 비밀번호는 보내지 않아요. 제보는 90일 뒤에 지우고, 복구용 사본은 최대 30일 더 남아요.</p>
-              {step === 'fail' && (
+              {step === 'fail' && online && (
                 <p role="alert">
                   보내지 못했어요. 잠시 뒤 다시 보내거나 {github}를 눌러 주세요. GitHub 제보는 누구나 볼 수 있고, 가린 글자는 담지 않아요.
                 </p>
               )}
-              {isCut() ? (
-                <p role="alert">
-                  이 페이지의 인터넷을 끊어 둬서 보낼 수 없어요. 새로고침하면 다시 연결되지만 넣은 파일은 다시 넣어야 해요. 지금은 {github}를
-                  쓸 수 있어요. GitHub 제보는 누구나 볼 수 있어요.
-                </p>
-              ) : (
-                <footer>
-                  <button type="submit" disabled={step === 'busy'} aria-busy={step === 'busy' || undefined}>
-                    {step === 'busy' ? '보내는 중' : step === 'fail' ? '다시 보내기' : '동의하고 보내기'}
-                  </button>
-                </footer>
-              )}
+              {/* 인터넷을 끄고 써 보라고 안내하므로 꺼져 있는 일이 흔하다 */}
+              {!online && <p role="status">지금 인터넷이 꺼져 있어요. 다시 켜면 보낼 수 있어요. 넣은 파일은 그대로 있어요.</p>}
+              <footer>
+                <button type="submit" disabled={!online || step === 'busy'} aria-busy={step === 'busy' || undefined}>
+                  {step === 'busy' ? '보내는 중' : step === 'fail' ? '다시 보내기' : '동의하고 보내기'}
+                </button>
+              </footer>
             </form>
           )}
 
@@ -196,7 +200,7 @@ export default function Bug({ items, label = '오류 제보하기', attach = fal
               </footer>
             </>
           )}
-          {step !== 'why' && !isCut() && <Erase key={receipt} receipt={receipt} />}
+          {step !== 'why' && online && <Erase key={receipt} receipt={receipt} />}
         </article>
       </dialog>
     </>

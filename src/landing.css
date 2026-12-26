@@ -31,7 +31,7 @@
   margin-inline: auto;
   padding: clamp(5rem, 12vw, 9rem) var(--gutter);
 }
-.landing :is(.what, .how) p,
+.landing .how > ol p,
 .landing :is(small, figcaption) {
   color: var(--s-muted);
 }
@@ -92,8 +92,9 @@
 }
 .hero-metal {
   position: absolute;
-  inset: 0 0 14rem;
+  inset: 3.5rem 0 auto;
   z-index: -1;
+  height: 38svh;
 }
 .hero-text {
   display: flex;
@@ -102,19 +103,28 @@
   gap: 1rem;
 }
 .landing .hero h1 {
-  font-size: clamp(2.5rem, 11vw, 5.25rem);
+  font-size: clamp(2.75rem, 12vw, 5.5rem);
   line-height: 1.04;
+}
+.landing .lead {
+  max-width: 32rem;
+  font-size: clamp(1.125rem, 2.2vw, 1.5rem);
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
 }
 @media (min-width: 800px) {
   .hero-metal {
-    inset: 0 0 0 48%;
+    inset: 20% 0 20% 62%;
+    height: auto;
   }
   .hero-text {
     margin-block: auto;
     gap: 1.5rem;
   }
   .landing .hero h1 {
-    font-size: clamp(3.5rem, 6.4vw, 5.25rem);
+    font-size: clamp(3.5rem, 6.8vw, 5.5rem);
   }
 }
 
@@ -126,94 +136,95 @@
 }
 .what > div > p {
   max-width: 30rem;
-  margin-top: 1.25rem;
-}
-.what dl > div {
-  padding-block: 1.25rem;
-  border-top: 1px solid var(--s-line);
-}
-.what dt {
-  color: var(--s-muted);
-  font-weight: 400;
-}
-.what dd {
-  font-size: clamp(2.25rem, 5vw, 3.5rem);
-  font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.055em;
+  margin-top: 1.5rem;
+  font-size: 1.1875rem;
+  line-height: 1.6;
 }
 @media (min-width: 800px) {
   .what {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
     gap: 5rem;
   }
 }
 
-/* 예시 보고서: 표지 오른쪽 아래에 유형 카드를 겹친다 */
+/* 예시: 증권사 세 칸이 선을 따라 카드 한 장으로 모인다 */
 .landing .preview {
-  max-width: 22rem;
-  margin-top: 2.5rem;
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  max-width: 26rem;
+  margin-inline: auto;
 }
-.preview-stage {
-  position: relative;
-  aspect-ratio: 4 / 5;
-  margin-bottom: 1rem;
+.preview .brokers {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  width: 100%;
+  margin: 0;
+  padding: 0;
 }
-.preview .cover {
-  position: absolute;
-  inset: 0 24% 16% 0;
+.preview .brokers li {
   display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  padding: 1.25rem;
-  overflow: hidden;
+  justify-content: center;
+  margin: 0;
+  padding: 0.75rem 0.25rem;
   border: 1px solid var(--s-line);
-  border-radius: 1.25rem;
-}
-.landing .preview .cover p {
+  border-radius: 1rem;
+  background: var(--s-card);
   color: var(--s-fg);
+  font-size: clamp(0.8125rem, 3.4vw, 1rem);
   font-weight: 600;
+  list-style: none;
+  white-space: nowrap;
 }
-.preview .cover dt {
-  font-size: 0.8125rem;
+.preview .merge {
+  width: 100%;
+  height: 3.75rem;
+  fill: none;
+  stroke: var(--s-muted);
 }
-.preview .cover dd {
-  color: var(--up);
-  font-size: 1.75rem;
-}
-.cover-art {
-  position: relative;
-  isolation: isolate;
-  flex: 1;
-  margin: 0 30% 0 -1.25rem;
+.preview .merge path {
+  vector-effect: non-scaling-stroke;
 }
 .preview .card-stage {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 54%;
+  max-width: 16rem;
 }
-/* 카드가 작아 뒷면 다섯 줄이 넘치지 않게 좁힌다 */
-.preview .rear {
-  gap: 0.25rem;
-  padding: 1rem;
+.unsupported {
+  margin-top: 2rem;
+  color: var(--s-muted);
+  font-size: 0.8125rem;
+  text-align: center;
 }
-.preview .rear .row {
-  padding-bottom: 0.25rem;
-  line-height: 1.25;
+.unsupported ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.375rem 0.875rem;
+  margin: 0.625rem 0 0;
+  padding: 0;
+}
+.unsupported li {
+  margin: 0;
+  color: inherit;
+  list-style: none;
+}
+.unsupported img {
+  filter: grayscale(1);
+  opacity: 0.7;
 }
 
 /* 쓰는 방법 */
 .landing .how {
   padding-top: 0;
 }
-.how ol {
+.how > ol {
   display: grid;
   gap: 3rem;
   margin-top: 3.5rem;
   counter-reset: step;
 }
-.landing .how li {
+.landing .how > ol > li {
   display: flex;
   flex-direction: column;
   gap: 1rem;
@@ -223,31 +234,14 @@
   list-style: none;
   counter-increment: step;
 }
-.how li::before {
+.how > ol > li::before {
   content: counter(step);
   color: var(--s-muted);
   font-weight: 600;
 }
-.landing .how .brokers {
-  margin: 0;
-  padding: 0;
-}
-.landing .how .brokers li {
-  display: block;
-  padding-block: 0.625rem;
-  border-top: 0;
-  font-weight: 600;
-  counter-increment: none;
-}
-.landing .how .brokers li + li {
-  border-top: 1px solid var(--s-line);
-}
-.how .brokers li::before {
-  content: none;
-}
 @media (min-width: 800px) {
-  .how ol {
-    grid-template-columns: 1.4fr 1fr 1fr;
+  .how > ol {
+    grid-template-columns: repeat(3, 1fr);
     gap: 2.5rem;
   }
 }
@@ -271,51 +265,27 @@
   max-width: 27rem;
   margin-top: 0.5rem;
 }
-/* 인터넷을 끊고 해 보기: 약속 아래에 상자로 둔다 */
+/* 인터넷 끄기 상자(index.css .offline)를 밝은 바탕에 맞춘다 */
 .landing .safe .offline {
-  display: grid;
-  gap: 1rem;
-  justify-items: start;
-  max-width: 40rem;
-  margin-top: 4rem;
-  padding: 2rem;
-  border-radius: 1.25rem;
+  margin-top: 3rem;
+  padding: clamp(1.5rem, 4vw, 2.5rem);
   background: color-mix(in srgb, var(--s-ink) 6%, transparent);
 }
-/* 끊은 뒤의 알림 자리. 비어 있을 때는 간격을 차지하지 않는다 */
-.landing .safe .offline [role='status']:empty {
-  position: absolute;
+.landing .safe .offline h3 {
+  font-size: 1.75rem;
 }
 /* 첫 화면의 작은 글씨 색은 어두운 바탕용이라 이 밝은 상자에서는 흐리다 */
 .landing .safe .offline small {
   color: color-mix(in srgb, var(--s-ink) 72%, transparent);
 }
-.landing .safe .offline button {
-  width: auto;
-  margin: 0;
+.landing .safe .offline [role='button'] {
   border-color: var(--s-ink);
-  border-radius: 99rem;
   background: var(--s-ink);
   color: var(--s-fg);
 }
-.landing .safe details {
-  margin-top: 2.5rem;
-  padding-top: 1.25rem;
-  border-top: 1px solid color-mix(in srgb, var(--s-ink) 20%, transparent);
-}
-.landing .safe summary {
-  color: inherit;
-  font-weight: 600;
-}
-.safe .source {
-  margin-top: 1.5rem;
-}
-.safe .source a {
-  color: inherit;
-}
-.safe details p {
-  max-width: 40rem;
-  margin-top: 1rem;
+.landing .safe .offline-tiles li {
+  background: var(--s-fg);
+  color: var(--s-ink);
 }
 @media (min-width: 800px) {
   .safe .promises {

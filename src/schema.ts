@@ -42,6 +42,6 @@ export function maskAccount(account: string): string {
 }
 
 export const BROKER: Record<Trade['broker'], string> = { TOSS: '토스증권', KIWOOM: '키움증권', MERITZ: '메리츠증권' }
+// 아직 못 읽는 증권사. 파서를 더하면 여기서 빼고 BROKER에 넣는다.
+export const OTHERS = ['한국투자증권', '미래에셋증권', '삼성증권', 'KB증권', 'NH투자증권', '신한투자증권', '하나증권', '대신증권'] as const
 export const BROKERS = Object.values(BROKER).join(' · ')
-// 아직 못 읽지만 준비 중인 증권사. 파서를 더하면 여기서 빼고 BROKER에 넣는다.
-export const SOON = ['한국투자증권', '미래에셋증권', '삼성증권', 'KB증권', 'NH투자증권'].join(' · ')

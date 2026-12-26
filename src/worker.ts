@@ -1,7 +1,6 @@
-import { cutWorker } from './cut.ts'
 import type { Extracted } from './extract.ts'
 
-// bytes가 없으면 읽는 프로그램을 올린 뒤 Worker의 통신 기능을 지우고 ready로 답한다 (이 페이지 인터넷 끊기).
+// bytes가 없으면 읽는 프로그램만 올리고 ready로 답한다 (인터넷을 끄기 전에 미리 받기).
 export type WorkerRequest = { id: number; bytes?: Uint8Array; password?: string }
 export type WorkerResponse = { id: number } & (Extracted | { kind: 'ready' } | { kind: 'error'; message: string })
 
@@ -12,7 +11,6 @@ self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
   let res: WorkerResponse
   try {
     const { extract } = await import('./extract.ts')
-    if (!bytes) cutWorker()
     res = bytes ? { id, ...extract(bytes, password) } : { id, kind: 'ready' }
   } catch (err) {
     res = { id, kind: 'error', message: String(err) }
