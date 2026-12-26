@@ -1,7 +1,7 @@
 // 거래 → 투자 성향 보고서. 순수 함수만 둔다 (개발 기획서 "투자 성향 보고서").
 import type { Currency, Trade } from './schema.ts'
 import { type Product, productOf } from './product.ts'
-import { stockKeys } from './stock.ts'
+import { stockKeys, type Tickers, unify } from './stock.ts'
 import { verify } from './verify.ts'
 
 // MVP는 이 해의 결산 보고서만 만든다. 보고서·합계·거래 표에는 이 해 거래만 나오고,
@@ -376,7 +376,8 @@ export function match(
   return out
 }
 
-export function metrics(trades: Trade[], m: Matched, stock = stockKeys(trades)): Metrics {
+// aliases = 종목 키 → 증권사들이 쓴 원래 이름들 (unify). 종목 분류에만 쓴다.
+export function metrics(trades: Trade[], m: Matched, stock = stockKeys(trades), aliases?: Map<string, Set<string>>): Metrics {
   const deals = trades.filter(isDeal)
 
   // 같은 날 같은 종목을 여러 번 나눠 산 것은 매매 결정 하나로 센다.
@@ -515,6 +516,7 @@ export function metrics(trades: Trade[], m: Matched, stock = stockKeys(trades)):
   // 종목 분류는 종목 키마다 한 번. 이름이 여럿이면 그중 하나라도 표시가 있으면 된다.
   const names = new Map<string, Set<string>>()
   for (const t of deals) names.set(stock(t), (names.get(stock(t)) ?? new Set()).add(t.name))
+  for (const [k, ns] of names) for (const n of aliases?.get(k) ?? []) ns.add(n)
   const products = new Map<string, Product>()
   const product = (k: string) => {
     if (!products.has(k)) products.set(k, productOf(names.get(k) ?? [], k))
@@ -774,8 +776,11 @@ export function splitMarkets(files: Trade[][], year: number): { currency: Curren
   }))
 }
 
-export function buildReport(files: Trade[][], options: { year?: number } = {}): Report | null {
-  const { trades: all, duplicates } = dedupe(files)
+// tickers = 종목 기준표 (src/tickers.ts). 없으면 같이 올린 거래의 이름이 같을 때만 다른 증권사의 종목을 합친다.
+export function buildReport(files: Trade[][], options: { year?: number; tickers?: Tickers } = {}): Report | null {
+  const { trades: deduped, duplicates } = dedupe(files)
+  // 종목 키는 전체 거래로 정해야 연도를 골라도 같은 종목이 같은 키를 받는다.
+  const { trades: all, stock, names } = unify(deduped, options.tickers)
   const years = [...new Set(all.filter(isDeal).map((t) => Number(t.tradeDate.slice(0, 4))))]
   if (!years.length) return null
   const year = options.year !== undefined && years.includes(options.year) ? options.year : undefined
@@ -784,15 +789,13 @@ export function buildReport(files: Trade[][], options: { year?: number } = {}): 
   // 경과일 기준일은 그해 마지막 날과 전체 마지막 거래일 중 이른 쪽이다.
   const end = `${year}-12-31`
   const last = all.at(-1)!.tradeDate // dedupe가 날짜순으로 정렬했다
-  // 종목 키는 전체 거래로 정해야 연도를 골라도 같은 종목이 같은 키를 받는다.
-  const stock = stockKeys(all)
   const m =
     year === undefined
       ? match(all, '', last, stock)
       : match(all.filter((t) => t.tradeDate <= end), `${year}-01-01`, last < end ? last : end, stock)
   const trades = year === undefined ? all : all.filter((t) => t.tradeDate.startsWith(`${year}-`))
   const deals = trades.filter(isDeal)
-  const x = metrics(trades, m, stock)
+  const x = metrics(trades, m, stock, names)
   const axes = classify(x, m, stock)
   return {
     coverage: {
