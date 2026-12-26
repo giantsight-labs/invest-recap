@@ -1,12 +1,13 @@
 // 잠긴 PDF의 비밀번호를 받는 창. 잠긴 파일이 있으면 저절로 열리고, 닫은 뒤에는 버튼으로 다시 연다.
 // 안전 문구는 코드와 CSP(public/_headers)로 지켜지는 것만 적는다. Safe.tsx와 어긋나지 않는지 본다.
 import { useEffect, useRef } from 'react'
+import { Metal } from './Cards.tsx'
 import Slot from './Slot.tsx'
 
 const SAFE = [
-  '비밀번호는 PDF를 여는 데만 쓰고, 거래내역서는 내\u00a0기기에서만 열어요.',
-  '비밀번호와 파일을 서버로 보내지 않아요.',
-  '어디에도 저장하지 않아요. 새로고침하거나 페이지를 닫으면 사라져요.',
+  ['서버로 보내지 않아요', '비밀번호도 거래내역서도 내\u00a0기기에서만 써요.'],
+  ['어디에도 저장하지 않아요', '새로고침하거나 페이지를 닫으면 사라져요.'],
+  ['PDF를 여는 데만 써요', '인터넷을 끄고 입력해도 열려요.'],
 ]
 
 // files: 잠긴 파일 이름. wrong: 방금 넣은 비밀번호로 열리지 않았다
@@ -44,10 +45,18 @@ export default function Password({ files, wrong, onSubmit }: { files: string[]; 
             ))}
           </ul>
           <section className="password-safe" aria-labelledby="password-safe">
-            <h3 id="password-safe">안심하고 입력하세요</h3>
+            <div className="password-lock">
+              <Metal shape="lock" />
+            </div>
+            <h3 id="password-safe">
+              비밀번호는 <span className="phrase">내 기기 밖으로</span> <span className="phrase">나가지 않아요</span>
+            </h3>
             <ul>
-              {SAFE.map((s) => (
-                <li key={s}>{s}</li>
+              {SAFE.map(([k, v]) => (
+                <li key={k}>
+                  <strong>{k}</strong>
+                  {v}
+                </li>
               ))}
             </ul>
           </section>
