@@ -1,8 +1,11 @@
 // 결과 화면 (#story). 결과를 하나씩 넘겨 보고, 끝나면 결과 리포트(#report)로 간다. 무엇을 보여 줄지는 funnel.ts가 정한다.
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, use, useEffect, useMemo, useState } from 'react'
 import { Metal, TypeCard } from './Cards.tsx'
 import type { Row, Step } from './funnel.ts'
+import { LogoOf } from './logo.ts'
 import { Logo } from './Logo.tsx'
+import Method from './Method.tsx'
+import { drawFaces, FACE } from './picture.ts'
 import './funnel.css'
 
 // 값이 종목명일 때만 로고가 붙는다. 숫자나 문장은 로고 표에 없어서 아무것도 그리지 않는다.
@@ -38,6 +41,7 @@ export default function Funnel({ steps, year, switcher, back }: { steps: Step[];
         <span className="muted">
           {at + 1} / {steps.length}
         </span>
+        <Method at={s.rule} />
       </nav>
       {switcher}
       <progress value={at + 1} max={steps.length} aria-label="진행" />
@@ -80,30 +84,20 @@ export default function Funnel({ steps, year, switcher, back }: { steps: Step[];
             {n}
           </p>
         ))}
-        {s.basis && (
-          <details>
-            <summary>계산 기준 보기</summary>
-            <ul>
-              {s.basis.map((b) => (
-                <li key={b}>{b}</li>
-              ))}
-            </ul>
-          </details>
-        )}
       </section>
 
       <div className="actions">
         {at > 0 && (
-          <button type="button" className="secondary" onClick={() => go(at - 1)}>
+          <button type="button" className="secondary cta" onClick={() => go(at - 1)}>
             이전
           </button>
         )}
         {last ? (
-          <a href="#report" role="button" className="foil-button">
+          <a href="#report" role="button" className="foil-button cta">
             결과 리포트 보기
           </a>
         ) : (
-          <button type="button" className="foil-button" onClick={() => go(at + 1)}>
+          <button type="button" className="foil-button cta" onClick={() => go(at + 1)}>
             다음
           </button>
         )}
@@ -112,36 +106,38 @@ export default function Funnel({ steps, year, switcher, back }: { steps: Step[];
   )
 }
 
-const GROUPS = ['성적', '종목', '습관'] as const
+// 결과 리포트의 "올해 한눈에 보기": 퍼널에서 본 결과를 한 장에 하나씩 카드 이미지로 모은다. 길게 눌러 저장할 수 있다.
+export function Recap({ steps, label }: { steps: Step[]; label: string }) {
+  const logo = use(LogoOf)
+  const faces = useMemo(() => steps.flatMap((s) => s.faces.map((f) => ({ ...f, shape: s.shape }))), [steps])
+  const [urls, setUrls] = useState<string[]>([])
+  useEffect(() => {
+    let gone = false
+    const made: string[] = []
+    void drawFaces(faces.map((f) => ({ ...f, logo: logo(f.value) })), label, (blob) => {
+      if (gone) return false
+      made.push(URL.createObjectURL(blob))
+      setUrls([...made])
+      return true
+    })
+    return () => {
+      gone = true
+      setUrls([])
+      made.forEach((u) => URL.revokeObjectURL(u))
+    }
+  }, [faces, label, logo])
 
-// 결과 리포트의 "올해 한눈에 보기": 퍼널에서 본 결과를 모두 모은다. 유형은 바로 위 핵심 카드에 있다.
-export function Recap({ steps }: { steps: Step[] }) {
   return (
-    <article className="recap" id="recap">
-      <h2>올해 한눈에 보기</h2>
-      {GROUPS.map((g) => {
-        const group = steps.filter((s) => s.group === g)
-        if (!group.length) return null
-        return (
-          <section key={g}>
-            <h3>{g}</h3>
-            <dl>
-              {group.map((s) => (
-                <div key={s.id}>
-                  <dt>{s.title}</dt>
-                  <dd>
-                    <Logo name={s.rows[0].value} />
-                    {s.summary}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        )
-      })}
-      <a href="#story" role="button" className="secondary">
-        하나씩 다시 보기
-      </a>
-    </article>
+    <section className="recap" id="recap" aria-labelledby="recap-title">
+      <h2 id="recap-title">올해 한눈에 보기</h2>
+      {/* 좁은 화면에서는 옆으로 넘긴다. 키보드로도 넘길 수 있게 초점을 받는다 */}
+      <ul tabIndex={0} aria-labelledby="recap-title">
+        {faces.map((f, i) => (
+          <li key={f.title}>
+            <img src={urls[i]} alt={`${f.title}: ${f.value}, ${f.note}`} width={FACE.w} height={FACE.h} />
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }

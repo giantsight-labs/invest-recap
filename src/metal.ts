@@ -108,13 +108,10 @@ void main(){
 
 type Set = (name: string, ...v: number[]) => void
 
-// host를 가득 채우는 캔버스를 만들어 그린다. frame은 매 프레임 값을 넣는다 (t = 시작 후 초).
-// WebGL을 못 쓰거나 컨텍스트를 잃으면 host의 CSS 배경이 그대로 보인다.
-export function paint(host: HTMLElement, frag: string, frame: (set: Set, t: number) => void): { redraw: () => void; stop: () => void } {
-  const canvas = document.createElement('canvas')
+// 셰이더를 올리고 값을 넣는 함수를 돌려준다. WebGL을 못 쓰면 undefined
+function ready(canvas: HTMLCanvasElement, frag: string): { gl: WebGLRenderingContext; set: Set } | undefined {
   const gl = canvas.getContext('webgl', { powerPreference: 'low-power' })
-  const none = { redraw() {}, stop() {} }
-  if (!gl) return none
+  if (!gl) return
   const program = gl.createProgram()
   for (const [type, src] of [
     [gl.VERTEX_SHADER, 'attribute vec2 a; void main(){ gl_Position=vec4(a,0.,1.); }'],
@@ -126,15 +123,13 @@ export function paint(host: HTMLElement, frag: string, frame: (set: Set, t: numb
     gl.attachShader(program, s)
   }
   gl.linkProgram(program)
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return none
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return
   gl.useProgram(program)
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
   const a = gl.getAttribLocation(program, 'a')
   gl.enableVertexAttribArray(a)
   gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0)
-  host.append(canvas)
-
   const at = new Map<string, WebGLUniformLocation | null>()
   const set: Set = (name, ...v) => {
     if (!at.has(name)) at.set(name, gl.getUniformLocation(program, name))
@@ -143,6 +138,39 @@ export function paint(host: HTMLElement, frag: string, frame: (set: Set, t: numb
     else if (v.length === 2) gl.uniform2f(loc, v[0], v[1])
     else gl.uniform3f(loc, v[0], v[1], v[2])
   }
+  return { gl, set }
+}
+
+// 카드 이미지에 까는 멈춘 그림. draw가 돌려주는 캔버스는 다음 draw 때 바뀌므로 바로 옮겨 그린다.
+// 그림마다 컨텍스트를 만들면 브라우저의 한도에 걸려 하나로 돌려쓴다.
+export function poser(w: number, h: number, bg: number[]): { draw: (shape: Shape) => HTMLCanvasElement; stop: () => void } | undefined {
+  const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h })
+  const on = ready(canvas, METAL)
+  if (!on) return
+  const { gl, set } = on
+  gl.viewport(0, 0, w, h)
+  set('R', w, h)
+  set('T', 2)
+  set('X', 1)
+  set('C', bg[0], bg[1], bg[2])
+  return {
+    draw(shape) {
+      set('B', SHAPES.indexOf(shape))
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+      return canvas
+    },
+    stop: () => gl.getExtension('WEBGL_lose_context')?.loseContext(),
+  }
+}
+
+// host를 가득 채우는 캔버스를 만들어 그린다. frame은 매 프레임 값을 넣는다 (t = 시작 후 초).
+// WebGL을 못 쓰거나 컨텍스트를 잃으면 host의 CSS 배경이 그대로 보인다.
+export function paint(host: HTMLElement, frag: string, frame: (set: Set, t: number) => void): { redraw: () => void; stop: () => void } {
+  const canvas = document.createElement('canvas')
+  const on = ready(canvas, frag)
+  if (!on) return { redraw() {}, stop() {} }
+  const { gl, set } = on
+  host.append(canvas)
 
   const start = performance.now()
   let quality = 1
@@ -159,12 +187,12 @@ export function paint(host: HTMLElement, frag: string, frame: (set: Set, t: numb
       canvas.width = cw
       canvas.height = ch
     }
-    gl!.viewport(0, 0, cw, ch)
+    gl.viewport(0, 0, cw, ch)
     set('R', cw, ch)
     const t = Math.max(0, now - start) / 1000
     set('T', t + 2)
     frame(set, t)
-    gl!.drawArrays(gl!.TRIANGLES, 0, 3)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
   function loop(now: number) {
     const gap = now - prev

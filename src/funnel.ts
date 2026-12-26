@@ -1,7 +1,7 @@
 // 결과를 한 화면에 하나씩 보여 주고, 끝나면 결과 리포트에서 모두 모아 보여 준다. 순수 함수만 둔다.
 // 보여 줄 값이 없는 화면은 뺀다. 종목 별명(효자·눈물·최애)은 친근하게, 숫자 이름과 유형은 담백하게 쓴다.
 import { money } from './format.ts'
-import { type Proof, proofsOf, type Report, RULES, typeName } from './report.ts'
+import { type Proof, proofsOf, type Report, typeName } from './report.ts'
 
 // 화면의 금속 그림. metal.ts의 Shape 중 하나여야 한다 (Funnel.tsx가 Metal에 넘길 때 확인된다).
 // metal.ts는 브라우저 전용이라 테스트가 읽는 이 파일에서는 가져오지 않는다.
@@ -9,17 +9,18 @@ type Art = 'coin' | 'rise' | 'sink' | 'gold' | 'stack' | 'pie' | 'candles'
 export type Row = { label?: string; value: string; caption?: string; tone?: 'up' | 'down' }
 export type Step = {
   id: 'type' | 'trades' | 'grade' | 'costs' | 'best' | 'tears' | 'favorite' | 'steady' | 'exits' | 'hold' | 'adds'
-  group?: '성적' | '종목' | '습관' // 결과 리포트의 묶음. 유형은 리포트 맨 위 카드에 있어 묶음이 없다
   title: string
   shape: Art
   rows: Row[] // 크게 보여 주는 값
   stats?: Row[][] // 그 아래 중간 크기 값. 묶음마다 한 줄
   notes: string[] // 뜻을 풀어 쓴 짧은 문장
-  basis?: string[] // "계산 기준 보기"에 적는 규칙
+  rule: string // "계산 기준 보기"를 열면 먼저 보여 줄 절. docs/계산-방식.md의 제목과 같아야 한다
   card?: Proof[] // 유형 카드 뒷면: 유형과 보조 성향의 근거만
   proofs?: Proof[] // 카드 아래로 내리면서 보는 근거. 유형, 보조 성향, 나머지 순서
-  summary: string // 결과 리포트의 한 줄
+  faces: Face[] // 결과 리포트의 카드. 유형은 리포트 맨 위에 따로 있어 없다
 }
+// 카드 한 장: 결과 하나와 짧은 설명 한 줄. tone은 금액이 있는 쪽(값이 종목명이면 설명)에 칠한다
+export type Face = { title: string; value: string; note: string; tone?: 'up' | 'down' }
 
 const signed = (n: number) => `${n > 0 ? '+' : ''}${n.toFixed(1)}%`
 const tone = (n: number) => (Math.abs(n) < 1e-9 ? undefined : n > 0 ? 'up' : 'down')
@@ -37,20 +38,15 @@ export function buildFunnel(report: Report): Step[] {
       shape: 'coin',
       rows: [{ label: subtype && `${subtype.label} 성향의`, value: typeName(type) }],
       notes: [],
-      basis: [
-        '매매 빈도, 보유 기간, 손실 대응, 매수 방식, 집중도 다섯 가지를 봐요.',
-        '가장 뚜렷한 것이 유형이고, 그다음으로 뚜렷한 것이 보조 성향이에요.',
-        '금융회사의 투자성향 진단이나 투자 권유가 아니에요.',
-      ],
       card: proofsOf([type, subtype]),
       proofs: proofsOf([type, subtype, ...axes.filter((a) => a !== type && a !== subtype)]),
-      summary: subtype ? `${subtype.label} 성향의 ${typeName(type)}` : typeName(type),
+      rule: '투자자 유형은 이렇게 정해요',
+      faces: [],
     })
 
   // 2.
   steps.push({
     id: 'trades',
-    group: '성적',
     title: '올해의 매매',
     shape: 'candles',
     rows: [
@@ -65,7 +61,8 @@ export function buildFunnel(report: Report): Step[] {
       ],
     ],
     notes: ['거래내역서에 적힌 매수와 매도를 모두 셌어요.'],
-    summary: `매수 ${x.buys}번 · 매도 ${x.sells}번 · 종목 ${x.tickers}개`,
+    rule: '매수·매도 횟수',
+    faces: [{ title: '올해의 매매', value: `${x.buys + x.sells}번`, note: `매수 ${x.buys}번 · 매도 ${x.sells}번` }],
   })
 
   // 3. 총 실현 손익과 실현 수익률은 다른 숫자라 이름과 뜻을 따로 적는다
@@ -74,7 +71,6 @@ export function buildFunnel(report: Report): Step[] {
     const krw = main.currency === 'USD' ? x.realizedKrw : undefined
     steps.push({
       id: 'grade',
-      group: '성적',
       title: '올해의 성적표',
       shape: tone(main.pnl) === 'up' ? 'rise' : tone(main.pnl) === 'down' ? 'sink' : 'coin',
       rows: [
@@ -83,15 +79,8 @@ export function buildFunnel(report: Report): Step[] {
       ],
       stats: krw && [[{ label: '원화로 본 실현 손익', value: money(Math.round(krw.pnl), 'KRW', true) }]],
       notes: ['아직 들고 있는 주식의 손익은 넣지 않았어요.'],
-      basis: [
-        '총 실현 손익 = 판 금액 − 그 주식을 살 때 든 돈. 수수료와 세금을 반영했어요.',
-        '실현 수익률 = 총 실현 손익 ÷ 판 주식을 살 때 든 돈.',
-        '먼저 산 주식부터 판 것으로 봐요 (선입선출).',
-        '계좌 전체 수익률과는 다른 숫자예요. 계좌 수익률은 평가액과 입출금을 알아야 계산할 수 있어요.',
-        ...(krw ? ['원화 금액은 산 날과 판 날의 환율로 바꿨어요.'] : []),
-        ...(x.unpriced > 0 ? [`얼마에 샀는지 모르는 매도 ${x.unpriced}번은 뺐어요.`] : []),
-      ],
-      summary: `${money(main.pnl, main.currency, true)} · ${signed((main.pnl / main.cost) * 100)}`,
+      rule: '한눈에 보기',
+      faces: [{ title: '총 실현 손익', value: money(main.pnl, main.currency, true), note: `수익률 ${signed((main.pnl / main.cost) * 100)}`, tone: tone(main.pnl) }],
     })
   }
 
@@ -102,7 +91,6 @@ export function buildFunnel(report: Report): Step[] {
     const dividend = x.dividends.length ? x.dividends.map((d) => money(d.net, d.currency)).join(' · ') : '없음'
     steps.push({
       id: 'costs',
-      group: '성적',
       title: '수수료와 배당금',
       shape: 'coin',
       rows: [
@@ -111,7 +99,8 @@ export function buildFunnel(report: Report): Step[] {
       ],
       stats: !x.feeRatio ? undefined : [[{ label: '거래 금액 중 수수료', value: `${(x.feeRatio * 100).toFixed(2)}%` }]],
       notes: ['총 실현 손익에 수수료는 반영했고, 배당금은 뺐어요.'],
-      summary: `수수료 ${fee} · 배당금 ${dividend}`,
+      rule: '한눈에 보기',
+      faces: [{ title: '총 수수료', value: fee, note: `받은 배당금 ${dividend}` }],
     })
   }
 
@@ -127,24 +116,24 @@ export function buildFunnel(report: Report): Step[] {
   if (best && best.pnl > 0)
     steps.push({
       id: 'best',
-      group: '종목',
       title: '효자 종목',
       shape: 'gold',
       rows: [{ value: best.name }],
       stats: stock(best),
       notes: ['올해 가장 많이 번 종목이에요.'],
-      summary: `${best.name} · ${money(best.pnl, best.currency, true)}`,
+      rule: '종목 별명',
+      faces: [{ title: '효자 종목', value: best.name, note: money(best.pnl, best.currency, true), tone: 'up' }],
     })
   if (worst && worst.pnl < 0)
     steps.push({
       id: 'tears',
-      group: '종목',
       title: '눈물의 종목',
       shape: 'sink',
       rows: [{ value: worst.name }],
       stats: stock(worst),
       notes: ['올해 가장 많이 잃은 종목이에요.'],
-      summary: `${worst.name} · ${money(worst.pnl, worst.currency, true)}`,
+      rule: '종목 별명',
+      faces: [{ title: '눈물의 종목', value: worst.name, note: money(worst.pnl, worst.currency, true), tone: 'down' }],
     })
 
   // 7. 사고 한 번 판 것이 전부면 최애라고 부르지 않는다
@@ -152,7 +141,6 @@ export function buildFunnel(report: Report): Step[] {
   if (most && most.trades >= 3)
     steps.push({
       id: 'favorite',
-      group: '종목',
       title: '최애 종목',
       shape: 'candles',
       rows: [{ value: most.name }],
@@ -163,14 +151,14 @@ export function buildFunnel(report: Report): Step[] {
         ],
       ],
       notes: ['올해 가장 자주 사고판 종목이에요.', ...(best && best.pnl > 0 && best.name === most.name ? ['효자 종목과 같아요.'] : [])],
-      summary: `${most.name} · ${most.trades}번`,
+      rule: '종목 별명',
+      faces: [{ title: '최애 종목', value: most.name, note: `${most.trades}번 사고팔았어요` }],
     })
 
   // 8.
   if (x.steady)
     steps.push({
       id: 'steady',
-      group: '종목',
       title: '꾸준히 산 종목',
       shape: 'stack',
       rows: [{ value: x.steady.name }],
@@ -182,15 +170,14 @@ export function buildFunnel(report: Report): Step[] {
         ],
       ],
       notes: ['올해 가장 여러 달에 걸쳐 산 종목이에요.'],
-      basis: [`${RULES.steadyMonths}달 이상에 걸쳐 산 종목이 있을 때만 보여 줘요.`, '산 달 수가 같으면 산 횟수, 산 금액이 큰 쪽이에요.'],
-      summary: `${x.steady.name} · ${x.steady.months}달 · ${x.steady.count}번`,
+      rule: '종목 별명',
+      faces: [{ title: '꾸준히 산 종목', value: x.steady.name, note: `${x.steady.months}달 동안 ${x.steady.count}번 샀어요` }],
     })
 
   // 9.
   if (x.wins + x.cuts + x.flats > 0) {
     steps.push({
       id: 'exits',
-      group: '성적',
       title: '익절과 손절',
       shape: 'pie',
       rows: [
@@ -199,13 +186,8 @@ export function buildFunnel(report: Report): Step[] {
       ],
       stats: [[{ label: '본전 횟수', value: `${x.flats}번` }]],
       notes: [x.unpriced > 0 ? `얼마에 샀는지 모르는 매도 ${x.unpriced}번은 뺐어요.` : '판 주식을 수익과 손실로 나눠 봤어요.'],
-      basis: [
-        `익절: 수수료와 세금을 반영한 수익률이 +${RULES.flatPct}% 이상인 매도`,
-        `손절: 수익률이 -${RULES.flatPct}% 이하인 매도`,
-        '본전: 그 사이.',
-        '같은 날 나눠 판 것도 하나씩 따로 세요.',
-      ],
-      summary: `익절 ${x.wins}번 · 손절 ${x.cuts}번 · 본전 ${x.flats}번`,
+      rule: '익절과 손절',
+      faces: [{ title: '익절 횟수', value: `${x.wins}번`, note: `손절 ${x.cuts}번 · 본전 ${x.flats}번` }],
     })
   }
 
@@ -220,19 +202,17 @@ export function buildFunnel(report: Report): Step[] {
       x.shortest?.holdDays === undefined || x.shortest.holdDays === x.longest?.holdDays ? undefined : { label: '최단 보유', value: day(x.shortest.holdDays), caption: `${x.shortest.sell.name} · 매도` }
     steps.push({
       id: 'hold',
-      group: '습관',
       title: '보유 기간',
       shape: 'stack',
       rows: x.holdMean === undefined ? [top] : [{ label: '평균 보유 기간', value: day(x.holdMean) }],
       stats: x.holdMean === undefined ? undefined : [[top, ...(quick ? [quick] : [])]],
       notes: [x.holdMean === undefined ? '아직 판 주식이 없어 들고 있는 기간만 보여 줘요.' : '판 주식을 사서 팔 때까지 들고 있던 기간이에요.'],
-      basis: [
-        '평균은 매도 금액이 클수록 더 반영해요.',
-        '거래내역서에 날짜만 있고 체결 시각이 없어서, 시간이나 분 단위로는 알 수 없어요. 산 날 팔면 당일이에요.',
-        '나눠 산 주식을 한 번에 팔면 산 날들을 수량으로 평균 내요.',
-        '언제 샀는지 모르는 주식을 판 것은 뺐어요.',
+      rule: '보유 기간',
+      faces: [
+        x.holdMean === undefined
+          ? { title: '최장 보유', value: day(longest.days), note: longest.name }
+          : { title: '평균 보유 기간', value: day(x.holdMean), note: [`최장 ${day(longest.days)}`, quick && `최단 ${quick.value}`].filter(Boolean).join(' · ') },
       ],
-      summary: [x.holdMean !== undefined && `평균 ${day(x.holdMean)}`, `최장 ${day(longest.days)}`, quick && `최단 ${quick.value}`].filter(Boolean).join(' · '),
     })
   }
 
@@ -244,7 +224,6 @@ export function buildFunnel(report: Report): Step[] {
   if (adds.length)
     steps.push({
       id: 'adds',
-      group: '습관',
       title: '불타기와 물타기',
       shape: x.pyramids[0] ? 'rise' : 'sink',
       rows: adds.map(({ s, label, how }) => ({
@@ -253,15 +232,8 @@ export function buildFunnel(report: Report): Step[] {
         caption: `${s.count}번 더 샀어요 · 평균보다 ${Math.abs(s.gapPct).toFixed(1)}% ${how}`,
       })),
       notes: ['들고 있는 주식을 더 살 때의 습관이에요.'],
-      basis: [
-        '불타기: 들고 있는 주식의 평균 매수 단가보다 비싸게 더 산 것',
-        '물타기: 평균 매수 단가보다 싸게 더 산 것',
-        '평균 매수 단가에는 수수료가 들어 있어요. 단가가 같으면 어느 쪽으로도 세지 않아요.',
-        '같은 날 나눠 산 것도 하나씩, 그 직전까지의 평균 단가와 견줘요.',
-        '처음 사는 매수와 다 팔고 다시 사는 매수는 세지 않아요.',
-        '횟수가 가장 많은 종목이고, 같으면 평균 단가와 더 벌어진 쪽이에요.',
-      ],
-      summary: adds.map(({ s, label }) => `${label.slice(0, 3)} ${s.name} ${s.count}번`).join(' · '),
+      rule: '불타기와 물타기',
+      faces: adds.map(({ s, label }) => ({ title: label, value: s.name, note: `${s.count}번 더 샀어요` })),
     })
 
   return steps

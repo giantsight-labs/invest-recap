@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { buildFunnel } from '../src/funnel.ts'
+import { parseMd } from '../src/md.ts'
 import { buildReport } from '../src/report.ts'
 import type { Trade } from '../src/schema.ts'
 
@@ -37,7 +39,7 @@ test('값이 있는 화면만 정해진 순서로 만든다', () => {
   assert.deepEqual(step(again, 'favorite').notes, ['올해 가장 자주 사고판 종목이에요.', '효자 종목과 같아요.'])
   assert.equal(step(f, 'hold').rows[0].value, '30일')
   assert.equal(new Set(f.map((x) => x.id)).size, f.length)
-  for (const x of f) assert.ok(x.summary && x.title && x.notes.length, x.id)
+  for (const x of f) assert.ok(x.faces.length && x.title && x.notes.length, x.id)
 
   // 팔지 않았으면 성적표·익절·효자 화면이 없고, 보유 기간은 들고 있는 기간만 보여 준다
   const kept = funnel([t('2026-01-05', 'BUY', 10, 1000)])
@@ -85,7 +87,7 @@ test('익절·손절은 같은 날 나눠 판 것도 따로 세고, 비율 없�
   assert.ok(Math.abs(x.avgWinPct! - 20) < 1e-9)
   const exits = step(buildFunnel(r), 'exits')
   assert.deepEqual([...exits.rows, ...exits.stats!.flat()].map((s) => [s.label, s.value]), [['익절 횟수', '1번'], ['손절 횟수', '1번'], ['본전 횟수', '1번']])
-  assert.doesNotMatch(JSON.stringify([exits.rows, exits.stats, exits.summary]), /%/)
+  assert.doesNotMatch(JSON.stringify([exits.rows, exits.stats, exits.faces]), /%/)
   assert.deepEqual(exits.notes, ['얼마에 샀는지 모르는 매도 1번은 뺐어요.'])
 })
 
@@ -119,8 +121,27 @@ test('유형이 있으면 첫 화면이고, 두 번째로 뚜렷한 축이 보�
   const f = buildFunnel(r)
   assert.equal(f[0].id, 'type')
   assert.deepEqual(f[0].rows, [{ label: '느긋한 성향의', value: '단기 투자자' }])
-  assert.equal(f[0].summary, '느긋한 성향의 단기 투자자')
+  assert.deepEqual(f[0].faces, []) // 리포트 맨 위 카드에 이미 있다
   // 카드 뒷면에는 유형과 보조 성향의 근거만, 아래로 내리면 나머지도 이어진다
   assert.deepEqual(f[0].card!.map((p) => [p.label, p.lead]), [['단기', '2일'], ['느긋한', '한 달 2.0번']])
   assert.deepEqual(f[0].proofs!.map((p) => p.label), ['단기', '느긋한', '분산'])
+})
+
+test('리포트 카드는 결과 하나와 설명 한 줄이고, 계산 기준은 문서에 있는 절을 연다', () => {
+  const f = funnel([
+    ...[1, 2, 3, 4, 5].flatMap((m) => [t(`2026-0${m}-01`, 'BUY', 10, 1000), t(`2026-0${m}-03`, 'BUY', 10, 1100), t(`2026-0${m}-09`, 'SELL', 20, 2500)]),
+    t('2026-01-05', 'BUY', 10, 1000, '다른주식'),
+    t('2026-01-06', 'BUY', 10, 900, '다른주식'),
+    t('2026-02-05', 'SELL', 20, 1500, '다른주식'),
+  ])
+  const faces = f.flatMap((x) => x.faces)
+  const face = (title: string) => faces.find((x) => x.title === title)!
+  assert.deepEqual([face('올해의 매매').value, face('올해의 매매').note], ['18번', '매수 12번 · 매도 6번'])
+  assert.deepEqual([face('효자 종목').value, face('효자 종목').tone], ['가상주식', 'up'])
+  assert.deepEqual([face('눈물의 종목').value, face('눈물의 종목').tone], ['다른주식', 'down'])
+  assert.deepEqual([face('불타기 종목').note, face('물타기 종목').note], ['5번 더 샀어요', '1번 더 샀어요'])
+  assert.equal(new Set(faces.map((x) => x.title)).size, faces.length)
+  const heads = parseMd(readFileSync(new URL('../docs/계산-방식.md', import.meta.url), 'utf8')).flatMap((b) => (b.type === 'h' ? [b.text] : []))
+  assert.ok(f.some((x) => x.id === 'type'))
+  for (const x of f) assert.ok(heads.includes(x.rule), x.rule)
 })
