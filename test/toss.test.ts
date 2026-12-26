@@ -142,6 +142,9 @@ test('이자·이체 같은 현금 이동은 원화 표에서도 달러 표에�
     ...row('2025.03.01', '외화이자세금출금', '', zero),
     ...row('2025.03.02', '이체입금', '홍길동', zero),
     ...row('2025.03.03', '외화이자입금', '', zero, Array<string>(7).fill('0.00')),
+    ...row('2025.03.04', '이체출금(가상은행)', '홍길동', zero),
+    ...row('2025.03.05', '환전원화입금', '', ['1,400.00', ...zero]),
+    ...row('2025.03.05', '환전외화출금', '', ['1,400.00', ...zero.slice(1)], Array<string>(7).fill('0.00')),
   ]
   assert.deepEqual(parseToss([[...pages[0], ...cash], pages[1]], FILE), { trades: expected, unparsed: [] })
 })
@@ -151,7 +154,8 @@ test('원화 표의 주식 매매는 검산을 통과한 것만 읽고, 맞지 �
     const r = parseToss([[...row('2025.03.01', '판매', name, krw), { x: 420, y: 560, w: 20, h: 9, text: '1 / 8' }], ...pages], FILE)
     return { t: r.trades.find((t) => t.currency === 'KRW'), unparsed: r.unparsed.length }
   }
-  const nums = ['4', '312,000', '311,394', '78,000', '45', '561', '0', '6', '9,000,000']
+  // 거래수량, 거래대금, 정산금액, 단가, 수수료, 거래세, 제세금, 변제/연체합, 잔고, 잔액
+  const nums = ['4', '312,000', '311,394', '78,000', '45', '500', '61', '0', '6', '9,000,000']
   for (const krw of [nums, ['1.00', ...nums]]) {
     const { t, unparsed } = read(krw)
     assert.equal(unparsed, 0)
@@ -159,4 +163,32 @@ test('원화 표의 주식 매매는 검산을 통과한 것만 읽고, 맞지 �
   }
   assert.deepEqual(read(nums.with(2, '300,000')), { t: undefined, unparsed: 1 }) // 정산금액이 맞지 않는다
   assert.deepEqual(read(nums.slice(1)), { t: undefined, unparsed: 1 }) // 열이 모자란다
+})
+
+test('원화 표의 마지막 거래에 같은 쪽 달러 표의 머리글이 섞이지 않는다', () => {
+  const cell = (x: number, y: number, text: string): Line => ({ x, y, w: 30, h: 9, text })
+  const won = row('2025.03.01', '구매', '가상국내전자(A000001)', ['2', '20,000', '20,010', '10,000', '10', '0', '0', '0', '2', '500'])
+  const head = [cell(57, 470, '달러 거래내역'), cell(57, 500, '거래일자'), cell(108, 500, '거래구분'), cell(173, 500, '종목명(종목코드)'), cell(313, 500, '환율')]
+  const { trades, unparsed } = parseToss([[...won, ...head]], FILE)
+  assert.deepEqual(unparsed, [])
+  assert.deepEqual(trades.map((t) => [t.side, t.name, t.ticker, t.qty, t.tax]), [['BUY', '가상국내전자', '000001', 2, 0]])
+})
+
+test('배당세출금: 날짜와 종목이 같은 달러 배당의 세금으로 넣고, 짝이 하나가 아니면 unparsed로 알린다', () => {
+  const tax = (date = '2025.03.01', name = '가상전자(US00000B2022)') =>
+    row(date, '배당세출금', name, ['0', '2,156', '2,156', '0', '0', '0', '2,156', '0', '0', '100'])
+  const div = (withheld = '0.00') =>
+    row('2025.03.01', '외화증권배당금입금', '가상전자(US00000B2022)', ['1,400.00', '0', '14,000', '14,000', '0', '0', '0', '0', '0', '140,000'],
+      ['10.00', '10.00', '0.00', '0.00', withheld, '0.00', '100.00'])
+  const read = (...rows: Line[][]) => {
+    const r = parseToss([rows.flat()], FILE)
+    for (const t of r.trades) assert.equal(verify(t).status, 'PASS')
+    return [r.trades.map((t) => [t.grossAmount, t.tax, t.netAmount]), r.unparsed.length]
+  }
+  assert.deepEqual(read(tax(), div()), [[[10, 1.54, 8.46]], 0]) // 2,156원 ÷ 1,400원
+  assert.deepEqual(read(tax('2025.03.02'), div()), [[[10, 0, 10]], 1]) // 날짜가 다르다
+  assert.deepEqual(read(tax(undefined, '가상모터스(US00000C3033)'), div()), [[[10, 0, 10]], 1]) // 종목이 다르다
+  assert.deepEqual(read(tax(), div(), div()), [[[10, 0, 10], [10, 0, 10]], 1]) // 배당이 둘이라 고를 수 없다
+  assert.deepEqual(read(tax(), div('1.50')), [[[11.5, 1.5, 10]], 1]) // 이미 세금을 뗐다
+  assert.deepEqual(read(tax(), tax(), div()), [[[10, 1.54, 8.46]], 1]) // 세금 행이 남는다
 })
