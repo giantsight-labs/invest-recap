@@ -6,7 +6,7 @@ export const normalize = (name: string) => name.normalize('NFKC').replace(/[\s()
 
 // 종목 기준표: ISIN 또는 정규화한 종목명 → 티커 (src/tickers.ts). 미국 상장 종목만 있다.
 export type Tickers = Record<string, string>
-// 사용자가 직접 이은 종목: 종목 키 → 같은 종목의 키. 기기에 저장하지 않고 화면이 열려 있는 동안만 둔다.
+// 사용자가 직접 이은 종목: 종목 키 → 같은 종목의 키. 사용자가 결산을 저장할 때만 기기에 함께 저장한다 (src/save.ts).
 export type Links = Record<string, string>
 export type Known = { tickers?: Tickers; links?: Links }
 const NONE: Record<string, string> = {}

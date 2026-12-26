@@ -42,7 +42,8 @@ function Marks({ h }: { h: Holding }) {
 
 // 다른 증권사의 종목과 같은지 확인하지 못해 따로 센 종목을 알리고, 사용자가 같은 종목을 골라 잇게 한다.
 // 고르면 바로 합쳐서 다시 계산한다. 이은 종목은 아래에 남아 되돌릴 수 있다.
-function Same({ totals, onLink, onUnlink }: { totals: T; onLink: (from: string, to: string) => void; onUnlink: (from: string) => void }) {
+type Edit = { onLink: (from: string, to: string) => void; onUnlink: (from: string) => void }
+function Same({ totals, onLink, onUnlink }: { totals: T } & Edit) {
   const open = loose(totals)
   const linked = totals.stocks.flatMap((s) => s.linked.map((l) => ({ ...l, to: s.name })))
   if (!open.length && !linked.length) return null
@@ -96,12 +97,13 @@ function Same({ totals, onLink, onUnlink }: { totals: T; onLink: (from: string, 
           </ul>
         </>
       )}
-      <p className="muted">고른 내용은 저장하지 않아서 새로고침하면 사라져요.</p>
+      <p className="muted">결산을 이 기기에 저장하면 고른 내용도 함께 저장돼요. 저장하지 않으면 새로고침할 때 사라져요.</p>
     </details>
   )
 }
 
-export default function Totals({ totals, onLink, onUnlink }: { totals: T; onLink: (from: string, to: string) => void; onUnlink: (from: string) => void }) {
+// edit가 없으면(저장한 결산) 보기만 하고 종목을 잇지 않는다
+export default function Totals({ totals, edit }: { totals: T; edit?: Edit }) {
   const [open, setOpen] = useState<Set<string>>(new Set())
   const toggle = (k: string) =>
     setOpen((prev) => {
@@ -117,7 +119,7 @@ export default function Totals({ totals, onLink, onUnlink }: { totals: T; onLink
       <h2>
         통합 합계
       </h2>
-      <Same totals={totals} onLink={onLink} onUnlink={onUnlink} />
+      {edit && <Same totals={totals} {...edit} />}
       <details>
         <summary>종목 {totals.stocks.length}개의 수량 · 평균 단가 · 손익 보기</summary>
         <p className="muted">

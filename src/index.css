@@ -1547,7 +1547,7 @@ button.password-open {
 }
 
 /* Pico가 창 안의 둘째 버튼에 주는 왼쪽 여백을 없앤다 */
-.method.bug > article footer button {
+.method:is(.bug, .save-dialog) > article footer button {
   width: 100%;
   margin: 0;
 }
@@ -1566,4 +1566,48 @@ button.password-open {
   margin: 1rem 0 0;
   color: inherit;
   font-size: inherit;
+}
+
+/* 이 기기에 저장: 저장 버튼, 저장 창의 항목, 저장한 결산을 다시 여는 상자 */
+.save > p {
+  margin: 0 0 0.5rem;
+  font-size: 0.9375rem;
+}
+.save > p:empty {
+  display: none;
+}
+.save > button {
+  width: auto;
+  margin: 0;
+}
+.save-items dt {
+  margin-top: 0.75rem;
+  font-weight: 600;
+}
+.save-items dd {
+  margin: 0;
+  color: var(--pico-muted-color);
+}
+/* 첫 화면(landing.css)이 단락의 여백을 걷어 내므로 그보다 먼저인 선택자로 적는다 */
+section.resume.resume.resume {
+  width: 100%;
+  max-width: 32rem;
+  margin: 0;
+  padding: 1rem 1.25rem;
+  border-radius: 1rem;
+  background: var(--fill);
+}
+section.resume.resume > p {
+  margin: 0 0 0.75rem;
+  font-weight: 600;
+}
+.resume > div {
+  display: flex;
+  gap: 0.5rem;
+}
+.resume :is(a, button) {
+  width: auto;
+  margin: 0;
+  padding: 0.5rem 1.25rem;
+  border-radius: 99rem;
 }
