@@ -146,9 +146,17 @@ test('이자·이체 같은 현금 이동은 원화 표에서도 달러 표에�
   assert.deepEqual(parseToss([[...pages[0], ...cash], pages[1]], FILE), { trades: expected, unparsed: [] })
 })
 
-test('원화 표의 주식 매매는 아직 읽지 않고 unparsed로 알린다', () => {
-  const krw = row('2025.03.01', '구매', '가상국내전자', ['1', '1,000', '1,000', '1,000', '0', '0', '0', '0', '1', '9,000'])
-  const { trades, unparsed } = parseToss([[...pages[0], ...krw], pages[1]], FILE)
-  assert.deepEqual(trades, expected)
-  assert.equal(unparsed.length, 1)
+test('원화 표의 주식 매매는 검산을 통과한 것만 읽고, 맞지 않으면 unparsed로 알린다', () => {
+  const read = (krw: string[], name = '가상국내전자(A000001)') => {
+    const r = parseToss([[...row('2025.03.01', '판매', name, krw), { x: 420, y: 560, w: 20, h: 9, text: '1 / 8' }], ...pages], FILE)
+    return { t: r.trades.find((t) => t.currency === 'KRW'), unparsed: r.unparsed.length }
+  }
+  const nums = ['4', '312,000', '311,394', '78,000', '45', '561', '0', '6', '9,000,000']
+  for (const krw of [nums, ['1.00', ...nums]]) {
+    const { t, unparsed } = read(krw)
+    assert.equal(unparsed, 0)
+    assert.deepEqual([t?.side, t?.ticker, t?.name, t?.qty, t?.price, t?.fee, t?.tax, t?.netAmount, t?.balanceQty], ['SELL', '000001', '가상국내전자', 4, 78000, 45, 561, 311394, 6])
+  }
+  assert.deepEqual(read(nums.with(2, '300,000')), { t: undefined, unparsed: 1 }) // 정산금액이 맞지 않는다
+  assert.deepEqual(read(nums.slice(1)), { t: undefined, unparsed: 1 }) // 열이 모자란다
 })
