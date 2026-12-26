@@ -20,7 +20,7 @@ function Cell({ row }: { row: Row }) {
   )
 }
 
-export default function Funnel({ steps, year, switcher }: { steps: Step[]; year: number; switcher: ReactNode }) {
+export default function Funnel({ steps, year, switcher, back }: { steps: Step[]; year: number; switcher: ReactNode; back: string }) {
   const [at, setAt] = useState(0)
   const s = steps[at]
   const last = at === steps.length - 1
@@ -34,7 +34,7 @@ export default function Funnel({ steps, year, switcher }: { steps: Step[]; year:
   return (
     <main className="container night funnel">
       <nav>
-        <a href="#">← 파일 넣기</a>
+        <a href="#">{back}</a>
         <span className="muted">
           {at + 1} / {steps.length}
         </span>

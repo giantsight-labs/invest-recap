@@ -15,7 +15,9 @@ import Report from './Report.tsx'
 import Result, { type Item, NO_READER } from './Result.tsx'
 import { buildReport, MARKET, overlap, splitMarkets, YEAR } from './report.ts'
 import { type Net, Offline } from './Safe.tsx'
-import type { Currency } from './schema.ts'
+import Save, { Resume } from './Save.tsx'
+import { clearSaved, getSaved, onSaved, save, useLeaveWarning } from './storage.ts'
+import type { Currency, Trade } from './schema.ts'
 import type { Links, Tickers } from './stock.ts'
 import { Highlight, Metal } from './Cards.tsx'
 import { Logos } from './Logo.tsx'
@@ -76,16 +78,21 @@ export default function App() {
   const [picked, setPicked] = useState<Currency>()
   const online = useSyncExternalStore(onNet, () => navigator.onLine, () => true)
   const [prep, setPrep] = useState<Net['prep']>('idle')
+  const saved = useSyncExternalStore(onSaved, getSaved, () => null) // 이 기기에 저장한 결산
+  const [resumed, setResumed] = useState(false) // ‘이어 보기’를 눌렀다
+  const [kept, setKept] = useState<{ at: string; files: Trade[][]; links: Links }>() // 이 화면에서 마지막으로 저장한 것
   // 파일을 넣기 전에는 소개 페이지고, 거기서 시작하기를 누르면 파일 넣는 화면(#start)이다
   const empty = items.length === 0
   const landing = empty && page !== '#start'
+  // 저장한 결산을 보는 중. 보기만 한다: 계좌를 지우고 저장해서 파일을 더하면 겹친 거래를 가려낼 수 없다
+  const past = empty && resumed && saved && saved !== 'broken' && (page === '#story' || page === '#report') ? saved : null
   const loading = batch !== null
   const opened = useRef(false)
   // 종목 기준표(1MB). 첫 파일이 들어오거나 미리 받을 때 받고, 받을 때까지 결산을 만들지 않는다.
   // 못 받으면 빈 표로 결산을 만든다. 이때는 이름이 같은 종목만 합친다.
   const [tickers, setTickers] = useState<Tickers>()
   const asked = useRef<Promise<boolean> | null>(null)
-  // 사용자가 직접 이은 종목. 다른 것처럼 저장하지 않아 새로고침하거나 모두 지우면 사라진다.
+  // 사용자가 직접 이은 종목. 결산을 저장할 때 함께 저장한다.
   const [links, setLinks] = useState<Links>({})
   const loadTickers = useCallback(
     () =>
@@ -103,8 +110,8 @@ export default function App() {
     [],
   )
   useEffect(() => {
-    if (!empty) void loadTickers()
-  }, [empty, loadTickers])
+    if (!empty || past) void loadTickers()
+  }, [empty, past, loadTickers])
   useEffect(() => {
     // 첫 화면은 이 코드보다 먼저 보인다. 그사이 내려 읽던 자리를 옮기지 않는다
     const first = !opened.current
@@ -185,6 +192,7 @@ export default function App() {
 
   async function add(files: File[]) {
     setTried(false)
+    if (files.length) setResumed(false)
     const added = await Promise.all(
       files.map(async (f): Promise<Item> => {
         const id = nextId.current++
@@ -251,6 +259,8 @@ export default function App() {
     setAlerts([])
     setPicked(undefined)
     setLinks({})
+    setResumed(false)
+    clearSaved()
     location.hash = ''
     setPrep('idle') // 읽는 프로그램도 함께 내려가 다시 받아야 한다
   }
@@ -259,12 +269,12 @@ export default function App() {
   const locked = lockedFiles.length > 0
   const failures = useMemo(() => items.filter((it) => alerts.includes(it.id)), [items, alerts])
   // 파기(setItems([]))하면 보고서도 함께 사라진다.
-  const files = useMemo(() => items.flatMap((it) => (it.parsed ? [it.parsed.trades] : [])), [items])
+  const files = useMemo(() => past?.files ?? items.flatMap((it) => (it.parsed ? [it.parsed.trades] : [])), [past, items])
   const trades = useMemo(() => files.flat(), [files])
   // 해외와 국내를 모두 거래했으면 고른 쪽만 결산한다. 고른 쪽이 없어지면(파일 빼기) 남은 쪽을 보여 준다.
   const markets = useMemo(() => splitMarkets(files, YEAR), [files])
   const market = markets.find((m) => m.currency === picked) ?? markets[0]
-  const known = useMemo(() => tickers && { tickers, links }, [tickers, links])
+  const known = useMemo(() => tickers && { tickers, links: past?.links ?? links }, [tickers, past, links])
   const report = useMemo(() => (market && known ? buildReport(market.files, { year: YEAR, ...known }) : null), [market, known])
   const totals = useMemo(() => buildTotals(market && known ? market.files : [], `${YEAR}-01-01`, `${YEAR}-12-31`, known), [market, known])
   const link = useCallback((from: string, to: string) => setLinks((prev) => ({ ...prev, [from]: to })), [])
@@ -275,13 +285,26 @@ export default function App() {
   const pending = items.some((it) => !it.result) || (!empty && !tickers)
   // 거래처럼 여러 파일에 겹친 것은 한 번만 센다. 쪽 번호는 파일마다 달라서 원문 줄만 비교한다.
   const unparsed = useMemo(
-    () => overlap(items.flatMap((it) => (it.parsed ? [it.parsed.unparsed] : [])), (u) => u.lines.join('\n')).kept.length,
-    [items],
+    () => past?.unparsed ?? overlap(items.flatMap((it) => (it.parsed ? [it.parsed.unparsed] : [])), (u) => u.lines.join('\n')).kept.length,
+    [past, items],
   )
+
+  // 저장한 뒤 파일을 더 넣거나 빼거나 종목을 이었으면 다시 저장하지 않은 것으로 본다
+  const done =
+    !!saved && saved !== 'broken' && saved.at === kept?.at && kept.links === links && kept.files.length === files.length && kept.files.every((f, i) => f === files[i])
+  useLeaveWarning(ready && !past && !done)
+  function keep() {
+    const at = save(files, links, unparsed)
+    if (at) setKept({ at, files, links })
+    return at !== null
+  }
+  const saver = ready && !past && !pending && <Save done={done} saved={saved} onSave={keep} />
+  const resume = <Resume saved={saved} onOpen={() => setResumed(true)} />
 
   // 어느 단계까지 갔는지만 센다. 무엇을 보내는지는 track.ts에 있다
   const failed = items.some((it) => it.result && it.result.kind !== 'need-password' && !it.parsed)
   useEffect(() => {
+    if (past) return // 저장한 결산을 다시 보는 것은 세지 않는다
     if (landing) track('snowball_landing_viewed')
     else if (empty) track('snowball_upload_viewed')
     else track('snowball_statement_added')
@@ -292,7 +315,7 @@ export default function App() {
     if (loading) return
     if (page === '#story') track('snowball_story_viewed')
     if (page === '#report') track('snowball_report_viewed')
-  }, [landing, empty, locked, failed, ready, pending, loading, page])
+  }, [past, landing, empty, locked, failed, ready, pending, loading, page])
 
   const picker = (
     <input
@@ -331,11 +354,12 @@ export default function App() {
   const sheet = report && (
     <Logos key={market.currency} trades={trades}>
       <Highlight report={report} />
+      {saver}
       <Recap steps={funnel!} />
       <h2 className="sheet-title">세부 분석</h2>
       {jump}
       <Report report={report} unparsed={unparsed} />
-      {totals.stocks.length > 0 && <Totals totals={totals} onLink={link} onUnlink={unlink} />}
+      {totals.stocks.length > 0 && <Totals totals={totals} edit={past ? undefined : { onLink: link, onUnlink: unlink }} />}
       <Notice items={items} />
     </Logos>
   )
@@ -358,22 +382,31 @@ export default function App() {
   if (page === '#story' && funnel)
     return (
       <Logos trades={trades}>
-        <Funnel key={market.currency} steps={funnel} year={YEAR} switcher={switcher} />
+        <Funnel key={market.currency} steps={funnel} year={YEAR} switcher={switcher} back={past ? '← 처음으로' : '← 파일 넣기'} />
       </Logos>
+    )
+
+  // 저장한 결산은 종목 기준표를 받을 때까지 잠깐 기다린다
+  if (past && !tickers)
+    return (
+      <main className="container night">
+        <p role="status">저장한 결산을 열고 있어요.</p>
+      </main>
     )
 
   if (page === '#report' || page === '#story')
     return (
       <main className="container night">
         <nav>
-          <a href="#">← 파일 넣기</a>
+          <a href="#">{past ? '← 처음으로' : '← 파일 넣기'}</a>
           {ready && <a href="#story" className="foil-button">하나씩 다시 보기</a>}
           <Method />
         </nav>
         {!ready && (
           <article>
             <h2>아직 볼 보고서가 없어요</h2>
-            <p>{YEAR}년 거래가 담긴 거래내역서를 먼저 넣어 주세요. 파일을 어디에도 저장하지 않아서 새로고침하면 다시 넣어야 해요.</p>
+            <p>{YEAR}년 거래가 담긴 거래내역서를 먼저 넣어 주세요. 직접 저장하지 않은 결산은 새로고침하면 사라져요.</p>
+            {resume}
             <a href="#start" role="button">
               파일 넣으러 가기
             </a>
@@ -387,7 +420,7 @@ export default function App() {
   // 지금까지 읽은 증권사
   const read = [...new Set(trades.map((t) => t.broker))]
 
-  if (landing) return <Landing dragging={dragging} net={net} />
+  if (landing) return <Landing dragging={dragging} net={net} resume={resume} />
 
   return (
     <main className="container night">
@@ -423,8 +456,10 @@ export default function App() {
             <a href="#story" role="button" className="foil-button cta">
               결과 보고서 보기
             </a>
+            {saver}
           </>
         )}
+        {empty && resume}
         {locked && <Password files={lockedFiles} wrong={tried} onSubmit={retry} />}
 
         <label className="drop" data-dragging={dragging || undefined} data-more={!empty || undefined}>
