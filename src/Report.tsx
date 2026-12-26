@@ -388,7 +388,7 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
               접기
             </button>
           )}
-          <p className="muted">번 돈이 큰 순서예요. 종목을 누르면 매도 내역이 펼쳐져요.</p>
+          <p className="muted">종목을 누르면 매도 내역이 보여요.</p>
         </section>
       )}
 
@@ -464,10 +464,6 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
             )}
           </div>
         ))}
-        <p className="muted">
-          오르고 내린 것은 시세가 아니라 그 종목을 그때까지 산 평균 단가와 견줬어요. 같은 날 나눠 산 것도 하나씩 셌어요. 보유 기간은
-          {` ${label}`}에 판 주식 중 산 날을 아는 것만 봤어요.
-        </p>
       </section>
 
       {/* 한 해를 어떻게 보냈나 */}
@@ -476,7 +472,7 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
           <h3>
             {label}의 리듬
           </h3>
-          <p className="muted">모두 {x.tradingDays}일 거래했어요. 막대는 달마다 사고판 횟수, 진한 칸은 판 횟수예요.</p>
+          <p className="muted">{x.tradingDays}일 거래 · 진한 칸은 판 횟수</p>
           <ol className="months" style={{ gridTemplateColumns: `repeat(${x.byMonth.length}, minmax(1.25rem, 1fr))` }}>
             {x.byMonth.map((b) => (
               <li key={b.month} title={`${b.month} · 산 ${b.buys}번 · 판 ${b.sells}번`} data-busy={b.month === x.busiest?.month || undefined}>
@@ -516,7 +512,6 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
               ))}
             </tbody>
           </table>
-          <p className="muted">종목 이름으로 ETF와 레버리지 상품을 가려냈어요. 이름에 표시가 없는 상품은 빠져 있을 수 있어요.</p>
         </section>
       )}
 

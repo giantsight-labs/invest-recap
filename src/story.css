@@ -73,7 +73,6 @@
 .share button {
   flex: 1;
   margin: 0;
-  border-radius: 99rem;
 }
 @media (max-width: 34rem) {
   .core-body {
@@ -175,9 +174,30 @@
   letter-spacing: -0.04em;
 }
 
-/* 2. 세부 분석 제목 */
-.sheet-title {
-  margin: 1.5rem 0 0.75rem;
+/* 2. 세부 분석: 표와 차트가 많아 접어 둔다 */
+.deep {
+  margin: 0 0 1.5rem;
+}
+.deep > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  border-radius: 1.25rem;
+  background: var(--s-card);
+  color: var(--s-fg);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.deep > summary::after {
+  margin-left: auto;
+}
+.deep > summary small {
+  color: var(--s-muted);
+  font-weight: 500;
+}
+.deep[open] > summary {
+  margin-bottom: 0.75rem;
 }
 
 @media (prefers-reduced-motion: reduce) {

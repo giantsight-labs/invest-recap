@@ -1,4 +1,4 @@
-// "계산 방식" 화면. 글은 docs/계산-방식.md 하나만 고치면 된다.
+// "계산 기준" 화면. 글은 docs/계산-방식.md 하나만 고치면 된다.
 import { useRef } from 'react'
 import doc from '../docs/계산-방식.md?raw'
 import { parseMd } from './md.ts'
@@ -9,7 +9,7 @@ const [title, ...blocks] = parseMd(doc)
 const inline = (text: string) => text.split(/\*\*(.+?)\*\*/).map((s, i) => (i % 2 ? <strong key={i}>{s}</strong> : s))
 
 // at: 창이 열릴 때 보여 줄 절의 제목
-export default function Method({ label = '계산 방식', at }: { label?: string; at?: string }) {
+export default function Method({ label = '계산 기준 보기', at }: { label?: string; at?: string }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const open = () => {
     dialog.current?.showModal()

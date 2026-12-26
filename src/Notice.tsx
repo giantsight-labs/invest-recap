@@ -25,7 +25,7 @@ export default function Notice({ items = [] }: { items?: Item[] }) {
         ))}
       </ul>
       <div className="notice-actions">
-        <Method label="계산 방식 보기" />
+        <Method />
         <Bug items={items} />
       </div>
       <Source />

@@ -121,6 +121,57 @@ button,
   font-weight: 600;
 }
 
+/* 화면에서 가장 중요한 버튼과 그 짝. 어느 화면에서든 같은 알약 모양과 크기다. 색은 .foil-button이나 .secondary가 정한다 */
+.cta {
+  position: relative;
+  overflow: hidden; /* 물결이 버튼 밖으로 나가지 않게 */
+  padding: 1rem 1.5rem;
+  border: 0;
+  border-radius: 99rem;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+/* 누른 자리에서 퍼지는 물결 (press.ts) */
+.ripple {
+  position: absolute;
+  width: calc(2 * var(--r));
+  height: calc(2 * var(--r));
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0;
+  pointer-events: none;
+  translate: -50% -50%;
+  animation: ripple 0.6s ease-out;
+}
+@keyframes ripple {
+  from {
+    opacity: 0.28;
+    scale: 0;
+  }
+}
+/* 누르는 동안: 살짝 작아진다. 움직임을 줄이는 설정이면 색만 어두워진다 */
+@media (prefers-reduced-motion: no-preference) {
+  :is(button, [role='button'], .cta):not(.type-card) {
+    transition:
+      background-color 0.2s,
+      color 0.2s,
+      filter 0.2s,
+      scale 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  :is(button, [role='button'], .cta):not(.type-card, :disabled):active {
+    scale: 0.97;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(button, [role='button'], .cta):not(:disabled):active {
+    filter: brightness(0.85);
+  }
+}
+
 /* 보조 버튼: 테두리 없이 회색으로 채운다 */
 button.secondary {
   border-color: transparent;
@@ -204,9 +255,13 @@ button.secondary:hover {
 .put > * {
   margin: 0;
 }
-.put > button {
+/* 모두 지우기: 되돌릴 수 없고 자주 쓰지 않아 글자만 둔다 */
+.put > button.secondary {
   justify-self: start;
   width: auto;
+  padding: 0.5rem 0;
+  background: none;
+  color: var(--pico-muted-color);
 }
 /* 넣은 증권사: 이름만 나란히 */
 .put .read {
@@ -219,13 +274,6 @@ button.secondary:hover {
 .put .read li {
   margin: 0;
   list-style: none;
-}
-/* 이 화면에서 가장 먼저 누를 버튼 */
-.put .cta {
-  padding-block: 1rem;
-  font-size: 1.125rem;
-  font-weight: 700;
-  text-align: center;
 }
 /* 증권사 바로가기 */
 .shortcuts p {
@@ -1183,7 +1231,7 @@ nav .method li {
 
 /* 비밀번호 입력 창 (Password.tsx) */
 button.password-open {
-  margin: 1rem 0 0;
+  margin: 0;
 }
 
 .password > article {

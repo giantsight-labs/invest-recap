@@ -58,10 +58,10 @@ export default function Save({ done, saved, onSave }: { done: boolean; saved: Sa
           </p>
           {failed && <p role="alert">저장하지 못했어요. 시크릿 모드이거나 저장 공간이 부족할 수 있어요.</p>}
           <footer className="bug-buttons">
-            <button type="button" onClick={() => (onSave() ? close() : setFailed(true))}>
+            <button type="button" className="cta" onClick={() => (onSave() ? close() : setFailed(true))}>
               저장하기
             </button>
-            <button type="button" className="secondary" onClick={close}>
+            <button type="button" className="secondary cta" onClick={close}>
               저장 안 함
             </button>
           </footer>

@@ -7,7 +7,7 @@ import { buildFunnel } from './funnel.ts'
 import Guide, { Shortcuts } from './Guide.tsx'
 import Landing from './Landing.tsx'
 import { seed } from './mock.ts'
-import Loading from './Loading.tsx'
+import Loading, { Reveal } from './Loading.tsx'
 import Method from './Method.tsx'
 import Password from './Password.tsx'
 import Notice from './Notice.tsx'
@@ -20,9 +20,10 @@ import { clearSaved, getSaved, onSaved, save, useLeaveWarning } from './storage.
 import type { Currency, Trade } from './schema.ts'
 import type { Links, Tickers } from './stock.ts'
 import { Highlight, Metal } from './Cards.tsx'
+import { still } from './metal.ts'
 import { Logos } from './Logo.tsx'
 import Totals from './Totals.tsx'
-import { buildTotals } from './totals.ts'
+import { buildTotals, loose } from './totals.ts'
 import { track } from './track.ts'
 import './night.css'
 import type { WorkerRequest, WorkerResponse } from './worker.ts'
@@ -42,6 +43,8 @@ const onNet = (cb: () => void) => {
     removeEventListener('offline', cb)
   }
 }
+
+const PRESS = 250 // 누른 물결이 보인 뒤에 결과 화면으로 넘어간다(ms)
 
 // 긴 보고서에서 단락으로 바로 간다. 주소의 #은 페이지를 나누는 데 쓰고 있어 링크 대신 버튼이다.
 function Jump({ to }: { to: [id: string, label: string][] }) {
@@ -80,6 +83,7 @@ export default function App() {
   const [prep, setPrep] = useState<Net['prep']>('idle')
   const saved = useSyncExternalStore(onSaved, getSaved, () => null) // 이 기기에 저장한 결산
   const [resumed, setResumed] = useState(false) // ‘이어 보기’를 눌렀다
+  const [revealed, setRevealed] = useState(false) // 결과를 처음 여는 화면을 이미 봤다
   const [kept, setKept] = useState<{ at: string; files: Trade[][]; links: Links }>() // 이 화면에서 마지막으로 저장한 것
   // 파일을 넣기 전에는 소개 페이지고, 거기서 시작하기를 누르면 파일 넣는 화면(#start)이다
   const empty = items.length === 0
@@ -192,7 +196,10 @@ export default function App() {
 
   async function add(files: File[]) {
     setTried(false)
-    if (files.length) setResumed(false)
+    if (files.length) {
+      setResumed(false)
+      setRevealed(false) // 결과가 달라지니 다시 처음 여는 것이다
+    }
     const added = await Promise.all(
       files.map(async (f): Promise<Item> => {
         const id = nextId.current++
@@ -260,6 +267,7 @@ export default function App() {
     setPicked(undefined)
     setLinks({})
     setResumed(false)
+    setRevealed(false)
     clearSaved()
     location.hash = ''
     setPrep('idle') // 읽는 프로그램도 함께 내려가 다시 받아야 한다
@@ -277,6 +285,7 @@ export default function App() {
   const known = useMemo(() => tickers && { tickers, links: past?.links ?? links }, [tickers, past, links])
   const report = useMemo(() => (market && known ? buildReport(market.files, { year: YEAR, ...known }) : null), [market, known])
   const totals = useMemo(() => buildTotals(market && known ? market.files : [], `${YEAR}-01-01`, `${YEAR}-12-31`, known), [market, known])
+  const unsure = useMemo(() => loose(totals).length, [totals])
   const link = useCallback((from: string, to: string) => setLinks((prev) => ({ ...prev, [from]: to })), [])
   const unlink = useCallback((from: string) => setLinks((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => k !== from))), [])
   // 하나씩 넘겨 보는 결과 화면도 같은 2026년 보고서로 만든다.
@@ -350,16 +359,22 @@ export default function App() {
       ]}
     />
   )
-  // 결과 리포트: 핵심 카드 → 하나씩 본 결과 모음 → 세부 분석. 단락 버튼은 세부 분석 바로 위에 둔다
+  // 결과 리포트: 핵심 카드 → 하나씩 본 결과를 모은 카드 → 세부 분석(접어 둔다)
   const sheet = report && (
     <Logos key={market.currency} trades={trades}>
       <Highlight report={report} />
       {saver}
-      <Recap steps={funnel!} />
-      <h2 className="sheet-title">세부 분석</h2>
-      {jump}
-      <Report report={report} unparsed={unparsed} />
-      {totals.stocks.length > 0 && <Totals totals={totals} edit={past ? undefined : { onLink: link, onUnlink: unlink }} />}
+      <Recap steps={funnel!} label={`${YEAR}년 ${MARKET[market.currency]}`} />
+      <details className="deep">
+        <summary>
+          세부 분석
+          {/* 직접 확인할 종목이 있으면 접혀 있어도 알 수 있게 */}
+          {!past && unsure > 0 && <small>확인할 종목 {unsure}개</small>}
+        </summary>
+        {jump}
+        <Report report={report} unparsed={unparsed} />
+        {totals.stocks.length > 0 && <Totals totals={totals} edit={past ? undefined : { onLink: link, onUnlink: unlink }} />}
+      </details>
       <Notice items={items} />
     </Logos>
   )
@@ -377,6 +392,10 @@ export default function App() {
       <Loading pending={pending} ok={ready && !locked && read > 0} trades={read} onDone={finish} onPurge={purge} />
     )
   }
+
+  // 결과를 처음 열 때 한 번만 잠시 뜸을 들인다. 저장한 결산을 다시 볼 때는 바로 연다
+  if (page === '#story' && report && !past && !revealed)
+    return <Reveal buys={report.metrics.buys} sells={report.metrics.sells} onDone={() => setRevealed(true)} />
 
   // 결과는 하나씩 넘겨 보는 화면(#story)에서 시작해 결과 리포트(#report)로 끝난다
   if (page === '#story' && funnel)
@@ -399,7 +418,6 @@ export default function App() {
       <main className="container night">
         <nav>
           <a href="#">{past ? '← 처음으로' : '← 파일 넣기'}</a>
-          {ready && <a href="#story" className="foil-button">하나씩 다시 보기</a>}
           <Method />
         </nav>
         {!ready && (
@@ -407,7 +425,7 @@ export default function App() {
             <h2>아직 볼 보고서가 없어요</h2>
             <p>{YEAR}년 거래가 담긴 거래내역서를 먼저 넣어 주세요. 직접 저장하지 않은 결산은 새로고침하면 사라져요.</p>
             {resume}
-            <a href="#start" role="button">
+            <a href="#start" role="button" className="cta">
               파일 넣으러 가기
             </a>
           </article>
@@ -453,7 +471,16 @@ export default function App() {
                 ))}
               </ul>
             )}
-            <a href="#story" role="button" className="foil-button cta">
+            <a
+              href="#story"
+              role="button"
+              className="foil-button cta"
+              onClick={(e) => {
+                if (still() || e.metaKey || e.ctrlKey) return
+                e.preventDefault()
+                setTimeout(() => (location.hash = '#story'), PRESS)
+              }}
+            >
               결과 보고서 보기
             </a>
             {saver}
