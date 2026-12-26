@@ -69,10 +69,12 @@ function findHoldings(pages: Line[][]): Map<string, number> | undefined {
 
 // 잔고 현황에서 거꾸로 세어 매매마다 거래 후 잔고를 채운다. 그래야 조회 기간 전에 산 주식을 판 것을 알아본다.
 // 수량이 바뀐 행(moved) 앞은 알 수 없어 비워 둔다. 도중에 0보다 작아지면 잔고를 잘못 짝지은 것이라 그 종목은 채우지 않는다.
-function fillBalance(trades: Trade[], holdings: Map<string, number>) {
+// 검산에 실패해 뺀 매매가 있는 종목(skipped)은 거꾸로 센 값이 틀리므로 채우지 않는다.
+function fillBalance(trades: Trade[], holdings: Map<string, number>, skipped: Set<string>) {
   const groups = new Map<string, Trade[]>()
   for (const t of trades) groups.set(nameKey(t.name), [...(groups.get(nameKey(t.name)) ?? []), t])
   for (const [name, group] of groups) {
+    if (skipped.has(name)) continue
     let held = holdings.get(name) ?? 0 // 잔고 현황에 없으면 다 판 종목이다
     const after: [Trade, number][] = []
     for (const t of group.toReversed()) {
@@ -92,6 +94,7 @@ export function parseKiwoom(pages: Line[][], file: string): Parsed {
   const trades: Trade[] = []
   const unparsed: Unparsed[] = []
   const accountMasked = findAccount(pages)
+  const skipped = new Set<string>()
 
   pages.forEach((lines, p) => {
     const page = p + 1
@@ -132,8 +135,11 @@ export function parseKiwoom(pages: Line[][], file: string): Parsed {
           ...(moved ? { moved } : {}),
           source: { file, page, row },
         }
-        if (isEnglish(kind) && !sure(t)) unparsed.push({ page, lines: cur.raw })
-        else trades.push(t)
+        // 영문 서류와 원화 매매·배당은 실제 파일로 확인하지 못해, 검산을 통과할 때만 넣는다.
+        if ((isEnglish(kind) || (ccy === 'KRW' && side !== 'ETC')) && !sure(t)) {
+          unparsed.push({ page, lines: cur.raw })
+          skipped.add(nameKey(name))
+        } else trades.push(t)
       }
       cur = null
     }
@@ -161,7 +167,7 @@ export function parseKiwoom(pages: Line[][], file: string): Parsed {
   })
 
   const holdings = findHoldings(pages)
-  if (holdings) fillBalance(trades, holdings)
+  if (holdings) fillBalance(trades, holdings, skipped)
 
   return { trades, unparsed }
 }
