@@ -361,7 +361,7 @@ export default function App() {
         </nav>
       )}
       <header>
-        <Metal shape={ready && !locked ? 'star' : 'orb'} />
+        <Metal shape={ready && !locked ? 'gold' : 'coin'} />
         <p className="name">스노우볼</p>
         <hgroup>
           <h1>{locked ? '잠긴 파일이 있어요' : ready ? `${YEAR}년 결산이 준비됐어요` : empty ? '거래내역서를 넣어 주세요' : '거래내역서를 더 넣어 주세요'}</h1>

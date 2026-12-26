@@ -8,10 +8,10 @@ import './story.css'
 
 const MORPH = 900 // 다음 모양으로 녹아 가는 시간(ms)
 
-// 액체 금속 덩어리. 바탕색은 감싼 요소의 color에서 읽는다 (story.css .metal).
+// 액체 금속으로 빚은 돈 그림. 바탕색은 감싼 요소의 color에서 읽는다 (story.css .metal).
 export function Metal({ shape }: { shape?: Shape }) {
   const host = useRef<HTMLDivElement>(null)
-  const morph = useRef({ from: shape ?? 'orb', to: shape ?? 'orb', at: -Infinity })
+  const morph = useRef({ from: shape ?? 'coin', to: shape ?? 'coin', at: -Infinity })
   const painter = useRef<ReturnType<typeof paint>>(undefined)
   const hidden = !shape
 

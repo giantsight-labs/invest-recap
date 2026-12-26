@@ -2,7 +2,7 @@
 export const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // SHAPES의 순서가 셰이더 shape()의 번호다.
-export const SHAPES = ['orb', 'rise', 'sink', 'star', 'hourglass', 'ring', 'band'] as const
+export const SHAPES = ['coin', 'rise', 'sink', 'gold', 'stack', 'pie', 'candles'] as const
 export type Shape = (typeof SHAPES)[number]
 
 const HEAD = `precision highp float;
@@ -15,41 +15,55 @@ export const METAL = `${HEAD}
 uniform float A,B,X; uniform vec3 C;
 const float IRIS=.5; // 무지갯빛 세기. 0 = 은색
 mat2 r(float a){ float c=cos(a),s=sin(a); return mat2(c,-s,s,c); }
-float sm(float a,float b,float k){ float h=clamp(.5+.5*(b-a)/k,0.,1.); return mix(b,a,h)-k*h*(1.-h); }
-float star(vec2 p,float R1,float f){
-  const vec2 k1=vec2(.809017,-.587785),k2=vec2(-.809017,-.587785);
-  p.x=abs(p.x); p-=2.*max(dot(k1,p),0.)*k1; p-=2.*max(dot(k2,p),0.)*k2; p.x=abs(p.x); p.y-=R1;
-  vec2 ba=f*vec2(.587785,.809017)-vec2(0.,1.); float h=clamp(dot(p,ba)/dot(ba,ba),0.,R1);
-  return length(p-ba*h)*sign(p.y*ba.x-p.x*ba.y);
+float box(vec3 p,vec3 b,float k){ vec3 q=abs(p)-b; return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-k; }
+float seg(vec2 p,vec2 a,vec2 b){ vec2 q=p-a,e=b-a; return length(q-e*clamp(dot(q,e)/dot(e,e),0.,1.)); }
+// 납작한 판: 평면 그림까지의 거리 d를 두께 h만큼 세운다
+float slab(float d,float z,float h,float k){ vec2 q=vec2(d,abs(z)-h); return length(max(q,0.))+min(max(q.x,q.y),0.)-k; }
+// 꺾이며 오르는 화살표
+float arrow(vec3 p){
+  p.xz*=r(.45*sin(T*.5));
+  vec2 q=p.xy; q.y+=.04*sin(T*.8+q.x*2.);
+  float d=min(min(seg(q,vec2(-1.,-.6),vec2(-.4,0.)),seg(q,vec2(-.4,0.),vec2(.05,-.35))),seg(q,vec2(.05,-.35),vec2(.9,.6)));
+  d=min(d,min(seg(q,vec2(.9,.6),vec2(.4,.6)),seg(q,vec2(.9,.6),vec2(.9,.1))));
+  return (length(vec2(d,p.z))-.15)*.9;
 }
-float drops(vec3 p){
-  float d=length(p-vec3(sin(T*.5)*.25,-.55+sin(T*.4)*.06,0.))-.62;
-  d=sm(d,length(p-vec3(.38+sin(T*.6)*.08,.22,.1*cos(T*.5)))-.42,.42);
-  d=sm(d,length(p-vec3(-.12+.1*cos(T*.45),.82+.07*sin(T*.7),0.))-.25,.36);
-  d=sm(d,length(p-vec3(.34,1.28+.1*sin(T*.8),0.))-.11,.16);
-  return d+.018*sin(5.*p.x+T)*sin(4.*p.y-T)*sin(4.*p.z);
+// 금괴 하나
+float bar(vec3 p){ return max(box(p,vec3(.46,.2,.78),0.),dot(vec2(abs(p.x),p.y),vec2(.94,.34))-.36)-.05; }
+// 동전 n개를 쌓은 더미
+float pile(vec3 p,float n){
+  float i=clamp(floor(p.y/.24+.5),0.,n-1.);
+  p.y-=i*.24; p.xz+=.04*vec2(sin(i*2.4),cos(i*1.7));
+  return slab(length(p.xz)-.5,p.y,.075,.035);
 }
 float shape(vec3 p,float k){
-  if(k<.5) return (length(p)-1.02+.07*sin(3.2*p.x+T*.7)*sin(3.*p.y-T*.5)*sin(2.6*p.z+T*.4)+.03*sin(6.*p.y+T))*.8;
-  if(k<1.5) return drops(p);
-  if(k<2.5) return drops(vec3(p.x,-p.y,p.z));
-  if(k<3.5){
-    p.xz*=r(.55*sin(T*.5)); p.xy*=r(.12*sin(T*.4)+.1);
-    float d=star(p.xy,1.1,.55)+.16; return (length(vec2(max(d,0.),p.z))+min(d,0.)*.35-.24)*.8;
+  if(k<.5){ // 원화 동전
+    p.yz*=r(.12); p.xz*=r(.7*sin(T*.5));
+    float l=length(p.xy); vec2 g=vec2(abs(p.x),p.y);
+    float w=min(min(seg(g,vec2(0.,.2),vec2(.22,-.4)),seg(g,vec2(.22,-.4),vec2(.46,.4))),length(vec2(max(g.x-.56,0.),abs(g.y-.06)-.11)))-.055;
+    float h=.08+.05*smoothstep(.76,.84,l)+.04*smoothstep(.03,-.03,w);
+    return slab(l-1.,p.z,h,.04)*.55;
   }
-  if(k<4.5){
-    p.xy*=r(.28+.08*sin(T*.4)); p.xz*=r(T*.35); p.yz*=r(.2);
-    float y=abs(p.y),d=(length(p.xz)-.1-.62*smoothstep(0.,.95,y))*.72;
-    d=sm(max(d,y-.98),length(vec2(length(p.xz)-.66,y-.98))-.1,.12);
-    return d+.012*sin(atan(p.z,p.x)*10.+p.y*9.);
+  if(k<1.5) return arrow(p);
+  if(k<2.5) return arrow(vec3(p.x,-p.y,p.z));
+  if(k<3.5){ // 금괴 세 개
+    p.yz*=r(-.4); p.xz*=r(.6+.3*sin(T*.4));
+    return min(bar(vec3(abs(p.x)-.52,p.y+.27,p.z)),bar(vec3(p.x,p.y-.27,p.z)))*.85;
   }
-  if(k<5.5){
-    p.xz*=r(.6*sin(T*.4)+.5); p.yz*=r(.35);
-    return (length(vec2(length(p.xy)-.8,p.z))-.29+.035*sin(atan(p.y,p.x)*3.+T)+.012*sin(7.*p.x+T))*.85;
+  if(k<4.5){ // 동전 더미 둘
+    p.yz*=r(-.4); p.xz*=r(T*.3);
+    return min(pile(p-vec3(-.45,-.72,.1),6.),pile(p-vec3(.62,-.72,-.1),3.))*.8;
   }
-  p.yz*=r(.7+.15*sin(T*.4)); p.xy*=r(T*.25);
-  vec2 q=vec2(length(p.xy)-.76,p.z)*r(atan(p.y,p.x)*.5+T*.3),b=abs(q)-vec2(.31,.02);
-  return (length(max(b,0.))+min(max(b.x,b.y),0.)-.07)*.6;
+  if(k<5.5){ // 한 조각이 빠져나온 원그래프
+    p.yz*=r(-.25); p.xz*=r(.4*sin(T*.4)); p.xy*=r(-.7);
+    vec2 q=vec2(abs(p.x),p.y),s=vec2(q.x,q.y-.22+.03*sin(T));
+    float d=min(max(abs(length(q)-.68)-.26,-dot(q,vec2(.8,-.6))),max(abs(length(s)-.68)-.26,dot(s,vec2(.8,-.6))));
+    return slab(d,p.z,.1,.06)*.85;
+  }
+  // 봉차트의 봉 세 개
+  p*=.8; p.xz*=r(.45*sin(T*.4)+.3);
+  float i=clamp(floor(p.x/.62+.5),-1.,1.),h=.4-.11*abs(i);
+  p.x-=i*.62; p.y-=.37*i+.05*sin(T*.9+i*2.);
+  return min(box(p,vec3(.15,h,.15),.05),box(vec3(p.x,p.y-.06*i,p.z),vec3(.02,h+.24,.02),.035))*1.06;
 }
 float map(vec3 p){ return X>=1.?shape(p,B):mix(shape(p,A),shape(p,B),X); }
 vec3 env(vec3 d){

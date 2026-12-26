@@ -8,7 +8,7 @@ import { type Net, Offline, Promises } from './Safe.tsx'
 import { Metal } from './Cards.tsx'
 import './landing.css'
 
-const SHAPES: Shape[] = ['rise', 'star', 'hourglass', 'ring', 'band']
+const SHAPES: Shape[] = ['rise', 'gold', 'stack', 'pie', 'candles']
 
 function Hero() {
   const [at, setAt] = useState(0)
