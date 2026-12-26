@@ -1180,15 +1180,44 @@ button.password-open {
 }
 
 .password-safe {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
   margin: 1rem 0 0;
   padding: 1rem;
   border-radius: 0.75rem;
   background: var(--fill);
 }
 
+/* 자물쇠 그림 자리. 상자 바탕에 녹아들게 바탕색을 맞추고 가장자리를 흐린다 */
+.password-lock {
+  position: relative;
+  isolation: isolate;
+  height: 6.5rem;
+}
+
+.password-lock .metal {
+  /* 그림은 높이의 절반이 지름이고 가운데보다 조금 위에 그려진다(metal.ts). 자리보다 크게 깔아 맞춘다 */
+  inset: -2.25rem -1.25rem auto;
+  height: 14rem;
+  background: none;
+  color: var(--fill);
+  mask-image: radial-gradient(circle 4rem at 50% 39.5%, #000 75%, transparent);
+}
+
 .password-safe h3 {
-  margin: 0 0 0.5rem;
-  font-size: 1rem;
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.35;
+}
+
+.password-safe ul {
+  grid-column: 1 / -1;
+}
+
+.password-safe li strong {
+  display: block;
 }
 
 .password-safe li {

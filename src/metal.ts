@@ -2,7 +2,7 @@
 export const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // SHAPES의 순서가 셰이더 shape()의 번호다.
-export const SHAPES = ['coin', 'rise', 'sink', 'gold', 'stack', 'pie', 'candles'] as const
+export const SHAPES = ['coin', 'rise', 'sink', 'gold', 'stack', 'pie', 'candles', 'lock'] as const
 export type Shape = (typeof SHAPES)[number]
 
 const HEAD = `precision highp float;
@@ -59,11 +59,20 @@ float shape(vec3 p,float k){
     float d=min(max(abs(length(q)-.68)-.26,-dot(q,vec2(.8,-.6))),max(abs(length(s)-.68)-.26,dot(s,vec2(.8,-.6))));
     return slab(d,p.z,.1,.06)*.85;
   }
-  // 봉차트의 봉 세 개
-  p*=.8; p.xz*=r(.45*sin(T*.4)+.3);
-  float i=clamp(floor(p.x/.62+.5),-1.,1.),h=.4-.11*abs(i);
-  p.x-=i*.62; p.y-=.37*i+.05*sin(T*.9+i*2.);
-  return min(box(p,vec3(.15,h,.15),.05),box(vec3(p.x,p.y-.06*i,p.z),vec3(.02,h+.24,.02),.035))*1.06;
+  if(k<6.5){ // 봉차트의 봉 세 개
+    p*=.8; p.xz*=r(.45*sin(T*.4)+.3);
+    float i=clamp(floor(p.x/.62+.5),-1.,1.),h=.4-.11*abs(i);
+    p.x-=i*.62; p.y-=.37*i+.05*sin(T*.9+i*2.);
+    return min(box(p,vec3(.15,h,.15),.05),box(vec3(p.x,p.y-.06*i,p.z),vec3(.02,h+.24,.02),.035))*1.06;
+  }
+  // 잠긴 자물쇠: 고리, 몸통, 앞뒤로 뚫린 열쇠 구멍
+  p.yz*=r(.1); p.xz*=r(.32*sin(T*.5));
+  vec2 q=vec2(p.x,max(p.y-.38,0.));
+  float ring=length(vec2(length(q)-.46,p.z))-.13;
+  if(p.y<0.) ring=max(ring,-p.y-.2);
+  float hole=min(length(p.xy-vec2(0.,-.3))-.17,seg(p.xy,vec2(0.,-.3),vec2(0.,-.62))-.085);
+  float body=max(box(p-vec3(0.,-.42,0.),vec3(.66,.48,.14),.1),-hole);
+  return min(ring,body)*.85;
 }
 float map(vec3 p){ return X>=1.?shape(p,B):mix(shape(p,A),shape(p,B),X); }
 vec3 env(vec3 d){
