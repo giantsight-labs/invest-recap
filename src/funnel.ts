@@ -1,7 +1,7 @@
 // 결과를 한 화면에 하나씩 보여 주고, 끝나면 결과 리포트에서 모두 모아 보여 준다. 순수 함수만 둔다.
 // 보여 줄 값이 없는 화면은 뺀다. 종목 별명(효자·눈물·최애)은 친근하게, 숫자 이름과 유형은 담백하게 쓴다.
-import { DASH, money } from './format.ts'
-import { type Report, RULES, typeName } from './report.ts'
+import { money } from './format.ts'
+import { type Proof, proofsOf, type Report, RULES, typeName } from './report.ts'
 
 // 화면의 금속 그림. metal.ts의 Shape 중 하나여야 한다 (Funnel.tsx가 Metal에 넘길 때 확인된다).
 // metal.ts는 브라우저 전용이라 테스트가 읽는 이 파일에서는 가져오지 않는다.
@@ -14,9 +14,10 @@ export type Step = {
   shape: Art
   rows: Row[] // 크게 보여 주는 값
   stats?: Row[][] // 그 아래 중간 크기 값. 묶음마다 한 줄
-  notes: string[] // 뜻을 풀어 쓴 문장
+  notes: string[] // 뜻을 풀어 쓴 짧은 문장
   basis?: string[] // "계산 기준 보기"에 적는 규칙
-  card?: [string, string][] // 유형 카드 뒷면
+  card?: Proof[] // 유형 카드 뒷면: 유형과 보조 성향의 근거만
+  proofs?: Proof[] // 카드 아래로 내리면서 보는 근거. 유형, 보조 성향, 나머지 순서
   summary: string // 결과 리포트의 한 줄
 }
 
@@ -35,14 +36,14 @@ export function buildFunnel(report: Report): Step[] {
       title: '올해의 투자 유형',
       shape: 'coin',
       rows: [{ label: subtype && `${subtype.label} 성향의`, value: typeName(type) }],
-      notes: [`${type.label} · ${type.basis}`, ...(subtype ? [`${subtype.label} · ${subtype.basis}`] : [])],
+      notes: [],
       basis: [
         '매매 빈도, 보유 기간, 손실 대응, 매수 방식, 집중도 다섯 가지를 봐요.',
-        '같은 날 같은 종목을 나눠 사거나 판 것은 한 번으로 묶어서 봐요.',
         '가장 뚜렷한 것이 유형이고, 그다음으로 뚜렷한 것이 보조 성향이에요.',
         '금융회사의 투자성향 진단이나 투자 권유가 아니에요.',
       ],
-      card: axes.map((a) => [a.axis, a.label ? `${a.label}${a.value ? ` · ${a.value}` : ''}` : '아직 몰라요']),
+      card: proofsOf([type, subtype]),
+      proofs: proofsOf([type, subtype, ...axes.filter((a) => a !== type && a !== subtype)]),
       summary: subtype ? `${subtype.label} 성향의 ${typeName(type)}` : typeName(type),
     })
 
@@ -109,7 +110,7 @@ export function buildFunnel(report: Report): Step[] {
         { label: '총 배당금', value: dividend, caption: x.dividends.length ? '세금을 떼고 받은 금액' : '올해 받은 배당금이 없어요' },
       ],
       stats: !x.feeRatio ? undefined : [[{ label: '거래 금액 중 수수료', value: `${(x.feeRatio * 100).toFixed(2)}%` }]],
-      notes: ['수수료는 총 실현 손익에 이미 반영했고, 배당금은 넣지 않았어요.'],
+      notes: ['총 실현 손익에 수수료는 반영했고, 배당금은 뺐어요.'],
       summary: `수수료 ${fee} · 배당금 ${dividend}`,
     })
   }
@@ -187,34 +188,24 @@ export function buildFunnel(report: Report): Step[] {
 
   // 9.
   if (x.wins + x.cuts + x.flats > 0) {
-    const rate = x.wins + x.cuts ? `${Math.round((x.wins / (x.wins + x.cuts)) * 100)}%` : DASH
     steps.push({
       id: 'exits',
       group: '성적',
       title: '익절과 손절',
       shape: 'pie',
-      rows: [{ label: '익절 비율', value: rate }],
-      stats: [
-        [
-          { label: '익절 횟수', value: `${x.wins}번` },
-          { label: '손절 횟수', value: `${x.cuts}번` },
-          { label: '본전 횟수', value: `${x.flats}번` },
-        ],
-        [
-          { label: '평균 익절 수익률', value: x.avgWinPct === undefined ? DASH : signed(x.avgWinPct), tone: 'up' },
-          { label: '평균 손절 손실률', value: x.avgCutPct === undefined ? DASH : signed(x.avgCutPct), tone: 'down' },
-        ],
+      rows: [
+        { label: '익절 횟수', value: `${x.wins}번`, tone: 'up' },
+        { label: '손절 횟수', value: `${x.cuts}번`, tone: 'down' },
       ],
+      stats: [[{ label: '본전 횟수', value: `${x.flats}번` }]],
       notes: [x.unpriced > 0 ? `얼마에 샀는지 모르는 매도 ${x.unpriced}번은 뺐어요.` : '판 주식을 수익과 손실로 나눠 봤어요.'],
       basis: [
         `익절: 수수료와 세금을 반영한 수익률이 +${RULES.flatPct}% 이상인 매도`,
         `손절: 수익률이 -${RULES.flatPct}% 이하인 매도`,
-        '본전: 그 사이. 익절 비율에서는 빼요.',
-        '익절 비율 = 익절 횟수 ÷ (익절 횟수 + 손절 횟수)',
-        '같은 날 같은 종목을 나눠 판 것은 한 번으로 세고, 수익률도 합쳐서 계산해요.',
-        '평균은 매도 금액이 클수록 더 반영해요.',
+        '본전: 그 사이.',
+        '같은 날 나눠 판 것도 하나씩 따로 세요.',
       ],
-      summary: `익절 비율 ${rate} · 익절 ${x.wins}번 · 손절 ${x.cuts}번 · 본전 ${x.flats}번`,
+      summary: `익절 ${x.wins}번 · 손절 ${x.cuts}번 · 본전 ${x.flats}번`,
     })
   }
 
@@ -237,7 +228,7 @@ export function buildFunnel(report: Report): Step[] {
       notes: [x.holdMean === undefined ? '아직 판 주식이 없어 들고 있는 기간만 보여 줘요.' : '판 주식을 사서 팔 때까지 들고 있던 기간이에요.'],
       basis: [
         '평균은 매도 금액이 클수록 더 반영해요.',
-        '거래내역서에 체결 시각이 없어 하루 단위로 세요. 산 날 팔면 당일이에요.',
+        '거래내역서에 날짜만 있고 체결 시각이 없어서, 시간이나 분 단위로는 알 수 없어요. 산 날 팔면 당일이에요.',
         '나눠 산 주식을 한 번에 팔면 산 날들을 수량으로 평균 내요.',
         '언제 샀는지 모르는 주식을 판 것은 뺐어요.',
       ],
@@ -259,14 +250,14 @@ export function buildFunnel(report: Report): Step[] {
       rows: adds.map(({ s, label, how }) => ({
         label,
         value: s.name,
-        caption: `평균 단가보다 ${Math.abs(s.gapPct).toFixed(1)}% ${how} ${s.count}번 더 샀어요 · ${money(s.amount, s.currency)}`,
+        caption: `${s.count}번 더 샀어요 · 평균보다 ${Math.abs(s.gapPct).toFixed(1)}% ${how}`,
       })),
       notes: ['들고 있는 주식을 더 살 때의 습관이에요.'],
       basis: [
         '불타기: 들고 있는 주식의 평균 매수 단가보다 비싸게 더 산 것',
         '물타기: 평균 매수 단가보다 싸게 더 산 것',
         '평균 매수 단가에는 수수료가 들어 있어요. 단가가 같으면 어느 쪽으로도 세지 않아요.',
-        '같은 날 여러 번 사면 첫 매수 한 번만 세요.',
+        '같은 날 나눠 산 것도 하나씩, 그 직전까지의 평균 단가와 견줘요.',
         '처음 사는 매수와 다 팔고 다시 사는 매수는 세지 않아요.',
         '횟수가 가장 많은 종목이고, 같으면 평균 단가와 더 벌어진 쪽이에요.',
       ],

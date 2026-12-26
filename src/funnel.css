@@ -66,7 +66,7 @@
 .funnel .caption {
   margin-top: 0.25rem;
   color: var(--s-muted);
-  font-size: 0.875rem;
+  font-size: 1.0625rem;
 }
 
 /* 크게 보여 주는 값. 짧은 숫자 둘이면 나란히 */
@@ -108,26 +108,72 @@
   border-top: 1px solid var(--pico-muted-border-color);
 }
 .stats dt {
-  font-size: 0.8125rem;
+  font-size: 0.9375rem;
 }
 .stats dd:not(.caption) {
-  font-size: 1.25rem;
+  font-size: 1.5rem;
   font-weight: 600;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 .stats .caption {
-  font-size: 0.8125rem;
+  font-size: 0.9375rem;
 }
 
-.funnel section > p {
+/* 유형의 근거: 한 덩어리가 화면 절반쯤을 차지해, 아래로 내리면 하나씩 떠오른다 */
+.funnel .proofs {
+  margin: 0;
+  padding: 0;
+}
+.proofs li {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 44dvh;
+  margin: 0;
+  border-top: 1px solid var(--pico-muted-border-color);
+  list-style: none;
+}
+.proofs span {
+  color: var(--s-muted);
+}
+.proofs strong {
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.proofs b {
+  margin-block: 0.5rem;
+  font-size: clamp(2.5rem, 13vw, 3.75rem);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.05em;
+}
+.proofs p {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.45;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .proofs li {
+      animation: rise linear backwards;
+      animation-timeline: view();
+      animation-range: entry 10% entry 90%;
+    }
+  }
+}
+
+.funnel section > .note {
   margin-bottom: 0.25rem;
+  font-size: 1.1875rem;
+  line-height: 1.5;
 }
 .funnel details {
   margin: 1rem 0 0;
   color: var(--s-muted);
-  font-size: 0.875rem;
+  font-size: 1rem;
 }
 .funnel details ul {
   margin: 0.5rem 0 0;

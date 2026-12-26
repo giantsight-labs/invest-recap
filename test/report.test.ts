@@ -117,14 +117,12 @@ test('8 두 계좌의 같은 종목', () => {
   assert.equal(m.open[0].buy.accountMasked, 'A')
 })
 
-test('9 매매 결정 묶음', () => {
+test('9 같은 날 나눠 산 것도 따로 센다', () => {
   const trades = [t('01-01', 'BUY', 1, 100), t('01-01', 'BUY', 1, 101), t('01-01', 'BUY', 1, 102)]
   const x = metrics(trades, match(trades))
-  // 화면의 횟수는 거래내역서 건수 그대로, 유형 판정은 묶은 횟수로 한다
   assert.deepEqual([x.buys, x.sells], [3, 0])
-  assert.deepEqual(x.decisions, { buys: 1, sells: 0 })
   assert.equal(x.byMonth[0].buys, 3)
-  assert.equal(x.perMonth, 1)
+  assert.equal(x.perMonth, 3)
   assert.equal(x.mostTraded[0].trades, 3)
 })
 
@@ -220,13 +218,13 @@ test('19 보유 기간별 성과', () => {
   const x = metrics(trades, match(trades))
   assert.deepEqual(x.holdBuckets, [2, 0, 1])
   assert.deepEqual(x.byHold, [
-    { winRate: 0.5, returnPct: -5 },
-    { winRate: undefined, returnPct: undefined },
-    { winRate: 1, returnPct: 50 },
+    { wins: 1, cuts: 1, returnPct: -5 },
+    { wins: 0, cuts: 0, returnPct: undefined },
+    { wins: 1, cuts: 0, returnPct: 50 },
   ])
 })
 
-test('20 오래 든 매수분은 손실 대응 근거에 적는다', () => {
+test('20 오래 든 매수분은 손실 대응에 덧붙인다', () => {
   const trades = [
     t('01-01', 'BUY', 1, 100, { ticker: 'A' }),
     t('01-03', 'SELL', 1, 110, { ticker: 'A' }),
@@ -235,7 +233,7 @@ test('20 오래 든 매수분은 손실 대응 근거에 적는다', () => {
   ]
   const r = buildReport([trades])!
   assert.equal(r.metrics.openMedian, (334 + 0) / 2)
-  assert.match(r.axes.find((a) => a.axis === '손실 대응')!.basis, /아직 안 판 주식은 보통 167일째/)
+  assert.match(r.axes.find((a) => a.axis === '손실 대응')!.aside!, /아직 안 판 주식은 보통 167일째/)
 })
 
 test('15 거래 없음', () => {
@@ -300,10 +298,10 @@ test('22 베팅 크기별 성과', () => {
   const x = metrics(trades, match(trades))
   assert.equal(x.bySize!.length, 2)
   assert.equal(x.bySize![0].closes, 2)
-  assert.equal(x.bySize![0].winRate, 0.5)
+  assert.deepEqual([x.bySize![0].wins, x.bySize![0].cuts], [1, 1])
   close(x.bySize![0].returnPct, ((60 - 100) / 1100) * 100)
   assert.equal(x.bySize![1].closes, 4)
-  assert.equal(x.bySize![1].winRate, 0.75)
+  assert.deepEqual([x.bySize![1].wins, x.bySize![1].cuts], [3, 1])
   close(x.bySize![1].returnPct, ((40 + 30 + 20 - 50) / 1000) * 100)
 
   const five = trades.slice(0, 10)
@@ -320,9 +318,9 @@ test('23 분기별 변화', () => {
   ]
   const x = metrics(trades, match(trades))
   assert.deepEqual(x.byQuarter, [
-    { quarter: '2025 Q1', trades: 3, holdMedian: 10, winRate: 1, returnPct: 10 },
-    { quarter: '2025 Q2', trades: 0, holdMedian: undefined, winRate: undefined, returnPct: undefined },
-    { quarter: '2025 Q3', trades: 2, holdMedian: 20, winRate: 0, returnPct: -20 },
+    { quarter: '2025 Q1', trades: 3, holdMedian: 10, wins: 1, cuts: 0, returnPct: 10 },
+    { quarter: '2025 Q2', trades: 0, holdMedian: undefined, wins: 0, cuts: 0, returnPct: undefined },
+    { quarter: '2025 Q3', trades: 2, holdMedian: 20, wins: 0, cuts: 1, returnPct: -20 },
   ])
   // 01-01 ~ 06-01은 6개월 미만이라 생략
   const short = [t('01-01', 'BUY', 1, 100), t('06-01', 'SELL', 1, 110)]
@@ -403,7 +401,7 @@ test('26 가장 자주 사고판 종목', () => {
 
 test('27 한 번 살 때 평균 금액', () => {
   const trades = [t('01-02', 'BUY', 1, 100), t('01-02', 'BUY', 1, 200), t('01-03', 'BUY', 1, 300)]
-  assert.equal(metrics(trades, match(trades)).avgBuy, 300)
+  assert.equal(metrics(trades, match(trades)).avgBuy, 200)
   const sells = [t('01-02', 'SELL', 1, 100)]
   assert.equal(metrics(sells, match(sells)).avgBuy, undefined)
 })
@@ -436,7 +434,7 @@ test('29 레버리지 상품 성과', () => {
   const x = metrics(trades, match(trades))
   assert.equal(x.byLeverage!.length, 2)
   assert.equal(x.byLeverage![0].closes, 2)
-  assert.equal(x.byLeverage![0].winRate, 0.5)
+  assert.deepEqual([x.byLeverage![0].wins, x.byLeverage![0].cuts], [1, 1])
   close(x.byLeverage![0].returnPct, 5)
   assert.equal(x.byLeverage![1].closes, 1)
   close(x.byLeverage![1].returnPct, 50)
@@ -560,20 +558,22 @@ test('37 거래가 적으면 이름이 없다', () => {
   const one = buildReport([[t('01-01', 'BUY', 1, 100)]])!
   assert.equal(one.type, undefined)
   assert.equal(typeName(one.type), '아직 몰라요')
-  const split = buildReport([
-    [...[1, 2, 3, 4, 5].map(() => t('01-01', 'BUY', 1, 100)), ...[1, 2, 3, 4, 5].map(() => t('01-09', 'SELL', 1, 110))],
-  ])!
+  const split = buildReport([[...[1, 2].map(() => t('01-01', 'BUY', 1, 100)), ...[1, 2].map(() => t('01-09', 'SELL', 1, 110))]])!
   assert.equal(split.type, undefined)
   assert.equal(typeName(split.type), '아직 몰라요')
-  assert.equal(axis(split, '매매 빈도').basis, '사고판 횟수 2번 (5번 이상 필요)')
+  assert.equal(axis(split, '매매 빈도').basis, '사고판 횟수 4번 (5번 이상 필요)')
   assert.equal(axis(split, '보유 기간').label, undefined)
 })
 
-test('38 하루에 나눠 더 산 것은 추가 매수 한 번', () => {
+test('38 하루에 나눠 더 산 것도 하나씩 직전 평균 단가와 견준다', () => {
   const trades = [t('01-01', 'BUY', 1, 100), ...[90, 91, 92, 93, 94].map((p) => t('01-10', 'BUY', 1, p))]
   const m = match(trades)
-  assert.equal(m.addDown + m.addUp, 1)
-  assert.equal(axis(buildReport([trades]), '매수 방식').label, undefined)
+  assert.deepEqual([m.addDown, m.addUp], [4, 1])
+  const add = axis(buildReport([trades]), '매수 방식')
+  assert.deepEqual([add.label, add.lead, add.basis], ['하락 매수', '5번 중 4번', '평균 단가보다 싸게 더 샀어요'])
+  // 같은 값에 나눠 산 것은 수수료 반올림만큼 달라도 불타기·물타기가 아니다
+  const same = match([t('01-01', 'BUY', 3, 300.3), t('01-01', 'BUY', 1, 100.11), t('01-01', 'BUY', 7, 700.67)])
+  assert.deepEqual([same.addDown, same.addUp], [0, 0])
 })
 
 test('39 보유 기간으로 정한 이름', () => {

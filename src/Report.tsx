@@ -10,6 +10,8 @@ const days = (n?: number) => (n === undefined ? DASH : `${Math.round(n)}일`)
 const ratio = (n?: number) => (n === undefined ? DASH : `${(n * 100).toFixed(1)}%`) // 0~1 비율
 const signed = (n?: number) => (n === undefined ? DASH : `${n > 0 ? '+' : ''}${n.toFixed(1)}%`)
 
+const exits = (p: Perf) => `${p.wins}번 · ${p.cuts}번`
+
 // 기억에 남는 거래 배지. records와 같은 순서
 const BADGES = ['트로피', '비구름', '새싹']
 
@@ -50,13 +52,13 @@ function Head({ cols }: { cols: string[] }) {
 function PerfTable({ head, rows }: { head: string; rows: [string, number, Perf][] }) {
   return (
     <table>
-      <Head cols={[head, '판 횟수', '익절 비율', '수익률']} />
+      <Head cols={[head, '판 횟수', '익절 · 손절', '수익률']} />
       <tbody>
         {rows.map(([label, n, p]) => (
           <tr key={label}>
             <th scope="row">{label}</th>
             <td>{n}건</td>
-            <td>{ratio(p.winRate)}</td>
+            <td>{exits(p)}</td>
             <td className={tone(p.returnPct)}>{signed(p.returnPct)}</td>
           </tr>
         ))}
@@ -202,8 +204,7 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
   const findings = [
     enough && (
       <li key="win">
-        {x.wins + x.cuts}번 중 {x.wins}번 익절했어요. 익절은 평균 <span className={tone(x.avgWinPct)}>{signed(x.avgWinPct)}</span>, 손절은 평균{' '}
-        <span className={tone(x.avgCutPct)}>{signed(x.avgCutPct)}</span>였어요.
+        익절 {x.wins}번, 손절 {x.cuts}번 했어요.
       </li>
     ),
     enough && x.waitRatio !== undefined && x.waitRatio > RULES.wait[1] && (
@@ -323,10 +324,12 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
                   <strong>{a.axis}</strong>
                   {a === type && <span className="tag">이름에 쓰임</span>}
                   {/* 모으는: 눈금이 없어 라벨 옆에 근거를 적는다 */}
-                  {(a.pos !== undefined || !a.label) && <small>{a.basis}</small>}
+                  {!a.label && <small>{a.basis}</small>}
+                  {a.label && a.pos !== undefined && <p className="why"><b>{a.lead}</b> {a.basis}</p>}
+                  {a.aside && <small>{a.aside}</small>}
                 </div>
                 {a.pos === undefined ? (
-                  <p>{a.label ? <><b>{a.label}</b> · {a.basis}</> : <b>아직 몰라요</b>}</p>
+                  <p>{a.label ? <><b>{a.label}</b> · {a.lead} {a.basis}</> : <b>아직 몰라요</b>}</p>
                 ) : (
                   <>
                     <p className="unseen">
@@ -462,7 +465,7 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
           </div>
         ))}
         <p className="muted">
-          오르고 내린 것은 시세가 아니라 그 종목을 그때까지 산 평균 단가와 견줬어요. 같은 날 나눠 산 것은 한 번으로 셌어요. 보유 기간은
+          오르고 내린 것은 시세가 아니라 그 종목을 그때까지 산 평균 단가와 견줬어요. 같은 날 나눠 산 것도 하나씩 셌어요. 보유 기간은
           {` ${label}`}에 판 주식 중 산 날을 아는 것만 봤어요.
         </p>
       </section>
@@ -579,14 +582,14 @@ export default function Report({ report, unparsed }: { report: R; unparsed: numb
             <h4>분기별 변화</h4>
             <div className="scroll">
               <table>
-                <Head cols={['분기', '매매', '보통 보유 기간', '익절 비율', '수익률']} />
+                <Head cols={['분기', '매매', '보통 보유 기간', '익절 · 손절', '수익률']} />
                 <tbody>
                   {x.byQuarter.map((q) => (
                     <tr key={q.quarter}>
                       <th scope="row">{q.quarter}</th>
                       <td>{q.trades}회</td>
                       <td>{days(q.holdMedian)}</td>
-                      <td>{ratio(q.winRate)}</td>
+                      <td>{exits(q)}</td>
                       <td className={tone(q.returnPct)}>{signed(q.returnPct)}</td>
                     </tr>
                   ))}

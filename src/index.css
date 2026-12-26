@@ -903,6 +903,11 @@ button.more {
   gap: 0.25rem 0.5rem;
 }
 
+.traits .why {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 .traits li > :first-child small {
   flex-basis: 100%;
 }

@@ -2,7 +2,7 @@
 import { type PointerEvent, useEffect, useRef, useState } from 'react'
 import { DASH, money } from './format.ts'
 import { FOIL, METAL, paint, type Shape, SHAPES, still } from './metal.ts'
-import { MARKET, type Report, typeName } from './report.ts'
+import { MARKET, type Proof, proofsOf, type Report, typeName } from './report.ts'
 import { track } from './track.ts'
 import './story.css'
 
@@ -39,8 +39,8 @@ export function Metal({ shape }: { shape?: Shape }) {
   return <div ref={host} className="metal" aria-hidden="true" />
 }
 
-// 유형 카드: 포인터를 따라 기울고, 누르면 뒤집혀 근거가 보인다
-export function TypeCard({ label, name, rows }: { label: string; name: string; rows: [string, string][] }) {
+// 유형 카드: 포인터를 따라 기울고, 누르면 뒤집혀 근거가 보인다. 뒷면이 좁아 근거는 둘까지만 넘긴다
+export function TypeCard({ label, name, proofs }: { label: string; name: string; proofs: Proof[] }) {
   const card = useRef<HTMLButtonElement>(null)
   const foil = useRef<HTMLSpanElement>(null)
   const pointer = useRef([0, 0])
@@ -77,11 +77,12 @@ export function TypeCard({ label, name, rows }: { label: string; name: string; r
           <span className="label">눌러서 근거 보기</span>
         </span>
         <span className="face rear" aria-hidden={!flipped}>
-          {rows.map(([k, v]) => (
-            <span key={k} className="row">
-              {k} <b>{v}</b>
+          {proofs.map((p) => (
+            <span key={p.axis} className="row">
+              {p.label} <b>{p.lead}</b> {p.text}
             </span>
           ))}
+          {!proofs.length && <span className="row">거래가 더 쌓이면 알려 드려요</span>}
         </span>
       </button>
     </div>
@@ -133,7 +134,7 @@ async function draw(title: string, type: string, nums: [string, string][]): Prom
 
 // 1. 핵심 카드: 이것만 봐도 한 해를 알 수 있게. 이미지나 글로 복사해 붙여 넣을 수 있다.
 export function Highlight({ report }: { report: Report }) {
-  const { coverage: c, metrics: x, axes, type } = report
+  const { coverage: c, metrics: x, type, subtype } = report
   const [said, setSaid] = useState('')
   const title = `${c.year ?? ''}년 내 ${MARKET[x.currency]} 결산`
   const most = x.mostTraded[0]
@@ -147,7 +148,6 @@ export function Highlight({ report }: { report: Report }) {
     ['익절 횟수', `${x.wins}번`],
     ['손절 횟수', `${x.cuts}번`],
   ]
-  const rows = axes.map((a): [string, string] => [a.axis, a.label ? `${a.label}${a.value ? ` · ${a.value}` : ''}` : '아직 몰라요'])
 
   async function copyText() {
     const text = [`${title} · ${typeName(type)}`, ...nums.map(([k, v]) => `${k}: ${v}`), '스노우볼'].join('\n')
@@ -183,7 +183,7 @@ export function Highlight({ report }: { report: Report }) {
         {c.from} ~ {c.to} · 계좌 {c.accounts}개 · 거래 {c.trades}건
       </p>
       <div className="core-body">
-        <TypeCard label="올해의 투자 유형" name={typeName(type)} rows={rows} />
+        <TypeCard label="올해의 투자 유형" name={typeName(type)} proofs={proofsOf([type, subtype])} />
         <dl>
           {nums.map(([k, v]) => (
             <div key={k}>
@@ -202,7 +202,7 @@ export function Highlight({ report }: { report: Report }) {
         </button>
       </div>
       <p className="muted" role="status">
-        {said || '이미지와 글은 이 기기에서 만들어요. 익절·손절은 같은 날 나눠 판 것을 한 번으로 세고, 본전(±1%)은 뺐어요.'}
+        {said || '이미지와 글은 이 기기에서 만들어요. 본전(±1%)인 매도는 익절·손절에서 뺐어요.'}
       </p>
     </article>
   )
