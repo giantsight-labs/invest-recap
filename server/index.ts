@@ -3,8 +3,6 @@
 import { MAX_BODY, MAX_TEXT } from '../src/bug.ts'
 import { maskText } from '../src/mask.ts'
 
-const KEEP_DAYS = 90 // Bug.tsx의 안내 문구와 같아야 한다
-
 type Statement = { bind: (...v: unknown[]) => Statement; run: () => Promise<{ meta: { changes: number } }> }
 export type Env = {
   DB: { prepare: (sql: string) => Statement }
@@ -108,10 +106,5 @@ export default {
       .bind(id, now(), sig, report.build, JSON.stringify(report))
       .run()
     return json(201, { id })
-  },
-
-  // 하루에 한 번 오래된 제보를 지운다
-  async scheduled(_: unknown, env: Env): Promise<void> {
-    await env.DB.prepare('DELETE FROM reports WHERE created_at < ?').bind(now() - KEEP_DAYS * 86400).run()
   },
 }

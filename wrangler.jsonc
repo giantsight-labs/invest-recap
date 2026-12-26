@@ -9,8 +9,6 @@
   "d1_databases": [{ "binding": "DB", "database_name": "invest-recap-reports", "database_id": "f09a3f1b-0f63-4662-a2da-5f2d89ccb46f", "migrations_dir": "./migrations" }],
   // 한 사람이 1분에 5번까지
   "ratelimits": [{ "name": "LIMIT", "namespace_id": "20261226", "simple": { "limit": 5, "period": 60 } }],
-  // 90일 지난 제보를 매일 지운다 (UTC 18시 = 한국 새벽 3시)
-  "triggers": { "crons": ["0 18 * * *"] },
   "routes": [{ "pattern": "snowball.giantsight.com", "custom_domain": true }],
   // 주소는 하나만 연다
   "workers_dev": false,
