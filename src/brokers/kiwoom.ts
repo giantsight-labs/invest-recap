@@ -1,5 +1,6 @@
 // 키움증권 "잔고 및 거래 명세서" → Trade[]. 실제 파일 1개(2026년, 64쪽, 809건, 미국 주식만)로 확인한 양식만 다룬다.
 import type { Line, Parsed, Trade, Unparsed } from '../schema.ts'
+import { englishSide, isEnglish, sure } from './english.ts'
 
 // 열 경계(x). 거래일자·통화 22, 종목명·거래구분 73, 숫자는 오른쪽 정렬이라 221 이상에서 시작한다.
 const NAME_X = 60
@@ -32,14 +33,17 @@ const clean = (s: string) => s.replace(/\s+/g, ' ').trim()
 
 export function isKiwoom(pages: Line[][]): boolean {
   const texts = (pages[0] ?? []).map((l) => clean(l.text))
-  return texts.includes('잔고 및 거래 명세서') && texts.some((t) => t.includes('키움증권'))
+  if (texts.includes('잔고 및 거래 명세서') && texts.some((t) => t.includes('키움증권'))) return true
+  // 영문: 회사 이름과 날짜 열로 판단한다
+  return texts.some((t) => /kiwoom/i.test(t)) && pages.some((ls) => ls.some((l) => l.x < NAME_X && DATE.test(clean(l.text))))
 }
 
 function findAccount(pages: Line[][]): string {
   // 원본이 이미 가려서 준다: 52**-**64-10[위탁종합]
   const first = pages[0] ?? []
   const i = first.findIndex((l) => clean(l.text) === '계좌번호')
-  return i < 0 ? '' : clean(first[i + 1]?.text ?? '').replace(/\[.*$/, '')
+  const account = i < 0 ? first.find((l) => /^\d{2}\*\*-\*\*\d{2}/.test(clean(l.text))) : first[i + 1]
+  return clean(account?.text ?? '').replace(/\[.*$/, '')
 }
 
 const EPS = 0.000001
@@ -97,7 +101,7 @@ export function parseKiwoom(pages: Line[][], file: string): Parsed {
     const close = () => {
       if (!cur) return
       const { name, ccy, kind, top, bottom } = cur
-      const side = SIDES[kind] ?? 'ETC'
+      const side = SIDES[kind] ?? englishSide(kind) ?? 'ETC'
       if (top.length !== COUNT || bottom.length !== COUNT || (ccy !== 'KRW' && ccy !== 'USD')) {
         unparsed.push({ page, lines: cur.raw })
       } else if (name) {
@@ -110,7 +114,7 @@ export function parseKiwoom(pages: Line[][], file: string): Parsed {
         // ponytail: 분할·병합·입출고 행의 실제 이름은 확인하지 못했다. 수량이 있는 모르는 구분은 모두 수량 변화로 본다.
         // 수량이 그대로인 구분이 더 나오면 SAME_QTY에 더한다.
         const moved = side === 'ETC' && qty !== 0 && !SAME_QTY.test(kind)
-        trades.push({
+        const t: Trade = {
           id: `${file}#${page}-${row}`,
           tradeDate: cur.date.replaceAll('/', '-'),
           broker: 'KIWOOM',
@@ -127,7 +131,9 @@ export function parseKiwoom(pages: Line[][], file: string): Parsed {
           netAmount: Math.round((grossAmount + (side === 'BUY' ? fee + tax : -fee - tax)) * 100) / 100,
           ...(moved ? { moved } : {}),
           source: { file, page, row },
-        })
+        }
+        if (isEnglish(kind) && !sure(t)) unparsed.push({ page, lines: cur.raw })
+        else trades.push(t)
       }
       cur = null
     }

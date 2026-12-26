@@ -1,5 +1,6 @@
 // 메리츠증권 "거래내역 증명서"(국문 PDF) → Trade[]. 실제 파일 1개(2026년, 77쪽, 607건, 미국 주식만)로 확인한 양식만 다룬다.
 import { type Line, maskAccount, type Parsed, type Trade, type Unparsed } from '../schema.ts'
+import { englishSide, isEnglish, sure } from './english.ts'
 
 // 한 거래는 두 줄이다. 윗줄은 거래일자(x 27)로 시작하고, 아랫줄은 16~19pt 아래, 다음 거래는 33pt 아래다.
 const DATE_X = 60
@@ -27,19 +28,23 @@ const SIDES: Record<string, Trade['side']> = {
   해외주식매도: 'SELL',
   배당금: 'DIVIDEND',
 }
+// 국내주식 적요는 실제 파일로 확인하지 못했다. 검산을 통과할 때만 넣는다.
+const GUESS: Record<string, Trade['side']> = { 매수: 'BUY', 장내매수: 'BUY', 매도: 'SELL', 장내매도: 'SELL' }
 
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim()
 const inside = (n: number, [lo, hi]: number[]) => n >= lo && n < hi
 
 export function isMeritz(pages: Line[][]): boolean {
   const texts = (pages[0] ?? []).map((l) => clean(l.text))
-  return texts.includes('거래내역 증명서') && texts.some((t) => t.includes('메리츠증권'))
+  if (texts.includes('거래내역 증명서') && texts.some((t) => t.includes('메리츠증권'))) return true
+  // 영문: 회사 이름과 날짜 열로 판단한다
+  return texts.some((t) => /meritz/i.test(t)) && pages.some((ls) => ls.some((l) => l.x < DATE_X && DATE.test(clean(l.text))))
 }
 
 function findAccount(pages: Line[][]): string {
   // 쪽마다 머리글에 "계좌번호 : 1234-5678-90  성명-Super365 /성명"으로 가리지 않고 나온다.
   for (const l of pages.flat()) {
-    const m = /계좌번호\s*:\s*([\d-]+)/.exec(l.text)
+    const m = /(?:계좌번호|Account(?: No\.?| Number)?)\s*:\s*([\d-]+)/i.exec(l.text)
     if (m) return maskAccount(m[1])
   }
   return ''
@@ -68,8 +73,9 @@ export function parseMeritz(pages: Line[][], file: string): Parsed {
 
       // RP 자동투자(전체의 93%), 예탁금이용료(ENTR), 입출금(종목코드 없음)은 현금 이동이라 거래에 넣지 않는다.
       // 매매·배당 적요인데 종목코드가 없으면(아랫줄이 다음 쪽으로 갈린 경우 등) 버리지 않고 아래에서 돌려준다.
-      const side = SIDES[kind.replace(/\s/g, '')]
-      if (kind.startsWith('슈퍼365') || (ticker === '' && !side) || ticker === 'ENTR') continue
+      const known = SIDES[kind.replace(/\s/g, '')]
+      const side = known ?? GUESS[kind.replace(/\s/g, '')] ?? englishSide(kind)
+      if (/^(슈퍼|Super) ?365/i.test(kind) || (ticker === '' && !side) || ticker === 'ENTR') continue
       const cells = [cell(top, QTY), cell(bottom, QTY), cell(top, FEE), cell(bottom, FEE), cell(top, AMOUNT), cell(bottom, AMOUNT)]
       const ccy = cell(top, CCY) || 'KRW'
       // 날짜 셀이 옆 셀과 한 줄로 붙었거나, 모르는 적요, 없는 종목코드, 빠지거나 붙은 숫자 셀은 추측하지 않고 돌려준다.
@@ -94,7 +100,7 @@ export function parseMeritz(pages: Line[][], file: string): Parsed {
         continue
       }
 
-      trades.push({
+      const t: Trade = {
         id: `${file}#${page}-${row}`,
         tradeDate,
         broker: 'MERITZ',
@@ -110,9 +116,12 @@ export function parseMeritz(pages: Line[][], file: string): Parsed {
         tax,
         netAmount, // 원본의 반영금액을 그대로 쓴다. 그래서 검산이 실제 대조가 된다.
         // 배당 행과 대금 행의 유가증권잔고는 0으로 찍혀 보유 수량이 아니다.
-        ...(side !== 'DIVIDEND' && !kind.endsWith('대금') && balanceQty !== undefined ? { balanceQty } : {}),
+        // 영문은 대금 행을 이름으로 가릴 수 없어, 0은 모르는 것으로 둔다.
+        ...(side !== 'DIVIDEND' && !kind.endsWith('대금') && balanceQty !== undefined && !(isEnglish(kind) && balanceQty === 0) ? { balanceQty } : {}),
         source: { file, page, row },
-      })
+      }
+      if (known || sure(t)) trades.push(t)
+      else miss()
     }
   })
 
