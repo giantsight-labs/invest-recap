@@ -21,7 +21,7 @@ function build() {
 export default defineConfig({
   plugins: [react()],
   define: { 'import.meta.env.VITE_BUILD': JSON.stringify(build()) },
-  server: { proxy: { '/api': 'http://localhost:8787' } }, // 오류 제보 서버(npx wrangler dev)
+  server: { proxy: { '/api': 'http://localhost:8787' } }, // 오류 제보 서버(pnpm wrangler dev)
   preview: { headers },
   worker: { format: 'es' },
   optimizeDeps: { exclude: ['mupdf'] },
