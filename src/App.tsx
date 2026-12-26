@@ -366,7 +366,7 @@ export default function App() {
           <h1>{locked ? '잠긴 파일이 있어요' : ready ? `${YEAR}년 결산이 준비됐어요` : empty ? '거래내역서를 넣어 주세요' : '거래내역서를 더 넣어 주세요'}</h1>
         </hgroup>
         <p className="badge">
-          파일은 이 브라우저 안에서만 읽고 서버로 보내지 않아요
+          안전해요! 거래내역서는 서버로 보내지 않고 내 기기에서만 읽어요
         </p>
       </header>
 
