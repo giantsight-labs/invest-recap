@@ -1,5 +1,5 @@
 // 파일을 넣기 전의 첫 화면: 무엇인지 → 어떻게 쓰는지 → 왜 안전한지. 안전 문구는 코드와 CSP(public/_headers)로 지켜지는 것만 적는다.
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { type Shape, still } from './metal.ts'
 import Preview from './Preview.tsx'
 import Notice from './Notice.tsx'
@@ -8,7 +8,7 @@ import { type Net, Offline, Promises } from './Safe.tsx'
 import { Metal } from './Cards.tsx'
 import './landing.css'
 
-const SHAPES: Shape[] = ['rise', 'star', 'hourglass', 'ring', 'band']
+const SHAPES: Shape[] = ['rise', 'gold', 'stack', 'pie', 'candles']
 
 function Hero() {
   const [at, setAt] = useState(0)
@@ -23,9 +23,11 @@ function Hero() {
 export default function Landing({
   dragging,
   net,
+  resume,
 }: {
   dragging: boolean
   net: Net
+  resume: ReactNode // 저장한 결산이 있으면 다시 여는 상자
 }) {
   return (
     <main className="landing">
@@ -41,6 +43,7 @@ export default function Landing({
             한눈에 돌아보기
           </h1>
           <p className="lead">증권사마다 흩어진 거래내역을 하나로 모아 결산해 드려요.</p>
+          {resume}
         </div>
       </section>
 

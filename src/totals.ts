@@ -2,7 +2,7 @@
 // 금액은 모두 거래 통화 그대로다. 통화가 다르면 따로 합친다.
 import { dedupe, match, opening } from './report.ts'
 import type { Currency, Trade } from './schema.ts'
-import { stockKeys } from './stock.ts'
+import { doubt, type Known, type Linked, unify } from './stock.ts'
 import { verify } from './verify.ts'
 
 export type Sums = {
@@ -27,7 +27,8 @@ export type Holding = {
 } & Sums
 
 export type AccountTotal = Holding & { broker: Trade['broker']; account: string }
-export type StockTotal = Holding & { brokers: Trade['broker'][]; accounts: AccountTotal[] }
+// linked = 사용자가 이 종목에 직접 이어 붙인 종목들
+export type StockTotal = Holding & { brokers: Trade['broker'][]; accounts: AccountTotal[]; linked: Linked[] }
 export type Totals = { stocks: StockTotal[]; byCurrency: ({ currency: Currency } & Sums)[] }
 
 const EPS = 0.000001
@@ -41,9 +42,9 @@ export const avgCost = (h: Holding) => (h.heldQty > EPS && h.heldCost !== undefi
 
 // from(YYYY-MM-DD)을 주면 금액·수량 합계와 실현손익은 그날부터 센다. 앞선 거래는 원가와 남은 수량을 맞추는 데만 쓴다.
 // to를 주면 그 뒤 거래는 없는 것으로 본다. 남은 수량도 to 기준이다.
-export function buildTotals(files: Trade[][], from = '', to = '9999-12-31'): Totals {
-  const { trades: all } = dedupe(files)
-  const stock = stockKeys(all) // 보고서와 같은 키를 쓰도록 자르기 전의 거래로 정한다
+// known = 종목 기준표(src/tickers.ts)와 사용자가 직접 이은 종목.
+export function buildTotals(files: Trade[][], from = '', to = '9999-12-31', known: Known = {}): Totals {
+  const { trades: all, stock, linked } = unify(dedupe(files).trades, known.tickers, known.links) // 보고서와 같은 키와 이름을 쓰도록 자르기 전의 거래로 정한다
   const trades = all.filter((t) => t.tradeDate <= to)
   const m = match(trades, from, undefined, stock)
 
@@ -111,16 +112,14 @@ export function buildTotals(files: Trade[][], from = '', to = '9999-12-31'): Tot
     a.heldCost = a.heldQty <= EPS ? 0 : o && o.known && Math.abs(o.qty - a.heldQty) <= EPS ? o.cost : undefined
   }
 
-  // 종목 단위로 묶는다. 이름은 ISIN이 있는 쪽(토스)의 첫 거래 이름을 대표로 쓴다.
-  const names = new Map<string, string>()
-  for (const t of trades) if (t.ticker && !names.has(stock(t))) names.set(stock(t), t.name)
+  // 종목 단위로 묶는다. 이름은 unify가 이미 하나로 맞췄다.
   const stocks = new Map<string, StockTotal>()
   for (const { trades: _, ...a } of accounts.values()) {
     // 그 기간에 사고판 것도, 배당도, 남은 주식도 없으면 뺀다
     if (!a.buyQty && !a.sellQty && !a.dividends && a.heldQty <= EPS) continue
     const k = `${a.key}|${a.currency}`
     const s = stocks.get(k) ?? {
-      key: a.key, name: names.get(a.key) ?? a.name, currency: a.currency, heldQty: 0, heldCost: 0, mismatch: false, brokers: [], accounts: [], ...zero(),
+      key: a.key, name: a.name, currency: a.currency, heldQty: 0, heldCost: 0, mismatch: false, brokers: [], accounts: [], linked: linked.get(a.key) ?? [], ...zero(),
     }
     add(s, a)
     s.heldQty = r6(s.heldQty + a.heldQty)
@@ -142,4 +141,20 @@ export function buildTotals(files: Trade[][], from = '', to = '9999-12-31'): Tot
     stocks: [...stocks.values()].sort((a, b) => b.buyAmount - a.buyAmount),
     byCurrency: [...byCurrency.values()],
   }
+}
+
+// 다른 증권사의 같은 종목일 수 있는데 식별자로 확인하지 못한 종목과, 그 종목과 같을 수 있는 종목들.
+// 한 증권사는 같은 종목을 한 이름으로 적으므로, 통화가 같고 증권사가 하나도 겹치지 않는 종목만 후보다.
+// 후보가 없는 종목(한 증권사만 올린 경우 등)은 떨어져 있을 수 없어 넣지 않는다.
+// 같은 짝이 두 번 나오지 않게, 더 못 믿는 쪽(이름뿐인 종목)에서만 묻는다.
+export function loose(totals: Totals): { stock: StockTotal; candidates: StockTotal[] }[] {
+  return totals.stocks
+    .filter((s) => doubt(s.key) > 0)
+    .map((s) => ({
+      stock: s,
+      candidates: totals.stocks
+        .filter((c) => c !== s && c.currency === s.currency && doubt(c.key) <= doubt(s.key) && !c.brokers.some((b) => s.brokers.includes(b)))
+        .sort((a, b) => a.name.localeCompare(b.name, 'ko')),
+    }))
+    .filter((x) => x.candidates.length > 0)
 }

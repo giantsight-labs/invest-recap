@@ -10,10 +10,10 @@ const STEP = 900 // 단계마다 적어도 머무는 시간(ms)
 
 // 모양이 바뀌는 데 한 단계만큼 걸려서, 모래시계는 두 단계 동안 둔다
 const STEPS: { text: string; shape: Shape }[] = [
-  { text: '파일을 열고 있어요', shape: 'orb' },
-  { text: '거래를 읽고 있어요', shape: 'hourglass' },
-  { text: '금액이 맞는지 확인하고 있어요', shape: 'hourglass' },
-  { text: `${YEAR}년 결산을 만들고 있어요`, shape: 'star' },
+  { text: '파일을 열고 있어요', shape: 'coin' },
+  { text: '거래를 읽고 있어요', shape: 'candles' },
+  { text: '금액이 맞는지 확인하고 있어요', shape: 'stack' },
+  { text: `${YEAR}년 결산을 만들고 있어요`, shape: 'gold' },
 ]
 
 // pending: 아직 못 읽은 파일이 있다. trades: 이번에 넣은 파일의 거래 수.

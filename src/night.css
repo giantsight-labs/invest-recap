@@ -6,7 +6,7 @@
   --blue: var(--s-fg); /* 막대·테두리 */
   --link: var(--s-fg);
   --card: var(--s-card);
-  --fill: #232326;
+  --fill: #2d2d33;
   --pico-background-color: var(--s-bg);
   --pico-color: var(--s-fg);
   --pico-h1-color: var(--s-fg);
@@ -14,7 +14,7 @@
   --pico-h3-color: var(--s-fg);
   --pico-h4-color: var(--s-fg);
   --pico-muted-color: var(--s-muted);
-  --pico-muted-border-color: #2c2c30;
+  --pico-muted-border-color: #3b3b42;
   --pico-form-element-background-color: var(--fill);
   --pico-form-element-active-background-color: var(--fill);
   --pico-form-element-border-color: transparent;
@@ -41,6 +41,10 @@
 .night {
   word-break: keep-all;
 }
+/* 어두운 화면에서는 밝기 차이만으로 카드 끝이 잘 안 보여 얇은 테두리를 두른다. 크기가 변하지 않게 그림자로 그린다 */
+.night :is(article:not(.report), .totals, .report > section, .report:not(.totals) > details, .guide-cards > li, .offline) {
+  box-shadow: 0 0 0 1px var(--s-edge);
+}
 .night :is(h1, h2, h3, h4) {
   font-weight: 600;
   letter-spacing: -0.035em;
@@ -61,6 +65,14 @@
   background: var(--s-foil);
   color: var(--s-ink);
   text-decoration: none;
+}
+
+.night > nav .foil-button {
+  margin: 0;
+  padding: 0.375rem 1rem;
+  border-radius: 99rem;
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 
 /* 파일 화면 머리글: 금속 덩어리가 랜딩에서 이어진다 */

@@ -20,7 +20,7 @@ function Cell({ row }: { row: Row }) {
   )
 }
 
-export default function Funnel({ steps, year, switcher }: { steps: Step[]; year: number; switcher: ReactNode }) {
+export default function Funnel({ steps, year, switcher, back }: { steps: Step[]; year: number; switcher: ReactNode; back: string }) {
   const [at, setAt] = useState(0)
   const s = steps[at]
   const last = at === steps.length - 1
@@ -34,7 +34,7 @@ export default function Funnel({ steps, year, switcher }: { steps: Step[]; year:
   return (
     <main className="container night funnel">
       <nav>
-        <a href="#">← 파일 넣기</a>
+        <a href="#">{back}</a>
         <span className="muted">
           {at + 1} / {steps.length}
         </span>
@@ -44,7 +44,7 @@ export default function Funnel({ steps, year, switcher }: { steps: Step[]; year:
 
       {/* 그림은 화면이 바뀌어도 그대로 두어 앞 모양이 다음 모양으로 녹아 간다. 유형 화면만 금속 카드다 */}
       <div className="art" data-card={s.card ? '' : undefined}>
-        {s.card ? <TypeCard label={`${year}년 투자 유형`} name={s.rows[0].value} rows={s.card} /> : <Metal shape={s.shape} />}
+        {s.card ? <TypeCard label={`${year}년 투자 유형`} name={s.rows[0].value} proofs={s.card} /> : <Metal shape={s.shape} />}
       </div>
 
       {/* key가 바뀌면 다시 그려져 등장 효과가 화면마다 처음부터 돈다 */}
@@ -62,8 +62,21 @@ export default function Funnel({ steps, year, switcher }: { steps: Step[]; year:
             ))}
           </dl>
         ))}
+        {/* 근거는 한 덩어리씩 크게. 아래로 내리면 하나씩 떠오른다 */}
+        {s.proofs && (
+          <ul className="proofs">
+            {s.proofs.map((p) => (
+              <li key={p.axis}>
+                <span>{p.axis}</span>
+                <strong>{p.label}</strong>
+                <b>{p.lead}</b>
+                <p>{p.text}</p>
+              </li>
+            ))}
+          </ul>
+        )}
         {s.notes.map((n) => (
-          <p key={n} className="muted">
+          <p key={n} className="note">
             {n}
           </p>
         ))}

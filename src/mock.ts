@@ -145,6 +145,15 @@ function krw(): Trade[] {
   })
 }
 
+// 달러 거래 (키움). 식별자와 환율이 없고, 종목 이름이 토스와 다르다.
+const kiwoomUsd = (): Trade[] =>
+  ([['02-12', 'B', '가상 일렉트로닉스', 3, 120], ['07-08', 'S', '가상 일렉트로닉스', 1, 140], ['03-03', 'B', '가상 모터스 ADR', 2, 70]] as const).map(
+    ([md, side, name, qty, price], i) => {
+      const { ticker: _, fxRate: __, ...t } = usd('키움-달러.pdf', i, 2026, [md, side, name, '', qty, price, 0])
+      return { ...t, broker: 'KIWOOM', accountMasked: maskAccount('777-12-345678') }
+    },
+  )
+
 // 종목 12개: 사고 팔기를 한 번씩, 손익이 갈리게
 function many(): Trade[] {
   return Array.from({ length: 12 }, (_, n) => {
@@ -177,6 +186,8 @@ export const CASES: Record<string, () => Item[]> = {
   loss: () => [pdf('토스증권-2026.pdf', base('토스증권-2026.pdf', 2026, sellAt(0.75)))],
   // 해외와 국내를 모두 거래함: 결산을 나눠 본다
   mixed: () => [pdf('토스증권-2026.pdf', base('토스증권-2026.pdf')), pdf('키움.pdf', krw())],
+  // 토스와 키움에서 같은 종목을 샀는데 이름이 달라 따로 나온다: 통합 합계에서 직접 잇는다
+  split: () => [pdf('토스증권-2026.pdf', base('토스증권-2026.pdf')), pdf('키움-달러.pdf', kiwoomUsd())],
   // 국내주식만 거래함
   krw: () => [pdf('키움.pdf', krw())],
   // 표본 부족: 거래 세 건

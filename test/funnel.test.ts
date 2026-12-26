@@ -65,12 +65,12 @@ test('국내주식 결산은 금액을 원화로 보여 준다', () => {
   assert.deepEqual(step(f, 'trades').stats![0].map((r) => r.value), ['1개', '₩100,000', '₩150,000'])
 })
 
-test('익절·손절은 같은 날 나눠 판 것을 한 번으로 세고 수익률도 합쳐서 낸다', () => {
+test('익절·손절은 같은 날 나눠 판 것도 따로 세고, 비율 없이 횟수만 보여 준다', () => {
   const r = buildReport(
     [
       [
         t('2026-01-05', 'BUY', 10, 1000),
-        // 같은 날 두 번에 나눠 팔았다. 따로 보면 익절 1건 · 손절 1건이지만 합치면 +5% 익절 한 번이다
+        // 같은 날 두 번에 나눠 팔았다. +20% 익절 하나, -10% 손절 하나다
         t('2026-02-04', 'SELL', 5, 600),
         t('2026-02-04', 'SELL', 5, 450),
         t('2026-03-02', 'BUY', 10, 1000, '다른주식'),
@@ -81,30 +81,30 @@ test('익절·손절은 같은 날 나눠 판 것을 한 번으로 세고 수익
     { year: 2026 },
   )!
   const x = r.metrics
-  assert.deepEqual([x.wins, x.cuts, x.flats, x.priced, x.unpriced], [1, 0, 1, 3, 1])
-  assert.ok(Math.abs(x.avgWinPct! - 5) < 1e-9)
+  assert.deepEqual([x.wins, x.cuts, x.flats, x.priced, x.unpriced], [1, 1, 1, 3, 1])
+  assert.ok(Math.abs(x.avgWinPct! - 20) < 1e-9)
   const exits = step(buildFunnel(r), 'exits')
-  assert.equal(exits.rows[0].value, '100%')
-  assert.deepEqual(exits.stats![0].map((s) => s.value), ['1번', '0번', '1번'])
+  assert.deepEqual([...exits.rows, ...exits.stats!.flat()].map((s) => [s.label, s.value]), [['익절 횟수', '1번'], ['손절 횟수', '1번'], ['본전 횟수', '1번']])
+  assert.doesNotMatch(JSON.stringify([exits.rows, exits.stats, exits.summary]), /%/)
   assert.deepEqual(exits.notes, ['얼마에 샀는지 모르는 매도 1번은 뺐어요.'])
 })
 
-test('꾸준히 산 종목은 세 달 이상 산 종목이 있을 때만, 불타기·물타기는 횟수와 금액을 함께 보여 준다', () => {
+test('꾸준히 산 종목은 세 달 이상 산 종목이 있을 때만, 불타기·물타기는 횟수와 차이만 보여 준다', () => {
   const f = funnel([
     t('2026-01-05', 'BUY', 10, 1000),
     t('2026-02-05', 'BUY', 10, 1200), // 평균 100보다 비싸게 (불타기)
     t('2026-03-05', 'BUY', 10, 900), // 평균 110보다 싸게 (물타기)
-    t('2026-03-05', 'BUY', 1, 90), // 같은 날 두 번째 매수는 세지 않는다
+    t('2026-03-05', 'BUY', 1, 90), // 같은 날 두 번째 매수도 따로 센다 (물타기)
     t('2026-01-05', 'BUY', 1, 50, '다른주식'),
     t('2026-02-05', 'BUY', 1, 50, '다른주식'),
   ])
   const steady = step(f, 'steady')
   assert.equal(steady.rows[0].value, '가상주식')
-  assert.deepEqual(steady.stats![0].map((s) => s.value.replace('\u2060', '')), ['3달', '3번', '$3,190.00'])
+  assert.deepEqual(steady.stats![0].map((s) => s.value.replace('\u2060', '')), ['3달', '4번', '$3,190.00'])
   const adds = step(f, 'adds')
   assert.deepEqual(adds.rows.map((r) => [r.label, r.value]), [['불타기 종목', '가상주식'], ['물타기 종목', '가상주식']])
-  assert.match(adds.rows[0].caption!, /20\.0% 비싸게 1번 더 샀어요 · \$1,200\.00/)
-  assert.match(adds.rows[1].caption!, /싸게 1번 더 샀어요 · \$900\.00/)
+  assert.match(adds.rows[0].caption!, /^1번 더 샀어요 · 평균보다 20\.0% 비싸게$/)
+  assert.match(adds.rows[1].caption!, /^2번 더 샀어요 · 평균보다 [\d.]+% 싸게$/)
   // 두 달만 산 종목뿐이면 꾸준히 산 종목 화면이 없다
   assert.ok(!funnel([t('2026-01-05', 'BUY', 1, 50), t('2026-02-05', 'BUY', 1, 50)]).some((x) => x.id === 'steady'))
 })
@@ -120,6 +120,7 @@ test('유형이 있으면 첫 화면이고, 순서에서 그다음으로 맞는 
   assert.equal(f[0].id, 'type')
   assert.deepEqual(f[0].rows, [{ label: '신규 진입 성향의', value: '단타 투자자' }])
   assert.equal(f[0].summary, '신규 진입 성향의 단타 투자자')
-  // 손절 방식과 레버리지는 이름이 없어 카드에서 빠진다
-  assert.deepEqual(f[0].card, [['매매 빈도', '느긋한 · 2.0번'], ['보유 기간', '단타 · 2일'], ['매수 방식', '신규 진입 · 100%']])
+  // 카드 뒷면에는 유형과 보조 성향의 근거만, 아래로 내리면 나머지도 이어진다. 손절 방식과 레버리지는 이름이 없어 빠진다
+  assert.deepEqual(f[0].card!.map((p) => [p.label, p.lead]), [['단타', '2일'], ['신규 진입', '5번 중 5번']])
+  assert.deepEqual(f[0].proofs!.map((p) => p.label), ['단타', '신규 진입', '느긋한'])
 })

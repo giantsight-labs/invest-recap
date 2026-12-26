@@ -2,12 +2,11 @@
 // 카드 뒷면의 숫자는 모두 가상이다. 유형과 구간 이름은 report.ts의 규칙을 따른다.
 import { BrokerList, Unsupported } from './Broker.tsx'
 import { TypeCard } from './Cards.tsx'
-import { YEAR } from './report.ts'
+import { type Proof, YEAR } from './report.ts'
 
-const AXES: [string, string][] = [
-  ['매매 빈도', '꾸준한 · 4.2번'],
-  ['보유 기간', '스윙 · 46일'],
-  ['매수 방식', '물타기 · 62%'],
+const PROOFS: Proof[] = [
+  { axis: '매수 방식', label: '물타기', lead: '29번 중 18번', text: '평균 단가보다 싸게 더 샀어요' },
+  { axis: '보유 기간', label: '스윙', lead: '46일', text: '판 주식을 보통 이만큼 들고 있었어요' },
 ]
 
 export default function Preview() {
@@ -18,7 +17,7 @@ export default function Preview() {
       <svg className="merge" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true">
         <path d="M50 0C50 40 150 20 150 60M150 0V60M250 0C250 40 150 20 150 60" />
       </svg>
-      <TypeCard label={`${YEAR}년 투자 유형`} name="물타기 투자자" rows={AXES} />
+      <TypeCard label={`${YEAR}년 투자 유형`} name="물타기 투자자" proofs={PROOFS} />
       <Unsupported />
     </div>
   )
