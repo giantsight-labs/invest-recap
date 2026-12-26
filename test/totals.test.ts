@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { buildReport } from '../src/report.ts'
 import type { Trade } from '../src/schema.ts'
-import { normalize, stockKeys } from '../src/stock.ts'
+import { normalize, stockKeys, type Tickers, unify } from '../src/stock.ts'
+import { TICKERS } from '../src/tickers.ts'
 import { avgCost, buildTotals, SUMS } from '../src/totals.ts'
 
 let n = 0
@@ -104,6 +105,80 @@ test('보고서도 통합 종목 키로 센다', () => {
   const r = buildReport([[t('01-02', 'BUY', 1, 10, { balanceQty: 1 })], [k('01-03', 'BUY', 1, 10)]])!
   assert.equal(r.metrics.tickers, 1)
   assert.equal(r.metrics.top3Share, 1)
+})
+
+// 종목 기준표의 모양: ISIN 또는 정규화한 종목명 → 티커 (scripts/tickers.py)
+const TABLE: Tickers = { US0378331005: 'AAPL', 애플: 'AAPL', APPLEINC: 'AAPL', US0846707026: 'BRK.B', US02079K3059: 'GOOGL' }
+const m = (name: string, ticker: string, extra: Partial<Trade> = {}) => t('01-04', 'BUY', 1, 10, { broker: 'MERITZ', accountMasked: 'M', name, ticker, ...extra })
+const keysOf = (trades: Trade[], table = TABLE) => trades.map(stockKeys(trades, table))
+
+test('기준표가 있으면 이름이 달라도 식별자로 합친다', () => {
+  const toss = t('01-02', 'BUY', 1, 10, { name: '애플', ticker: 'US0378331005' })
+  // 토스 ISIN, 메리츠 영문 서류의 티커, 키움의 다른 표기
+  assert.deepEqual(keysOf([toss, m('APPLE INC', 'AAPL'), k('01-03', 'BUY', 1, 10, { name: 'Apple Inc' })]), ['AAPL', 'AAPL', 'AAPL'])
+  // 토스 없이 키움과 메리츠만 올려도 같다
+  assert.deepEqual(keysOf([k('01-03', 'BUY', 1, 10, { name: '애플' }), m('APPLE INC', 'AAPL')]), ['AAPL', 'AAPL'])
+  // 티커 표기가 달라도 같다
+  assert.deepEqual(keysOf([t('01-02', 'BUY', 1, 10, { name: '버크셔', ticker: 'US0846707026' }), m('BERKSHIRE', 'BRK/B'), m('BERKSHIRE', 'brk-b')]), ['BRK.B', 'BRK.B', 'BRK.B'])
+  // 표에 없는 이름은 추측하지 않는다
+  assert.deepEqual(keysOf([toss, k('01-03', 'BUY', 1, 10, { name: '애플 컴퓨터' })]), ['AAPL', '애플컴퓨터:USD'])
+  // 이름이 같아도 식별자가 다른 종목을 가리키면 묶지 않는다
+  assert.deepEqual(keysOf([t('01-02', 'BUY', 1, 10, { name: '알파벳', ticker: 'US02079K3059' }), m('알파벳', 'GOOG')]), ['GOOGL', 'GOOG'])
+  // 원화 거래는 달러 종목 표로 찾지 않는다
+  assert.deepEqual(keysOf([k('01-03', 'BUY', 1, 10, { name: '애플', currency: 'KRW' })]), ['애플:KRW'])
+})
+
+test('기준표가 모르는 종목은 전처럼 이름이 같을 때만 합친다', () => {
+  const toss = t('01-02', 'BUY', 1, 10) // US0000000001, 가상전자
+  assert.deepEqual(keysOf([toss, m('가상 전자', 'VIRT'), k('01-03', 'BUY', 1, 10)]), ['US0000000001', 'US0000000001', 'US0000000001'])
+  assert.deepEqual(keysOf([m('가상 전자', 'VIRT'), k('01-03', 'BUY', 1, 10)]), ['VIRT', 'VIRT'])
+  // 토스 종목을 표가 알면 이름이 같은 키움 거래도 그 티커를 받는다
+  assert.deepEqual(keysOf([toss, k('01-03', 'BUY', 1, 10)], { ...TABLE, US0000000001: 'VIRT' }), ['VIRT', 'VIRT'])
+})
+
+test('국내 종목은 ISIN 안의 종목코드로 합친다 (보통주와 ETF만)', () => {
+  const won = (name: string, ticker: string, broker: Trade['broker'] = 'TOSS') => t('01-02', 'BUY', 1, 10, { name, ticker, broker, currency: 'KRW' })
+  assert.deepEqual(keysOf([won('삼성전자', 'KR7005930003'), won('삼성전자보통주', '005930', 'MERITZ'), won('삼성전자', 'A005930', 'MERITZ')]), ['005930', '005930', '005930'])
+  // 우선주의 ISIN은 종목코드(005935)와 달라서 바꾸지 않는다
+  assert.deepEqual(keysOf([won('삼성전자우', 'KR7005931001'), won('삼성전자1우', '005935', 'MERITZ')]), ['KR7005931001', '005935'])
+})
+
+test('합친 종목은 이름도 하나로 보여 준다', () => {
+  const files = [
+    [m('APPLE INC', 'AAPL', { tradeDate: '2026-01-01' })],
+    [t('01-02', 'BUY', 2, 20, { name: '애플', ticker: 'US0378331005', balanceQty: 2 })],
+    [k('01-03', 'BUY', 3, 30, { name: 'Apple Inc' })],
+  ]
+  const u = unify(files.flat(), TABLE)
+  assert.deepEqual(u.trades.map((x) => x.name), ['애플', '애플', '애플']) // ISIN이 있는 쪽(토스)의 이름
+  assert.deepEqual(u.trades.map(u.stock), ['AAPL', 'AAPL', 'AAPL'])
+  assert.deepEqual([...u.names.get('AAPL')!], ['APPLE INC', '애플', 'Apple Inc'])
+
+  const { stocks } = buildTotals(files, '', undefined, TABLE)
+  assert.deepEqual(stocks.map((s) => [s.name, s.buyQty, s.brokers]), [['애플', 6, ['MERITZ', 'TOSS', 'KIWOOM']]])
+  const r = buildReport(files, { tickers: TABLE })!
+  assert.equal(r.metrics.tickers, 1)
+  assert.deepEqual(r.metrics.mostTraded.map((s) => [s.name, s.trades]), [['애플', 3]])
+  // 표가 없으면 토스가 따로 떨어진다 (메리츠와 키움은 정규화한 이름이 같다)
+  assert.equal(buildReport(files)!.metrics.tickers, 2)
+})
+
+test('합친 종목의 분류는 증권사들이 쓴 이름을 모두 본다', () => {
+  const files = [
+    [t('01-02', 'BUY', 1, 10, { name: '가상 반도체', ticker: 'US0378331005', balanceQty: 1 })],
+    [m('VIRTUAL SEMICONDUCTOR BULL 3X ETF', 'AAPL')],
+  ]
+  const r = buildReport(files, { tickers: TABLE })!
+  assert.deepEqual(r.metrics.leverage.names, ['가상 반도체'])
+  assert.equal(r.metrics.leverage.x3, 1)
+})
+
+test('만든 기준표: ISIN, 한글 이름, 영문 이름이 같은 티커를 가리킨다', () => {
+  assert.deepEqual(['US0378331005', '애플', normalize('Apple Inc')].map((x) => TICKERS[x]), ['AAPL', 'AAPL', 'AAPL'])
+  assert.equal(TICKERS.US0846707026, 'BRK.B')
+  assert.ok(Object.keys(TICKERS).length > 30000)
+  const files = [[t('01-02', 'BUY', 1, 10, { name: '테슬라', ticker: 'US88160R1014', balanceQty: 1 })], [m('TESLA INC', 'TSLA')], [k('01-03', 'BUY', 1, 10, { name: '테슬라' })]]
+  assert.equal(buildTotals(files, '', undefined, TICKERS).stocks.length, 1)
 })
 
 test('기간을 주면 그 전 거래는 원가와 남은 수량에만 쓴다', () => {

@@ -2,7 +2,7 @@
 // 금액은 모두 거래 통화 그대로다. 통화가 다르면 따로 합친다.
 import { dedupe, match, opening } from './report.ts'
 import type { Currency, Trade } from './schema.ts'
-import { stockKeys } from './stock.ts'
+import { type Tickers, unify } from './stock.ts'
 import { verify } from './verify.ts'
 
 export type Sums = {
@@ -41,9 +41,9 @@ export const avgCost = (h: Holding) => (h.heldQty > EPS && h.heldCost !== undefi
 
 // from(YYYY-MM-DD)을 주면 금액·수량 합계와 실현손익은 그날부터 센다. 앞선 거래는 원가와 남은 수량을 맞추는 데만 쓴다.
 // to를 주면 그 뒤 거래는 없는 것으로 본다. 남은 수량도 to 기준이다.
-export function buildTotals(files: Trade[][], from = '', to = '9999-12-31'): Totals {
-  const { trades: all } = dedupe(files)
-  const stock = stockKeys(all) // 보고서와 같은 키를 쓰도록 자르기 전의 거래로 정한다
+// tickers = 종목 기준표 (src/tickers.ts).
+export function buildTotals(files: Trade[][], from = '', to = '9999-12-31', tickers?: Tickers): Totals {
+  const { trades: all, stock } = unify(dedupe(files).trades, tickers) // 보고서와 같은 키와 이름을 쓰도록 자르기 전의 거래로 정한다
   const trades = all.filter((t) => t.tradeDate <= to)
   const m = match(trades, from, undefined, stock)
 
@@ -111,16 +111,14 @@ export function buildTotals(files: Trade[][], from = '', to = '9999-12-31'): Tot
     a.heldCost = a.heldQty <= EPS ? 0 : o && o.known && Math.abs(o.qty - a.heldQty) <= EPS ? o.cost : undefined
   }
 
-  // 종목 단위로 묶는다. 이름은 ISIN이 있는 쪽(토스)의 첫 거래 이름을 대표로 쓴다.
-  const names = new Map<string, string>()
-  for (const t of trades) if (t.ticker && !names.has(stock(t))) names.set(stock(t), t.name)
+  // 종목 단위로 묶는다. 이름은 unify가 이미 하나로 맞췄다.
   const stocks = new Map<string, StockTotal>()
   for (const { trades: _, ...a } of accounts.values()) {
     // 그 기간에 사고판 것도, 배당도, 남은 주식도 없으면 뺀다
     if (!a.buyQty && !a.sellQty && !a.dividends && a.heldQty <= EPS) continue
     const k = `${a.key}|${a.currency}`
     const s = stocks.get(k) ?? {
-      key: a.key, name: names.get(a.key) ?? a.name, currency: a.currency, heldQty: 0, heldCost: 0, mismatch: false, brokers: [], accounts: [], ...zero(),
+      key: a.key, name: a.name, currency: a.currency, heldQty: 0, heldCost: 0, mismatch: false, brokers: [], accounts: [], ...zero(),
     }
     add(s, a)
     s.heldQty = r6(s.heldQty + a.heldQty)

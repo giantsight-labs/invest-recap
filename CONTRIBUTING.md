@@ -52,6 +52,8 @@ PDF를 넣으면 **글자 추출 → 증권사 판별과 해석 → 검산 → �
 
 `python3 scripts/logos.py`를 실행하면 로고와 식별자 표(`src/logos.ts`)를 다시 만듭니다. 받을 종목은 스크립트 위쪽 목록에서 고릅니다.
 
+`python3 scripts/tickers.py`를 실행하면 종목 기준표(`src/tickers.ts`)를 다시 만듭니다. 증권사마다 다른 식별자(ISIN, 티커, 종목명)를 티커 하나로 맞춰 같은 종목을 합치는 데 씁니다(`src/stock.ts`). 미국 상장 종목 전체가 들어 있어 크므로, 결산을 만들 때만 불러옵니다.
+
 ## 로컬 자료
 
 - `docs/기획서/`: MVP 기획서입니다 (`k_tradelocal_mvp.md` v1.0, `k_tradelocal_mvp_v1.1.md` v1.1).
