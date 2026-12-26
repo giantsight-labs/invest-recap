@@ -16,6 +16,7 @@ import Result, { type Item, NO_READER } from './Result.tsx'
 import { buildReport, MARKET, overlap, splitMarkets, YEAR } from './report.ts'
 import { type Net, Offline } from './Safe.tsx'
 import type { Currency } from './schema.ts'
+import type { Tickers } from './stock.ts'
 import { Highlight, Metal } from './Cards.tsx'
 import { Logos } from './Logo.tsx'
 import Totals from './Totals.tsx'
@@ -80,6 +81,28 @@ export default function App() {
   const landing = empty && page !== '#start'
   const loading = batch !== null
   const opened = useRef(false)
+  // 종목 기준표(1MB). 첫 파일이 들어오거나 미리 받을 때 받고, 받을 때까지 결산을 만들지 않는다.
+  // 못 받으면 빈 표로 결산을 만든다. 이때는 이름이 같은 종목만 합친다.
+  const [tickers, setTickers] = useState<Tickers>()
+  const asked = useRef<Promise<boolean> | null>(null)
+  const loadTickers = useCallback(
+    () =>
+      (asked.current ??= import('./tickers.ts').then(
+        (m) => {
+          setTickers(m.TICKERS)
+          return true
+        },
+        () => {
+          asked.current = null // 다음에 다시 받는다
+          setTickers((t) => t ?? {})
+          return false
+        },
+      )),
+    [],
+  )
+  useEffect(() => {
+    if (!empty) void loadTickers()
+  }, [empty, loadTickers])
   useEffect(() => {
     // 첫 화면은 이 코드보다 먼저 보인다. 그사이 내려 읽던 자리를 옮기지 않는다
     const first = !opened.current
@@ -128,13 +151,14 @@ export default function App() {
     reader().postMessage(req)
   }
 
-  // 인터넷을 꺼도 읽을 수 있게 글꼴과 읽는 프로그램을 미리 받는다.
+  // 인터넷을 꺼도 읽을 수 있게 글꼴과 읽는 프로그램, 종목 기준표를 미리 받는다.
   const prepare = useCallback(async () => {
     setPrep('loading')
     await Promise.allSettled([...document.fonts].map((f) => f.load()))
     const w = reader()
+    const table = loadTickers()
     // 파일 id와 겹치지 않게 -1로 묻는다
-    const ok = await new Promise<boolean>((done) => {
+    const read = await new Promise<boolean>((done) => {
       const on = (e: MessageEvent<WorkerResponse>) => {
         if (e.data.id !== -1) return
         w.removeEventListener('message', on)
@@ -144,10 +168,11 @@ export default function App() {
       w.addEventListener('error', () => done(false), { once: true })
       w.postMessage({ id: -1 } satisfies WorkerRequest)
     })
+    const ok = (await table) && read
     if (worker.current !== w && worker.current) return // 그사이 모두 지우고 새로 받는 중이다
     setPrep(ok ? 'ready' : 'fail')
     if (!ok) worker.current = null // 다음에는 새 Worker로 다시 받는다
-  }, [reader])
+  }, [reader, loadTickers])
   // 받다가 끊겼으면 다시 연결됐을 때 이어서 받는다
   useEffect(() => {
     const again = () => setPrep((p) => (p === 'fail' ? 'idle' : p))
@@ -236,12 +261,12 @@ export default function App() {
   // 해외와 국내를 모두 거래했으면 고른 쪽만 결산한다. 고른 쪽이 없어지면(파일 빼기) 남은 쪽을 보여 준다.
   const markets = useMemo(() => splitMarkets(files, YEAR), [files])
   const market = markets.find((m) => m.currency === picked) ?? markets[0]
-  const report = useMemo(() => (market ? buildReport(market.files, { year: YEAR }) : null), [market])
-  const totals = useMemo(() => buildTotals(market ? market.files : [], `${YEAR}-01-01`, `${YEAR}-12-31`), [market])
+  const report = useMemo(() => (market && tickers ? buildReport(market.files, { year: YEAR, tickers }) : null), [market, tickers])
+  const totals = useMemo(() => buildTotals(market && tickers ? market.files : [], `${YEAR}-01-01`, `${YEAR}-12-31`, tickers), [market, tickers])
   // 하나씩 넘겨 보는 결과 화면도 같은 2026년 보고서로 만든다.
   const funnel = useMemo(() => report && buildFunnel(report), [report])
   const ready = report !== null
-  const pending = items.some((it) => !it.result)
+  const pending = items.some((it) => !it.result) || (!empty && !tickers)
   // 거래처럼 여러 파일에 겹친 것은 한 번만 센다. 쪽 번호는 파일마다 달라서 원문 줄만 비교한다.
   const unparsed = useMemo(
     () => overlap(items.flatMap((it) => (it.parsed ? [it.parsed.unparsed] : [])), (u) => u.lines.join('\n')).kept.length,
