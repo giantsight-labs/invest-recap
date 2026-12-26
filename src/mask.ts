@@ -15,7 +15,7 @@ const FORM = (
 const MONEY = ['USD', 'KRW', 'JPY', 'HKD', 'CNY', 'EUR', 'RP']
 // 영문 서류에 쓰는 말. 붙여 쓰지 않으므로 낱말 하나가 통째로 같아야 한다.
 const ENGLISH =
-  /^(?:account|no|number|name|date|period|type|description|transaction|transactions|trade|statement|history|details|overseas|domestic|foreign|stock|stocks|securities|buy|bought|purchase|purchased|sell|sold|sale|dividend|dividends|quantity|price|amount|fee|commission|tax|balance|currency|total|deposit|withdrawal|transfer|interest|exchange|rate|settlement|cancel|page|of|and)$/i
+  /^(?:account|no|number|name|date|period|type|description|transaction|transactions|trade|statement|history|details|overseas|domestic|foreign|stock|stocks|securities|buy|bought|purchase|purchased|sell|sold|sale|dividend|dividends|quantity|price|amount|fee|commission|tax|balance|currency|total|deposit|withdrawal|transfer|interest|exchange|rate|settlement|cancel|credit|debit|regular|f|input|dr|page|of|and)$/i
 const long = (a: string, b: string) => b.length - a.length
 const WORD = new RegExp(`^(?:(?:${[...FORM, ...MONEY].sort(long).join('|')})+|및)$`)
 // 증권사 이름은 '(주)'가 붙은 회사 표기만 남긴다. 이름만 있으면 그 회사 주식을 산 것일 수 있다.

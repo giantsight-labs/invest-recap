@@ -59,6 +59,8 @@ test('양식에 쓰는 말만 남기고 가린다', () => {
     ['키움증권', '○○○○'], // 그 회사 주식일 수 있다
     ['키움증권(주)', '키움증권(주)'],
     ['Overseas Stock Buy', 'Overseas Stock Buy'],
+    ['Regular F. Interest', 'Regular F. Interest'],
+    ['Input of DR', 'Input of DR'],
     ['T. Rowe Price Dividend', 'X. Xxxx Xxxxx Xxxxxxxx'],
     ['Kiwoom Securities', 'Xxxxxx Xxxxxxxxxx'],
     ['Kiwoom Securities Co., Ltd.', 'Kiwoom Securities Co., Xxx.'],
@@ -80,7 +82,7 @@ for (const [file, pages] of fixtures) {
     assert.deepEqual(b.trades.map((t) => t.side), a.trades.map((t) => t.side))
     assert.deepEqual(b.unparsed.map((u) => u.page), a.unparsed.map((u) => u.page))
     const text = masked.flat().map((l) => l.text).join('\n')
-    assert.doesNotMatch(text.replaceAll('슈퍼365', ''), /[1-8]|홍|가상|길동/)
+    assert.doesNotMatch(text.replace(/(?:슈퍼|Super)365/g, ''), /[1-8]|홍|가상|길동/)
   })
 }
 
