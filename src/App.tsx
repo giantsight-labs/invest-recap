@@ -16,7 +16,7 @@ import Result, { type Item, NO_READER } from './Result.tsx'
 import { buildReport, MARKET, overlap, splitMarkets, YEAR } from './report.ts'
 import { type Net, Offline } from './Safe.tsx'
 import type { Currency } from './schema.ts'
-import type { Tickers } from './stock.ts'
+import type { Links, Tickers } from './stock.ts'
 import { Highlight, Metal } from './Cards.tsx'
 import { Logos } from './Logo.tsx'
 import Totals from './Totals.tsx'
@@ -85,6 +85,8 @@ export default function App() {
   // 못 받으면 빈 표로 결산을 만든다. 이때는 이름이 같은 종목만 합친다.
   const [tickers, setTickers] = useState<Tickers>()
   const asked = useRef<Promise<boolean> | null>(null)
+  // 사용자가 직접 이은 종목. 다른 것처럼 저장하지 않아 새로고침하거나 모두 지우면 사라진다.
+  const [links, setLinks] = useState<Links>({})
   const loadTickers = useCallback(
     () =>
       (asked.current ??= import('./tickers.ts').then(
@@ -248,6 +250,7 @@ export default function App() {
     setBatch(null)
     setAlerts([])
     setPicked(undefined)
+    setLinks({})
     location.hash = ''
     setPrep('idle') // 읽는 프로그램도 함께 내려가 다시 받아야 한다
   }
@@ -261,8 +264,11 @@ export default function App() {
   // 해외와 국내를 모두 거래했으면 고른 쪽만 결산한다. 고른 쪽이 없어지면(파일 빼기) 남은 쪽을 보여 준다.
   const markets = useMemo(() => splitMarkets(files, YEAR), [files])
   const market = markets.find((m) => m.currency === picked) ?? markets[0]
-  const report = useMemo(() => (market && tickers ? buildReport(market.files, { year: YEAR, tickers }) : null), [market, tickers])
-  const totals = useMemo(() => buildTotals(market && tickers ? market.files : [], `${YEAR}-01-01`, `${YEAR}-12-31`, tickers), [market, tickers])
+  const known = useMemo(() => tickers && { tickers, links }, [tickers, links])
+  const report = useMemo(() => (market && known ? buildReport(market.files, { year: YEAR, ...known }) : null), [market, known])
+  const totals = useMemo(() => buildTotals(market && known ? market.files : [], `${YEAR}-01-01`, `${YEAR}-12-31`, known), [market, known])
+  const link = useCallback((from: string, to: string) => setLinks((prev) => ({ ...prev, [from]: to })), [])
+  const unlink = useCallback((from: string) => setLinks((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => k !== from))), [])
   // 하나씩 넘겨 보는 결과 화면도 같은 2026년 보고서로 만든다.
   const funnel = useMemo(() => report && buildFunnel(report), [report])
   const ready = report !== null
@@ -329,7 +335,7 @@ export default function App() {
       <h2 className="sheet-title">세부 분석</h2>
       {jump}
       <Report report={report} unparsed={unparsed} />
-      {totals.stocks.length > 0 && <Totals totals={totals} />}
+      {totals.stocks.length > 0 && <Totals totals={totals} onLink={link} onUnlink={unlink} />}
       <Notice items={items} />
     </Logos>
   )

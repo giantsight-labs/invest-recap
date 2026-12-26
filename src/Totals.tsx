@@ -3,7 +3,8 @@ import { DASH, money, tone } from './format.ts'
 import { YEAR } from './report.ts'
 import Broker from './Broker.tsx'
 import { Logo } from './Logo.tsx'
-import { avgCost, type Holding, type Totals as T } from './totals.ts'
+import { BROKER } from './schema.ts'
+import { avgCost, type Holding, loose, type Totals as T } from './totals.ts'
 
 const qty = (n: number) => n.toLocaleString('ko-KR', { maximumFractionDigits: 6 })
 const COLS = ['산 수량', '산 금액', '판 수량', '판 금액', '남은 수량', '평균 매수 단가', '실현손익', '배당', '수수료 · 세금']
@@ -39,7 +40,68 @@ function Marks({ h }: { h: Holding }) {
   )
 }
 
-export default function Totals({ totals }: { totals: T }) {
+// 다른 증권사의 종목과 같은지 확인하지 못해 따로 센 종목을 알리고, 사용자가 같은 종목을 골라 잇게 한다.
+// 고르면 바로 합쳐서 다시 계산한다. 이은 종목은 아래에 남아 되돌릴 수 있다.
+function Same({ totals, onLink, onUnlink }: { totals: T; onLink: (from: string, to: string) => void; onUnlink: (from: string) => void }) {
+  const open = loose(totals)
+  const linked = totals.stocks.flatMap((s) => s.linked.map((l) => ({ ...l, to: s.name })))
+  if (!open.length && !linked.length) return null
+  return (
+    <details className="same">
+      <summary>{open.length ? `다른 증권사와 같은 종목인지 확인하지 못한 종목 ${open.length}개` : `직접 이은 종목 ${linked.length}개`}</summary>
+      {open.length > 0 && (
+        <>
+          <p className="muted">
+            증권사마다 종목 이름과 종목코드를 적는 방식이 달라요. 아래 종목은 다른 증권사의 종목과 같은지 확인하지 못해 따로 셌어요. 같은 종목이
+            있으면 골라 주세요. 고르면 한 종목으로 합쳐서 결산을 다시 계산해요.
+          </p>
+          <ul>
+            {open.map(({ stock: s, candidates }) => (
+              <li key={`${s.key}|${s.currency}`}>
+                <span>
+                  <strong>{s.name}</strong>{' '}
+                  <small className="muted">
+                    {s.brokers.map((b) => (
+                      <Broker key={b} id={b} />
+                    ))}
+                  </small>
+                </span>
+                <select aria-label={`같은 종목 고르기: ${s.name}`} value="" onChange={(e) => e.target.value && onLink(s.key, e.target.value)}>
+                  <option value="">같은 종목 고르기</option>
+                  {candidates.map((c) => (
+                    <option key={c.key} value={c.key}>
+                      {c.name} ({c.brokers.map((b) => BROKER[b]).join(', ')})
+                    </option>
+                  ))}
+                </select>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {linked.length > 0 && (
+        <>
+          {open.length > 0 && <h3>직접 이은 종목</h3>}
+          <ul>
+            {linked.map((l) => (
+              <li key={l.key}>
+                <span>
+                  <strong>{l.name}</strong> <small className="muted">({l.brokers.map((b) => BROKER[b]).join(', ')})</small> → <strong>{l.to}</strong>
+                </span>
+                <button type="button" className="secondary" onClick={() => onUnlink(l.key)}>
+                  따로 두기
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p className="muted">고른 내용은 저장하지 않아서 새로고침하면 사라져요.</p>
+    </details>
+  )
+}
+
+export default function Totals({ totals, onLink, onUnlink }: { totals: T; onLink: (from: string, to: string) => void; onUnlink: (from: string) => void }) {
   const [open, setOpen] = useState<Set<string>>(new Set())
   const toggle = (k: string) =>
     setOpen((prev) => {
@@ -55,6 +117,7 @@ export default function Totals({ totals }: { totals: T }) {
       <h2>
         통합 합계
       </h2>
+      <Same totals={totals} onLink={onLink} onUnlink={onUnlink} />
       <details>
         <summary>종목 {totals.stocks.length}개의 수량 · 평균 단가 · 손익 보기</summary>
         <p className="muted">

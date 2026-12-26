@@ -4,7 +4,7 @@ import { buildReport } from '../src/report.ts'
 import type { Trade } from '../src/schema.ts'
 import { normalize, stockKeys, type Tickers, unify } from '../src/stock.ts'
 import { TICKERS } from '../src/tickers.ts'
-import { avgCost, buildTotals, SUMS } from '../src/totals.ts'
+import { avgCost, buildTotals, loose, SUMS } from '../src/totals.ts'
 
 let n = 0
 // 가상 거래. 단가 = 정산금액 ÷ 수량이라 검산을 통과한다. 기본은 토스(ISIN 있음).
@@ -154,7 +154,7 @@ test('합친 종목은 이름도 하나로 보여 준다', () => {
   assert.deepEqual(u.trades.map(u.stock), ['AAPL', 'AAPL', 'AAPL'])
   assert.deepEqual([...u.names.get('AAPL')!], ['APPLE INC', '애플', 'Apple Inc'])
 
-  const { stocks } = buildTotals(files, '', undefined, TABLE)
+  const { stocks } = buildTotals(files, '', undefined, { tickers: TABLE })
   assert.deepEqual(stocks.map((s) => [s.name, s.buyQty, s.brokers]), [['애플', 6, ['MERITZ', 'TOSS', 'KIWOOM']]])
   const r = buildReport(files, { tickers: TABLE })!
   assert.equal(r.metrics.tickers, 1)
@@ -173,12 +173,52 @@ test('합친 종목의 분류는 증권사들이 쓴 이름을 모두 본다', (
   assert.equal(r.metrics.leverage.x3, 1)
 })
 
+test('확인하지 못한 종목을 알리고, 사용자가 이으면 합친다', () => {
+  const files = [
+    [t('01-02', 'BUY', 2, 20, { name: '애플', ticker: 'US0378331005', balanceQty: 2 }), t('01-02', 'BUY', 1, 10, { name: '토스만', ticker: 'US0846707026', balanceQty: 1 })],
+    [k('01-03', 'BUY', 3, 30, { name: '애플 컴퓨터' }), k('01-03', 'BUY', 1, 10, { name: 'Apple Inc' })],
+  ]
+  const known = { tickers: TABLE }
+  const before = buildTotals(files, '', undefined, known)
+  // 키움의 `애플 컴퓨터`만 확인하지 못했다. 후보는 키움에 없는 종목뿐이라, 키움에도 있는 애플(AAPL)은 빠진다
+  assert.deepEqual(loose(before).map((x) => [x.stock.key, x.candidates.map((c) => c.key)]), [['애플컴퓨터:USD', ['BRK.B']]])
+
+  // 한 증권사만 올리면 떨어져 있을 종목이 없다
+  assert.deepEqual(loose(buildTotals([files[1]], '', undefined, known)), [])
+  // 통화가 다른 종목은 후보가 아니다
+  const won = [[k('01-03', 'BUY', 1, 10, { name: '원화종목', currency: 'KRW' })], [t('01-02', 'BUY', 1, 10, { balanceQty: 1 })]]
+  assert.deepEqual(loose(buildTotals(won, '', undefined, known)), [])
+
+  const links = { '애플컴퓨터:USD': 'BRK.B' }
+  const after = buildTotals(files, '', undefined, { ...known, links })
+  assert.deepEqual(after.stocks.map((s) => [s.key, s.name, s.buyQty, s.brokers]), [['BRK.B', '토스만', 4, ['TOSS', 'KIWOOM']], ['AAPL', '애플', 3, ['TOSS', 'KIWOOM']]])
+  assert.deepEqual(after.stocks[0].linked, [{ key: '애플컴퓨터:USD', name: '애플 컴퓨터', brokers: ['KIWOOM'] }])
+  assert.deepEqual(after.stocks[1].linked, [])
+  assert.deepEqual(loose(after), [])
+  // 둘 다 확인하지 못한 짝은 이름뿐인 쪽에서만 묻는다. 기준표가 모르는 ISIN은 종목코드가 있는 종목과만 묻는다
+  const both = [[t('01-02', 'BUY', 1, 10, { balanceQty: 1 })], [k('01-03', 'BUY', 1, 10, { name: '키움만' })], [m('MERITZ ONLY', 'MRTZ')]]
+  assert.deepEqual(
+    loose(buildTotals(both, '', undefined, known)).map((x) => [x.stock.key, x.candidates.map((c) => c.key)]),
+    [['US0000000001', ['MRTZ']], ['키움만:USD', ['US0000000001', 'MRTZ']]], // 후보는 이름순 (가상전자, MERITZ ONLY)
+  )
+  assert.equal(buildReport(files, known)!.metrics.tickers, 3)
+  assert.equal(buildReport(files, { ...known, links })!.metrics.tickers, 2)
+  // 이은 것을 지우면 처음과 같다
+  assert.deepEqual(buildTotals(files, '', undefined, { ...known, links: {} }), before)
+})
+
+test('이은 종목을 다시 이으면 끝까지 따라가고, 돌고 도는 연결에서도 멈춘다', () => {
+  const a = k('01-03', 'BUY', 1, 10, { name: '가' })
+  assert.equal(stockKeys([a], TABLE, { '가:USD': '나:USD', '나:USD': 'AAPL' })(a), 'AAPL')
+  assert.ok(['가:USD', '나:USD'].includes(stockKeys([a], TABLE, { '가:USD': '나:USD', '나:USD': '가:USD' })(a)))
+})
+
 test('만든 기준표: ISIN, 한글 이름, 영문 이름이 같은 티커를 가리킨다', () => {
   assert.deepEqual(['US0378331005', '애플', normalize('Apple Inc')].map((x) => TICKERS[x]), ['AAPL', 'AAPL', 'AAPL'])
   assert.equal(TICKERS.US0846707026, 'BRK.B')
   assert.ok(Object.keys(TICKERS).length > 30000)
   const files = [[t('01-02', 'BUY', 1, 10, { name: '테슬라', ticker: 'US88160R1014', balanceQty: 1 })], [m('TESLA INC', 'TSLA')], [k('01-03', 'BUY', 1, 10, { name: '테슬라' })]]
-  assert.equal(buildTotals(files, '', undefined, TICKERS).stocks.length, 1)
+  assert.equal(buildTotals(files, '', undefined, { tickers: TICKERS }).stocks.length, 1)
 })
 
 test('기간을 주면 그 전 거래는 원가와 남은 수량에만 쓴다', () => {
