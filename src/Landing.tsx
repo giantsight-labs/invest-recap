@@ -1,26 +1,14 @@
 // 파일을 넣기 전의 첫 화면: 무엇인지 → 어떻게 쓰는지 → 왜 안전한지. 안전 문구는 코드와 CSP(public/_headers)로 지켜지는 것만 적는다.
 import { useEffect, useState } from 'react'
-import { BrokerList } from './Broker.tsx'
 import { type Shape, still } from './metal.ts'
-import Open from './Open.tsx'
-import Method from './Method.tsx'
 import Preview from './Preview.tsx'
 import Notice from './Notice.tsx'
 import { YEAR } from './report.ts'
-import { DevTools, Offline, Promises, Source } from './Safe.tsx'
-import { SOON } from './schema.ts'
-import Slot from './Slot.tsx'
+import { type Net, Offline, Promises } from './Safe.tsx'
 import { Metal } from './Cards.tsx'
 import './landing.css'
 
 const SHAPES: Shape[] = ['rise', 'star', 'hourglass', 'ring', 'band']
-
-const EXAMPLE = [
-  ['실현 수익률', '+18.4%'],
-  ['가장 오래 들고 있는 주식', '279일'],
-  ['익절 비율', '62%'],
-  ['올해의 투자 유형', '하락 매수 투자자'],
-]
 
 function Hero() {
   const [at, setAt] = useState(0)
@@ -34,12 +22,10 @@ function Hero() {
 
 export default function Landing({
   dragging,
-  offline,
-  cut,
+  net,
 }: {
   dragging: boolean
-  offline: boolean
-  cut: () => Promise<boolean>
+  net: Net
 }) {
   return (
     <main className="landing">
@@ -54,6 +40,7 @@ export default function Landing({
             <br />
             한눈에 돌아보기
           </h1>
+          <p className="lead">증권사마다 흩어진 거래내역을 하나로 모아 결산해 드려요.</p>
         </div>
       </section>
 
@@ -64,42 +51,29 @@ export default function Landing({
 
       <section className="wrap what">
         <div>
-          <h2>흩어진 거래가 결산 한 편이 돼요</h2>
+          <h2>
+            증권사가 달라도
+            <br />
+            결산은 하나로
+          </h2>
           <p>
-            얼마나 벌었는지, 어떤 종목이 잘됐는지, 나는 어떻게 사고파는 사람인지 보여 줘요. 증권사가 달라도 같은 종목은 합쳐서
-            계산해요.
+            여러 증권사의 거래내역서를 한꺼번에 넣으세요. 같은 종목은 합쳐서, 얼마나 벌었고 어떤 종목이 잘됐는지, 나는 어떤 투자자인지
+            보여 줘요.
           </p>
-          <Preview />
         </div>
-        <figure>
-          <dl>
-            {EXAMPLE.map(([k, v]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{v}</dd>
-              </div>
-            ))}
-          </dl>
-          <figcaption>이해를 돕기 위한 예시예요.</figcaption>
-        </figure>
+        <Preview />
       </section>
 
       <section className="wrap how">
         <h2>거래내역서만 있으면 돼요</h2>
         <ol>
           <li>
-            <h3>증권사에서 PDF를 받아요</h3>
-            <BrokerList />
-            <Open />
-            <p>{SOON}은 준비 중이에요.</p>
-            <p>
-              지금은 해외주식 거래를 읽어요. {YEAR - 1}년에 산 주식을 올해 팔았다면 {YEAR - 1}년 내역서도 함께 준비해 주세요.
-            </p>
-            <Slot label="증권사별 내역서 받는 법 (토스 · 키움 · 메리츠 앱 화면 2~3컷)" width="100%" ratio="16 / 5" />
+            <h3>증권사 앱에서 PDF를 받아요</h3>
+            <p>쓰는 증권사마다 하나씩 받아요. 받는 순서는 ‘시작하기’를 누르면 볼 수 있어요.</p>
           </li>
           <li>
-            <h3>이 페이지에 넣어요</h3>
-            <p>여러 증권사 파일을 한꺼번에 넣어도 돼요. 비밀번호가 걸린 PDF는 비밀번호를 입력하면 열려요.</p>
+            <h3>한꺼번에 넣어요</h3>
+            <p>여러 증권사 파일을 함께 넣어도 돼요. 잠긴 PDF는 비밀번호를 입력하면 열려요.</p>
           </li>
           <li>
             <h3>검산한 결산을 봐요</h3>
@@ -111,22 +85,19 @@ export default function Landing({
       <section className="safe">
         <div className="wrap">
           <h2>
-            거래내역서는
+            내 거래내역은
             <br />
-            내 기기를 떠나지 않아요
+            서버로 가지 않아요
           </h2>
+          <Offline {...net} start />
           <Promises />
-          <Offline offline={offline} cut={cut} />
-          <DevTools />
-          <Source />
         </div>
       </section>
 
       <section className="wrap end">
         <h2>올해를 돌아볼 준비가 됐나요?</h2>
-        <Method />
       </section>
-      <Notice method={false} />
+      <Notice />
     </main>
   )
 }

@@ -1,8 +1,9 @@
-import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { Brokers } from './Broker.tsx'
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import Broker from './Broker.tsx'
 import { parseFile } from './brokers/index.ts'
 import Funnel, { Recap } from './Funnel.tsx'
 import { buildFunnel } from './funnel.ts'
+import Guide, { Shortcuts } from './Guide.tsx'
 import Landing from './Landing.tsx'
 import { seed } from './mock.ts'
 import Loading from './Loading.tsx'
@@ -10,9 +11,9 @@ import Method from './Method.tsx'
 import Password from './Password.tsx'
 import Notice from './Notice.tsx'
 import Report from './Report.tsx'
-import Result, { type Item } from './Result.tsx'
+import Result, { type Item, NO_READER } from './Result.tsx'
 import { buildReport, MARKET, overlap, splitMarkets, YEAR } from './report.ts'
-import { cutPage } from './cut.ts'
+import { type Net, Offline } from './Safe.tsx'
 import type { Currency } from './schema.ts'
 import { Highlight, Metal } from './Cards.tsx'
 import { Logos } from './Logo.tsx'
@@ -25,6 +26,15 @@ import type { WorkerRequest, WorkerResponse } from './worker.ts'
 const onHash = (cb: () => void) => {
   addEventListener('hashchange', cb)
   return () => removeEventListener('hashchange', cb)
+}
+
+const onNet = (cb: () => void) => {
+  addEventListener('online', cb)
+  addEventListener('offline', cb)
+  return () => {
+    removeEventListener('online', cb)
+    removeEventListener('offline', cb)
+  }
 }
 
 // 긴 보고서에서 단락으로 바로 간다. 주소의 #은 페이지를 나누는 데 쓰고 있어 링크 대신 버튼이다.
@@ -59,7 +69,8 @@ export default function App() {
   // 지금 읽는 파일의 id. 있는 동안 기다리는 화면을 보여 준다
   const [batch, setBatch] = useState<number[] | null>(null)
   const [picked, setPicked] = useState<Currency>()
-  const [offline, setOffline] = useState(false) // 이 페이지의 인터넷을 끊었다. 새로고침해야 풀린다
+  const online = useSyncExternalStore(onNet, () => navigator.onLine)
+  const [prep, setPrep] = useState<Net['prep']>('idle')
   // 파일을 넣기 전에는 소개 페이지고, 거기서 시작하기를 누르면 파일 넣는 화면(#start)이다
   const empty = items.length === 0
   const landing = empty && page !== '#start'
@@ -68,7 +79,7 @@ export default function App() {
     scrollTo({ top: 0, behavior: 'instant' })
   }, [page, landing, loading])
 
-  function reader() {
+  const reader = useCallback(() => {
     if (!worker.current) {
       // 첫 파일이 들어올 때 Worker(와 10MB WASM)를 올린다.
       worker.current = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
@@ -95,25 +106,26 @@ export default function App() {
         worker.current = null
         setItems((prev) =>
           prev.map((it) =>
-            it.result ? it : { ...it, result: { id: it.id, kind: 'error', message: '파일을 읽는 프로그램을 불러오지 못했어요.' } },
+            it.result ? it : { ...it, result: { id: it.id, kind: 'error', message: NO_READER } },
           ),
         )
       }
     }
     return worker.current
-  }
+  }, [])
 
   function post(item: Item) {
     const req: WorkerRequest = { id: item.id, bytes: item.bytes, password: password.current || undefined }
     reader().postMessage(req)
   }
 
-  // 이 페이지의 인터넷을 끊는다. 끊은 뒤에는 아무것도 못 받으므로 글꼴과 읽는 프로그램을 먼저 받는다.
-  async function cut() {
+  // 인터넷을 꺼도 읽을 수 있게 글꼴과 읽는 프로그램을 미리 받는다.
+  const prepare = useCallback(async () => {
+    setPrep('loading')
     await Promise.allSettled([...document.fonts].map((f) => f.load()))
     const w = reader()
     // 파일 id와 겹치지 않게 -1로 묻는다
-    const ready = await new Promise<boolean>((done) => {
+    const ok = await new Promise<boolean>((done) => {
       const on = (e: MessageEvent<WorkerResponse>) => {
         if (e.data.id !== -1) return
         w.removeEventListener('message', on)
@@ -123,11 +135,17 @@ export default function App() {
       w.addEventListener('error', () => done(false), { once: true })
       w.postMessage({ id: -1 } satisfies WorkerRequest)
     })
-    const ok = ready && (await cutPage())
-    if (ok) setOffline(true)
-    else worker.current = null // 다음에는 새 Worker로 다시 받는다
-    return ok
-  }
+    if (worker.current !== w && worker.current) return // 그사이 모두 지우고 새로 받는 중이다
+    setPrep(ok ? 'ready' : 'fail')
+    if (!ok) worker.current = null // 다음에는 새 Worker로 다시 받는다
+  }, [reader])
+  // 받다가 끊겼으면 다시 연결됐을 때 이어서 받는다
+  useEffect(() => {
+    const again = () => setPrep((p) => (p === 'fail' ? 'idle' : p))
+    addEventListener('online', again)
+    return () => removeEventListener('online', again)
+  }, [])
+  const net: Net = { online, prep, prepare }
 
   async function add(files: File[]) {
     setTried(false)
@@ -196,8 +214,7 @@ export default function App() {
     setBatch(null)
     setPicked(undefined)
     location.hash = ''
-    // 끊은 뒤에는 새 Worker를 받을 수 없어 페이지를 새로 연다. 연결도 다시 이어진다.
-    if (offline) location.reload()
+    setPrep('idle') // 읽는 프로그램도 함께 내려가 다시 받아야 한다
   }
 
   const lockedFiles = items.filter((it) => it.result?.kind === 'need-password').map((it) => it.name)
@@ -303,7 +320,10 @@ export default function App() {
       </main>
     )
 
-  if (landing) return <Landing dragging={dragging} offline={offline} cut={cut} />
+  // 지금까지 읽은 증권사
+  const read = [...new Set(trades.map((t) => t.broker))]
+
+  if (landing) return <Landing dragging={dragging} net={net} />
 
   return (
     <main className="container night">
@@ -319,31 +339,40 @@ export default function App() {
           <h1>{locked ? '잠긴 파일이 있어요' : ready ? `${YEAR}년 결산이 준비됐어요` : empty ? '거래내역서를 넣어 주세요' : '거래내역서를 더 넣어 주세요'}</h1>
         </hgroup>
         <p className="badge">
-          {offline ? (empty ? '이 페이지의 인터넷을 끊어 뒀어요' : '이 페이지의 인터넷을 끊은 채로 읽었어요') : '파일은 이 브라우저 안에서만 읽고 어디로도 보내지 않아요'}
+          파일은 이 브라우저 안에서만 읽고 서버로 보내지 않아요
         </p>
       </header>
 
-      <article>
-        <label className="drop" data-dragging={dragging || undefined}>
-          {picker}
-          <strong>{dragging ? '여기에 놓으세요' : empty ? '거래내역서 넣기' : '거래내역서 더 넣기'}</strong>
-          <span className="muted">눌러서 고르거나 끌어다 놓으세요. 여러 개도 돼요.</span>
-          <span className="muted"><Brokers /> PDF · {YEAR}년 결산이에요. 2025년에 산 주식을 팔았다면 2025년 내역서도 같이 넣어 주세요</span>
-        </label>
-
+      <article className="put">
+        {/* 결산이 준비됐으면 결과 보기가 먼저다 */}
+        {ready && (
+          <>
+            {read.length > 0 && (
+              <p>
+                {read.map((id) => (
+                  <Broker key={id} id={id} />
+                ))}{' '}
+                거래를 모았어요. 다른 증권사 파일도 더 넣을 수 있어요.
+              </p>
+            )}
+            <a href="#story" role="button" className="foil-button">
+              결과 보기
+            </a>
+          </>
+        )}
         {locked && <Password files={lockedFiles} wrong={tried} onSubmit={retry} />}
 
+        <label className="drop" data-dragging={dragging || undefined}>
+          {picker}
+          <strong>{dragging ? '여기에 놓으세요' : empty ? 'PDF 파일 고르기' : '거래내역서 더 넣기'}</strong>
+          <span className="muted">끌어다 놓아도 돼요. 여러 증권사 파일을 한꺼번에 넣어도 돼요.</span>
+        </label>
+        {empty && <Shortcuts />}
+
         {!empty && (
-          <div className="actions">
-            {ready && (
-              <a href="#story" role="button" className="foil-button">
-                결과 보기
-              </a>
-            )}
-            <button type="button" className="secondary" onClick={purge}>
-              모두 지우기
-            </button>
-          </div>
+          <button type="button" className="secondary" onClick={purge}>
+            모두 지우기
+          </button>
         )}
       </article>
 
@@ -363,6 +392,14 @@ export default function App() {
           {it.result && <Result result={it.result} parsed={it.parsed} />}
         </article>
       ))}
+
+      {empty && <Offline {...net} />}
+
+      {/* 파일이 없을 때는 펼쳐 두고, 넣은 뒤에는 접는다 */}
+      <details key={String(empty)} className="guide-box" open={empty}>
+        <summary>{empty ? '증권사별로 이렇게 받아요' : '다른 증권사 거래내역서 받는 법'}</summary>
+        <Guide />
+      </details>
       <Notice />
     </main>
   )

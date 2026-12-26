@@ -1,11 +1,13 @@
 // 파일 하나를 읽은 결과: 건수, 거래 표, 읽지 못한 거래.
 import { YEAR } from './report.ts'
 import Broker from './Broker.tsx'
-import { BROKERS, SOON, type Parsed, type Trade } from './schema.ts'
+import { BROKERS, type Parsed, type Trade } from './schema.ts'
 import { verify } from './verify.ts'
 import type { WorkerResponse } from './worker.ts'
 
 export type Item = { id: number; name: string; bytes: Uint8Array; result?: WorkerResponse; parsed?: Parsed | null }
+
+export const NO_READER = '파일을 읽는 프로그램을 불러오지 못했어요.'
 
 const inYear = (t: Trade) => t.tradeDate.startsWith(`${YEAR}-`)
 
@@ -20,6 +22,7 @@ function rawText(r: WorkerResponse): string {
 }
 
 const STATUS = { PASS: '통과', FAIL: '오차', SKIP: '제외' }
+const SIDE: Record<Trade['side'], string> = { BUY: '매수', SELL: '매도', DIVIDEND: '배당', ETC: '기타' }
 const usd = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 })
 
 export default function Result({ result, parsed }: { result: WorkerResponse; parsed?: Parsed | null }) {
@@ -28,9 +31,11 @@ export default function Result({ result, parsed }: { result: WorkerResponse; par
     return (
       <>
         <p role="alert">
-          {result.kind === 'error'
+          {result.kind === 'error' && result.message === NO_READER
+            ? '파일을 읽는 프로그램을 받지 못했어요. 인터넷을 잠깐 켜고, 이 파일을 뺀 다음 다시 넣어 주세요.'
+            : result.kind === 'error'
             ? '파일을 열지 못했어요. 파일이 깨졌거나 거래내역서가 아닐 수 있어요.'
-            : `아직 읽을 수 없는 양식이에요. ${BROKERS}의 거래내역서 PDF를 넣어 주세요. ${SOON}은 준비 중이에요.`}
+            : `아직 읽을 수 없는 양식이에요. ${BROKERS}의 거래내역서 PDF를 넣어 주세요. 다른 증권사는 아직 지원하지 않아요.`}
         </p>
         <details>
           <summary>{result.kind === 'error' ? '오류 내용 보기' : '파일에서 읽은 글자 보기'}</summary>
@@ -77,7 +82,7 @@ export default function Result({ result, parsed }: { result: WorkerResponse; par
               {rows.map(({ t, v }) => (
                 <tr key={t.id}>
                   <td>{t.tradeDate}</td>
-                  <td>{t.side}</td>
+                  <td>{SIDE[t.side]}</td>
                   <td>{t.name}</td>
                   <td>{t.ticker}</td>
                   <td>{t.qty}</td>
@@ -98,6 +103,9 @@ export default function Result({ result, parsed }: { result: WorkerResponse; par
       {parsed.unparsed.length > 0 && (
         <>
           <p role="alert">읽지 못한 거래 {parsed.unparsed.length}건 (값을 추측하지 않고 원문 그대로 보여 줍니다)</p>
+          {parsed.unparsed.every((u) => u.lines.every((l) => !/[가-힣]/.test(l))) && (
+            <p className="muted">영문 서류라면 국문으로 다시 받아 넣어 주세요. 영문은 읽지 못하는 거래가 있을 수 있어요.</p>
+          )}
           <pre>{parsed.unparsed.map((u) => `p${u.page}  ${u.lines.join(' | ')}`).join('\n')}</pre>
         </>
       )}

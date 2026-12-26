@@ -186,19 +186,63 @@ button.secondary:hover {
   outline-offset: 2px;
 }
 
-.actions {
-  display: flex;
-  gap: 0.75rem;
-  margin-top: 1rem;
+/* 파일 넣는 상자: 결과 보기 → 비밀번호 → 넣는 칸 → 모두 지우기 */
+.put {
+  display: grid;
+  gap: 1rem;
 }
-
-.actions > * {
-  width: auto;
+.put > * {
   margin: 0;
 }
-
-.actions [href] {
-  flex: 1;
+.put > button {
+  justify-self: start;
+  width: auto;
+}
+/* 증권사 바로가기 */
+.shortcuts p {
+  margin: 0 0 0.5rem;
+  font-size: 0.875rem;
+}
+.shortcuts ul {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+}
+.shortcuts li {
+  margin: 0;
+  list-style: none;
+}
+.shortcuts :is(a, button) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0.75rem;
+  border: 0;
+  border-radius: 1rem;
+  background: var(--fill);
+  color: var(--s-fg);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.shortcuts :is(a, button):hover {
+  background: color-mix(in srgb, var(--fill) 88%, var(--s-fg));
+}
+/* 좁으면 이름이 잘리지 않게 한 줄에 하나씩 */
+@media (max-width: 34rem) {
+  .shortcuts ul {
+    grid-template-columns: 1fr;
+  }
+  .shortcuts :is(a, button) {
+    justify-content: space-between;
+  }
 }
 
 .file > header {
@@ -1184,22 +1228,158 @@ button.password-open {
   object-fit: contain;
 }
 
-/* 증권사 앱 바로가기 (Open.tsx). 휴대폰에서만 그려지고, 어두운 소개 화면과 밝은 대화 화면에서 함께 쓴다 */
-.open {
-  display: grid;
-  gap: 0.5rem;
-  justify-items: start;
+/* 증권사별 거래내역서 받는 법 (Guide.tsx) */
+.guide {
+  container-type: inline-size;
+  word-break: keep-all;
 }
-.open a {
+.guide ul {
+  margin: 0;
+  padding: 0;
+}
+.guide-cards {
+  display: grid;
+  gap: 0.75rem;
+}
+@container (min-width: 40rem) {
+  .guide-cards {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.guide-cards > li {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 1.25rem;
+  border-radius: 1.25rem;
+  background: var(--s-card);
+  color: var(--s-fg);
+  list-style: none;
+}
+.guide h4 {
+  margin: 0 0 1rem;
+  color: inherit;
+  font-size: 1.125rem;
+}
+.guide ol {
+  margin: 0;
+  padding: 0;
+  counter-reset: guide;
+}
+/* 번호 동그라미를 세로 선으로 잇는다 */
+.guide ol li {
+  position: relative;
+  display: flex;
+  gap: 0.75rem;
+  margin: 0;
+  padding-bottom: 0.875rem;
+  color: inherit;
+  line-height: 1.5rem;
+  list-style: none;
+  counter-increment: guide;
+}
+.guide ol li::before {
+  content: counter(guide);
+  z-index: 1;
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: #37373c;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: center;
+}
+.guide ol li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 1.5rem;
+  bottom: 0;
+  left: 0.75rem;
+  border-left: 1px solid var(--s-line);
+}
+.guide-cards a {
+  margin-top: auto;
   padding: 0.625rem 1.125rem;
   border: 1px solid currentColor;
   border-radius: 99rem;
   color: inherit;
   font-weight: 600;
+  text-align: center;
   text-decoration: none;
 }
-.open small {
-  opacity: 0.7;
+.guide .guide-tips {
+  margin-top: 1.25rem;
+  padding-left: 1.125rem;
+}
+.guide-tips li {
+  margin: 0 0 0.375rem;
+  color: var(--s-muted);
+}
+.guide-tips strong {
+  color: var(--s-fg);
+}
+.guide-box {
+  margin-top: 2rem;
+}
+.guide-box > summary {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+/* 와이파이·데이터를 끄고 써 보기 (Safe.tsx). 첫 화면의 밝은 단락에서는 landing.css가 색을 바꾼다 */
+.offline {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+  margin: 2rem 0 0;
+  padding: 1.5rem;
+  border-radius: 1.25rem;
+  background: var(--s-card);
+  word-break: keep-all;
+}
+.offline :is(h3, p, [role='button']) {
+  margin: 0;
+}
+.offline [role='button'] {
+  border-radius: 99rem;
+}
+.offline-tiles {
+  display: flex;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+}
+.offline-tiles li {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: center;
+  width: 7.5rem;
+  margin: 0;
+  padding: 1rem 0.5rem;
+  border-radius: 1.25rem;
+  background: var(--fill);
+  color: var(--s-fg);
+  font-size: 0.875rem;
+  font-weight: 600;
+  list-style: none;
+}
+.offline-tiles li[data-off] {
+  opacity: 0.5;
+}
+.offline-tiles svg {
+  width: 2rem;
+  height: 2rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.offline-status {
+  font-weight: 600;
+}
+.offline small {
+  color: var(--s-muted);
 }
 
 /* 화면 맨 아래의 유의사항 */
@@ -1229,4 +1409,10 @@ button.password-open {
 .notice li {
   margin: 0 0 0.25rem;
   color: inherit;
+}
+
+.notice .source {
+  margin: 1rem 0 0;
+  color: inherit;
+  font-size: inherit;
 }

@@ -52,7 +52,7 @@
 .night .summary .big {
   font-size: clamp(2rem, 11vw, 3.75rem);
 }
-.night :is([role='button'], .actions button, nav button) {
+.night :is([role='button'], .put button, nav button) {
   border-radius: 99rem;
 }
 /* 무지갯빛은 화면마다 한 곳, 지금 누를 만한 버튼에만 쓴다 */
