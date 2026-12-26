@@ -87,6 +87,6 @@ pnpm wrangler d1 create invest-recap-reports
 pnpm wrangler d1 migrations apply DB --remote
 ```
 
-제보는 매일 한 번, 90일이 지난 것을 지웁니다. D1은 복구용 사본(Time Travel)을 최대 30일 더 가지고 있습니다.
+제보는 자동으로 지우지 않습니다. 보낸 사람은 접수 번호로 지울 수 있습니다. 지운 뒤에도 D1은 복구용 사본(Time Travel)을 최대 30일 가지고 있습니다.
 
 이용 단계를 집계하려면 배포하는 컴퓨터의 `.env.production.local`에 `VITE_AMPLITUDE_API_KEY=<Amplitude API 키>`를 적습니다. 키가 없으면 아무것도 보내지 않습니다. 이벤트 목록은 `src/track.ts`에 있습니다.

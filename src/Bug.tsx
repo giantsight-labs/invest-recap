@@ -172,7 +172,7 @@ export default function Bug({ items, label = '오류 제보하기', attach = fal
                   <pre>{masked}</pre>
                 </details>
               )}
-              <p>거래내역서 원본과 파일 이름, 비밀번호는 보내지 않아요. 제보는 90일 뒤에 지우고, 복구용 사본은 최대 30일 더 남아요.</p>
+              <p>거래내역서 원본과 파일 이름, 비밀번호는 보내지 않아요. 보낸 제보는 접수 번호로 지울 수 있고, 지운 뒤에도 복구용 사본은 최대 30일 남아요.</p>
               {step === 'fail' && online && (
                 <p role="alert">
                   보내지 못했어요. 잠시 뒤 다시 보내거나 {github}를 눌러 주세요. GitHub 제보는 누구나 볼 수 있고, 가린 글자는 담지 않아요.

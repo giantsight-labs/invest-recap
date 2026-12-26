@@ -56,11 +56,9 @@ test('잘못된 요청은 저장하지 않는다', async () => {
   }
 })
 
-test('접수 번호로 지우고, 90일 지난 제보를 지운다', async () => {
+test('접수 번호로 제보를 지운다', async () => {
   const { env, calls } = fake()
   const res = await server.fetch(new Request('https://x.test/api/report/ABCD-EFGH-2345', { method: 'DELETE' }), env)
   assert.equal(res.status, 200)
-  await server.scheduled(null, env)
   assert.deepEqual(calls[0].args, ['ABCD-EFGH-2345'])
-  assert.ok(Math.abs(Number(calls[1].args[0]) - (Date.now() / 1000 - 90 * 86400)) < 5)
 })
