@@ -55,7 +55,7 @@ export default function Loading({
           ))}
         </div>
         <footer>
-          <small>파일은 이 브라우저 안에서만 읽고 어디로도 보내지 않아요</small>
+          <small>안전해요! 거래내역서는 서버로 보내지 않고 내 기기에서만 읽어요</small>
           <button type="button" className="secondary" onClick={onPurge}>
             모두 지우기
           </button>

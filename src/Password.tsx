@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react'
 import Slot from './Slot.tsx'
 
 const SAFE = [
-  '비밀번호는 PDF를 여는 데만 쓰고, 파일은 이 브라우저 안에서만 열어요.',
+  '비밀번호는 PDF를 여는 데만 쓰고, 거래내역서는 내 기기에서만 열어요.',
   '비밀번호와 파일을 서버로 보내지 않아요.',
   '어디에도 저장하지 않아요. 새로고침하거나 페이지를 닫으면 사라져요.',
 ]

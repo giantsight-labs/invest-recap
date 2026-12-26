@@ -40,7 +40,7 @@ export function Shortcuts({ more = false }: { more?: boolean }) {
   }
   return (
     <div className="shortcuts">
-      <p className="muted">{more ? '다른 증권사 거래내역서 받기' : '거래내역서가 아직 없다면'}</p>
+      <p className="muted">{more ? '다른 증권사 거래내역서 바로 다운로드하러 가기' : '거래내역서 바로 다운로드하러 가기'}</p>
       <ul>
         {IDS.map((id) => {
           const href = GUIDE[id].link(navigator.userAgent)
