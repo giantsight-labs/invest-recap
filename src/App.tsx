@@ -371,30 +371,32 @@ export default function App() {
       </header>
 
       <article className="put">
-        {/* 결산이 준비됐으면 결과 보기가 먼저다 */}
+        {/* 결산이 준비됐으면 결과 보고서 보기가 먼저다 */}
         {ready && (
           <>
             {read.length > 0 && (
-              <p>
+              <ul className="read" aria-label="넣은 증권사">
                 {read.map((id) => (
-                  <Broker key={id} id={id} />
-                ))}{' '}
-                거래를 모았어요. 다른 증권사 파일도 더 넣을 수 있어요.
-              </p>
+                  <li key={id}>
+                    <Broker id={id} />
+                  </li>
+                ))}
+              </ul>
             )}
-            <a href="#story" role="button" className="foil-button">
-              결과 보기
+            <a href="#story" role="button" className="foil-button cta">
+              결과 보고서 보기
             </a>
           </>
         )}
         {locked && <Password files={lockedFiles} wrong={tried} onSubmit={retry} />}
 
-        <label className="drop" data-dragging={dragging || undefined}>
+        <label className="drop" data-dragging={dragging || undefined} data-more={!empty || undefined}>
           {picker}
-          <strong>{dragging ? '여기에 놓으세요' : empty ? 'PDF 파일 고르기' : '거래내역서 더 넣기'}</strong>
-          <span className="muted">끌어다 놓아도 돼요. 여러 증권사 파일을 한꺼번에 넣어도 돼요.</span>
+          <strong>{dragging ? '여기에 놓으세요' : empty ? 'PDF 파일 고르기' : '거래내역서 추가하기'}</strong>
+          <span className="muted">여러 증권사 파일을 한꺼번에 넣어도 돼요.</span>
         </label>
-        {empty && <Shortcuts />}
+        {/* 더 넣을 때도 증권사 바로가기는 남긴다 */}
+        <Shortcuts more={!empty} />
 
         {!empty && (
           <button type="button" className="secondary" onClick={purge}>
