@@ -20,8 +20,9 @@ test('가상 샘플: 토스 파서가 읽고, 보고서의 유형 축을 채운�
 
   const report = buildReport([trades])!
   assert.deepEqual(report.coverage.excluded, [])
-  const labeled = report.axes.filter((a) => a.label)
-  assert.ok(labeled.length >= 4, report.axes.map((a) => `${a.axis}: ${a.label ?? a.basis}`).join('\n'))
+  // 매매 빈도와 보유 기간은 항상 나오고, 매수 방식·손절 방식·레버리지는 한쪽으로 뚜렷할 때만 나온다
+  assert.deepEqual(report.axes.map((a) => [a.axis, a.label]), [['매매 빈도', '꾸준한'], ['보유 기간', '스윙']])
+  assert.equal(report.type?.label, '스윙')
 
   const { metrics: m } = report
   assert.ok(m.leverage.names.includes('가상 반도체 3배 레버리지 ETF'), m.leverage.names.join())

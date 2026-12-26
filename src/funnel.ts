@@ -38,8 +38,9 @@ export function buildFunnel(report: Report): Step[] {
       rows: [{ label: subtype && `${subtype.label} 성향의`, value: typeName(type) }],
       notes: [],
       basis: [
-        '매매 빈도, 보유 기간, 손실 대응, 매수 방식, 집중도 다섯 가지를 봐요.',
-        '가장 뚜렷한 것이 유형이고, 그다음으로 뚜렷한 것이 보조 성향이에요.',
+        '매매 빈도, 보유 기간, 매수 방식, 손절 방식과 레버리지 상품 비중을 봐요.',
+        '정해진 순서에서 먼저 맞는 것이 유형이고, 그다음으로 맞는 것이 보조 성향이에요.',
+        '매수 방식과 손절 방식은 한쪽으로 뚜렷할 때만 보여 줘요.',
         '금융회사의 투자성향 진단이나 투자 권유가 아니에요.',
       ],
       card: proofsOf([type, subtype]),
