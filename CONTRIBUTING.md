@@ -33,6 +33,12 @@ PDF를 넣으면 **글자 추출 → 증권사 판별과 해석 → 검산 → �
 | `src/verify.ts` | 거래마다 금액 검산 |
 | `src/report.ts`, `src/totals.ts` | 결산 지표와 통합 합계 계산 |
 
+## 첫 화면과 검색
+
+`pnpm build`는 마지막에 `scripts/prerender.ts`로 첫 화면을 그려 `dist/index.html`에 넣습니다. JavaScript를 실행하지 않는 검색 로봇도 본문을 읽게 하려는 것입니다. 브라우저에서는 `src/main.tsx`가 이 HTML을 이어받습니다.
+
+그래서 첫 화면을 그리는 동안에는 `window`, `navigator`, 오늘 날짜처럼 브라우저마다 다른 값을 읽지 않습니다. `useEffect` 안에서 읽거나 `useSyncExternalStore`의 세 번째 인자로 기본값을 줍니다. `style` 속성은 CSP가 막으므로 쓰지 않습니다.
+
 ## 증권사 추가하기
 
 1. `src/brokers/`에 파일을 하나 만들고 판별 함수(`is`)와 파서(`parse`)를 담습니다. 이 폴더의 파일은 `src/schema.ts`, `src/verify.ts`와 같은 폴더의 파일만 가져옵니다.
