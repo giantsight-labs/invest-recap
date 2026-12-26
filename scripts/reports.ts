@@ -1,6 +1,6 @@
 // 오류 제보 보기.
-//   npm run reports                 같은 오류끼리 묶어 많은 순서로 보여 준다
-//   npm run reports -- <접수 번호>   가린 글자를 local-samples/reports/에 픽스처 형식으로 저장하고 지금 파서로 읽어 본다
+//   pnpm reports              같은 오류끼리 묶어 많은 순서로 보여 준다
+//   pnpm reports <접수 번호>   가린 글자를 local-samples/reports/에 픽스처 형식으로 저장하고 지금 파서로 읽어 본다
 // 뒤에 --local을 붙이면 wrangler dev의 로컬 저장소를 본다.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -12,7 +12,7 @@ const id = args.find((a) => !a.startsWith('--'))
 const where = args.includes('--local') ? '--local' : '--remote'
 
 function query<T>(sql: string): T[] {
-  const out = execFileSync('npx', ['wrangler', 'd1', 'execute', 'DB', where, '--json', '--command', sql], {
+  const out = execFileSync('pnpm', ['exec', 'wrangler', 'd1', 'execute', 'DB', where, '--json', '--command', sql], {
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
   })

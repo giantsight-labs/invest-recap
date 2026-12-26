@@ -1,4 +1,4 @@
-// 개발 화면(npm run dev) 전용 가상 데이터. 주소에 ?mock=케이스를 붙이면 파일을 넣은 뒤의 화면을 바로 본다. 배포 번들에는 들어가지 않는다.
+// 개발 화면(pnpm dev) 전용 가상 데이터. 주소에 ?mock=케이스를 붙이면 파일을 넣은 뒤의 화면을 바로 본다. 배포 번들에는 들어가지 않는다.
 // 성명·계좌·종목·금액은 모두 지어낸 값이다. 규칙을 바꾸는 곳이 아니라 화면을 눈으로 확인하는 곳이다.
 import type { Item } from './Result.tsx'
 import type { Trade, Unparsed } from './schema.ts'

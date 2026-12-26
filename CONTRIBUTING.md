@@ -4,11 +4,11 @@ React, TypeScript, Vite로 만든 정적 웹 앱입니다. 서버는 오류 제�
 
 ## 시작하기
 
-Node 22.19 이상이 필요합니다.
+Node 22.19 이상과 [pnpm](https://pnpm.io/installation)이 필요합니다.
 
 ```sh
-npm install
-npm run dev
+pnpm install
+pnpm dev
 ```
 
 주소 뒤에 `?mock=ok`를 붙이면 파일 없이 가상 데이터로 결과 화면을 볼 수 있습니다. 다른 예시는 `src/mock.ts`의 `CASES`에 있습니다.
@@ -16,10 +16,10 @@ npm run dev
 ## 올리기 전에 확인하기
 
 ```sh
-npm run lint
-npm test
-npm run build
-npm run preview   # 배포와 같은 보안 헤더로 확인
+pnpm lint
+pnpm test
+pnpm build
+pnpm preview   # 배포와 같은 보안 헤더로 확인
 ```
 
 ## 코드 구조
@@ -38,7 +38,7 @@ PDF를 넣으면 **글자 추출 → 증권사 판별과 해석 → 검산 → �
 1. `src/brokers/`에 파일을 하나 만들고 판별 함수(`is`)와 파서(`parse`)를 담습니다. 이 폴더의 파일은 `src/schema.ts`, `src/verify.ts`와 같은 폴더의 파일만 가져옵니다.
 2. `src/brokers/index.ts`의 `PARSERS`에 한 줄을 더합니다.
 3. `test/fixtures/`에 가상 데이터를 넣습니다. 이름은 `toss-usd.json`처럼 증권사 이름(소문자)으로 시작합니다. 좌표는 실제 양식을 따르되 **이름, 계좌, 금액은 모두 지어낸 값**이어야 합니다.
-4. `npm test`를 실행합니다. 공통 테스트가 판별 겹침, 검산, 날짜, 계좌 가림을 자동으로 확인합니다.
+4. `pnpm test`를 실행합니다. 공통 테스트가 판별 겹침, 검산, 날짜, 계좌 가림을 자동으로 확인합니다.
 
 ## 종목 로고
 
@@ -63,28 +63,28 @@ PDF를 넣으면 **글자 추출 → 증권사 판별과 해석 → 검산 → �
 ## 오류 제보 보기
 
 ```sh
-npm run reports                  # 같은 오류끼리 묶어서 보기
-npm run reports -- <접수 번호>    # 가린 글자를 local-samples/reports/에 저장하고 지금 파서로 읽어 보기
+pnpm reports               # 같은 오류끼리 묶어서 보기
+pnpm reports <접수 번호>    # 가린 글자를 local-samples/reports/에 저장하고 지금 파서로 읽어 보기
 ```
 
 저장된 파일은 `test/fixtures/`와 같은 형식입니다. 0이 아닌 숫자가 모두 9라 날짜와 금액은 지어낸 값으로 바꿔서 테스트에 넣습니다.
 
-내 컴퓨터에서 접수까지 해 보려면 `npm run build`, `npx wrangler d1 migrations apply DB --local`, `npx wrangler dev`를 차례로 실행합니다. `npm run dev` 화면의 제보도 이 서버로 갑니다.
+내 컴퓨터에서 접수까지 해 보려면 `pnpm build`, `pnpm wrangler d1 migrations apply DB --local`, `pnpm wrangler dev`를 차례로 실행합니다. `pnpm dev` 화면의 제보도 이 서버로 갑니다.
 
 ## 배포
 
 Cloudflare Workers의 정적 파일 호스팅을 씁니다. 설정은 `wrangler.jsonc`에 있고, `giantsight.com`이 있는 Cloudflare 계정이 필요합니다.
 
 ```sh
-npx wrangler login
-npm run deploy    # 빌드 후 배포
+pnpm wrangler login
+pnpm run deploy    # 빌드 후 배포
 ```
 
 오류 제보 저장소(D1)는 처음 한 번 만들고, 나온 `database_id`를 `wrangler.jsonc`의 `d1_databases`에 적습니다. `migrations/`가 바뀌면 배포 전에 두 번째 명령을 다시 실행합니다.
 
 ```sh
-npx wrangler d1 create invest-recap-reports
-npx wrangler d1 migrations apply DB --remote
+pnpm wrangler d1 create invest-recap-reports
+pnpm wrangler d1 migrations apply DB --remote
 ```
 
 제보는 매일 한 번, 90일이 지난 것을 지웁니다. D1은 복구용 사본(Time Travel)을 최대 30일 더 가지고 있습니다.
