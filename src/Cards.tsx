@@ -3,6 +3,7 @@ import { type PointerEvent, useEffect, useRef, useState } from 'react'
 import { DASH, money } from './format.ts'
 import { FOIL, METAL, paint, type Shape, SHAPES, still } from './metal.ts'
 import { MARKET, type Report, typeName } from './report.ts'
+import { track } from './track.ts'
 import './story.css'
 
 const MORPH = 900 // 다음 모양으로 녹아 가는 시간(ms)
@@ -152,6 +153,7 @@ export function Highlight({ report }: { report: Report }) {
     const text = [`${title} · ${typeName(type)}`, ...nums.map(([k, v]) => `${k}: ${v}`), '스노우볼'].join('\n')
     try {
       await navigator.clipboard.writeText(text)
+      track('snowball_result_copied')
       setSaid('글을 복사했어요. 붙여 넣으면 돼요.')
     } catch {
       setSaid('복사하지 못했어요. 브라우저가 클립보드를 막고 있어요.')
@@ -162,12 +164,14 @@ export function Highlight({ report }: { report: Report }) {
     try {
       // Safari는 누른 순간에 write를 불러야 해서 Blob 대신 Promise를 넘긴다
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': image })])
+      track('snowball_result_copied')
       setSaid('이미지를 복사했어요. 붙여 넣으면 돼요.')
     } catch {
       // 클립보드에 이미지를 못 넣는 브라우저는 파일로 저장한다
       const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await image), download: `스노우볼-투자결산-${c.year}-${MARKET[x.currency]}.png` })
       a.click()
       setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+      track('snowball_result_copied')
       setSaid('이미지를 파일로 저장했어요.')
     }
   }

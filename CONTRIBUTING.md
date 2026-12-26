@@ -57,6 +57,7 @@ PDF를 넣으면 **글자 추출 → 증권사 판별과 해석 → 검산 → �
 - ‘이 페이지 인터넷 끊기’(`src/cut.ts`)만 예외로 `<meta>` CSP를 겹쳐 넣습니다. Worker에는 닿지 않으므로 Worker 안에서는 통신 기능을 지웁니다. 끊은 뒤에 새로 받아야 하는 코드(동적 import 등)를 넣으면 끊긴 화면에서 동작하지 않습니다.
 - 파일을 밖으로 보내거나 기기에 저장하는 코드는 넣지 않습니다.
 - "모두 지우기"는 Worker를 끝내고 참조를 놓는 것입니다. JS로는 메모리를 0으로 덮어쓸 수 없어서 물리적 소거는 보장하지 않습니다.
+- 이용 단계는 `src/track.ts`로만 집계합니다. 이벤트 이름 말고는 아무 값도 붙이지 않습니다.
 
 ## 배포
 
@@ -66,3 +67,5 @@ Cloudflare Workers의 정적 파일 호스팅을 씁니다. 설정은 `wrangler.
 npx wrangler login
 npm run deploy    # 빌드 후 배포
 ```
+
+이용 단계를 집계하려면 배포하는 컴퓨터의 `.env.production.local`에 `VITE_AMPLITUDE_API_KEY=<Amplitude API 키>`를 적습니다. 키가 없으면 아무것도 보내지 않습니다. 이벤트 목록은 `src/track.ts`에 있습니다.

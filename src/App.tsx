@@ -18,6 +18,7 @@ import { Highlight, Metal } from './Cards.tsx'
 import { Logos } from './Logo.tsx'
 import Totals from './Totals.tsx'
 import { buildTotals } from './totals.ts'
+import { track } from './track.ts'
 import './night.css'
 import type { WorkerRequest, WorkerResponse } from './worker.ts'
 
@@ -219,6 +220,21 @@ export default function App() {
     () => overlap(items.flatMap((it) => (it.parsed ? [it.parsed.unparsed] : [])), (u) => u.lines.join('\n')).kept.length,
     [items],
   )
+
+  // 어느 단계까지 갔는지만 센다. 무엇을 보내는지는 track.ts에 있다
+  const failed = items.some((it) => it.result && it.result.kind !== 'need-password' && !it.parsed)
+  useEffect(() => {
+    if (landing) track('snowball_landing_viewed')
+    else if (empty) track('snowball_upload_viewed')
+    else track('snowball_statement_added')
+    if (locked) track('snowball_statement_locked')
+    if (failed) track('snowball_statement_failed')
+    if (!ready || pending) return
+    track('snowball_report_ready')
+    if (loading) return
+    if (page === '#story') track('snowball_story_viewed')
+    if (page === '#report') track('snowball_report_viewed')
+  }, [landing, empty, locked, failed, ready, pending, loading, page])
 
   const picker = (
     <input
