@@ -35,13 +35,13 @@ export function Promises() {
 // online: 기기가 인터넷에 연결돼 있는지. prep: 읽는 프로그램과 글꼴을 받아 두었는지. 다 받아야 인터넷을 꺼도 결산이 나온다.
 export type Net = { online: boolean; prep: 'idle' | 'loading' | 'ready' | 'fail'; prepare: () => void }
 
-// 꺼진 와이파이와 데이터. 휴대폰 빠른 설정의 단추처럼 그린다.
-const OFF = [
-  ['와이파이', 'M2.5 9a14 14 0 0 1 19 0M5.8 12.6a9 9 0 0 1 12.4 0M9 16a4.4 4.4 0 0 1 6 0M12 19.4v.1'],
-  ['데이터', 'M4 20v-3M9.3 20v-6.5M14.7 20V9.5M20 20V5'],
+// 휴대폰 안의 체크 표시와 줄을 그은 서버.
+const TILES = [
+  ['내 기기에서 계산', 'M7 2.5h10a1.5 1.5 0 0 1 1.5 1.5v16a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 20V4A1.5 1.5 0 0 1 7 2.5zM9 12l2.2 2.2L15.2 10'],
+  ['서버로 전송 안 함', 'M5 4h14v6.5H5zM5 13.5h14V20H5zM8.5 7.2v.1M8.5 16.7v.1M2.5 2.5l19 19'],
 ]
 
-// 와이파이와 데이터를 끄고 써 보게 한다. 첫 화면과 파일 넣는 화면이 함께 쓴다. 보이기 시작하면 필요한 것을 미리 받는다.
+// 거래내역서가 서버로 가지 않는다고 알리고, 와이파이와 데이터를 끄고 직접 확인해 보게 한다. 첫 화면과 파일 넣는 화면이 함께 쓴다. 보이기 시작하면 필요한 것을 미리 받는다.
 // start: 파일 넣는 화면으로 가는 링크를 보여 줄지. 이미 그 화면이면 뺀다.
 export function Offline({ online, prep, prepare, start }: Net & { start?: boolean }) {
   const box = useRef<HTMLElement>(null)
@@ -57,20 +57,19 @@ export function Offline({ online, prep, prepare, start }: Net & { start?: boolea
 
   const ready = prep === 'ready'
   return (
-    <section ref={box} className="offline" aria-label="인터넷 끄고 써 보기">
+    <section ref={box} className="offline" aria-label="거래내역서 보안 안내">
       <ul className="offline-tiles" aria-hidden="true">
-        {OFF.map(([name, d]) => (
-          <li key={name} data-off={online ? undefined : ''}>
+        {TILES.map(([name, d]) => (
+          <li key={name}>
             <svg viewBox="0 0 24 24">
               <path d={d} />
-              <path d="M3.5 3.5l17 17" />
             </svg>
-            {name} 끄기
+            {name}
           </li>
         ))}
       </ul>
-      <h3>와이파이와 데이터를 끄고 써 보세요</h3>
-      <p>계산을 모두 내 기기에서 하니까 인터넷이 없어도 결산이 나와요.</p>
+      <h3>거래내역서를 서버로 보내지 않아요</h3>
+      <p>파일을 읽고 계산하는 일을 모두 내 기기에서 해요. 와이파이와 데이터를 꺼도 결산이 나오니 직접 확인해 보세요.</p>
       <p role="status" className="offline-status" data-ready={ready || undefined}>
         {ready
           ? online

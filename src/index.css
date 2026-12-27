@@ -1374,6 +1374,43 @@ button.password-open {
   margin-left: 0.6em;
 }
 
+/* 아직 지원하지 않는 증권사 (Broker.tsx). 첫 화면과 파일 넣는 화면이 함께 쓴다 */
+.unsupported {
+  margin-top: 2rem;
+  color: var(--s-muted);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+.unsupported ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.375rem 0.875rem;
+  margin: 0.625rem 0 0;
+  padding: 0;
+}
+.unsupported li {
+  margin: 0;
+  color: inherit;
+  list-style: none;
+}
+.unsupported img {
+  filter: grayscale(1);
+  opacity: 0.7;
+}
+
+/* 파일 넣는 화면에서는 위의 증권사 바로가기와 왼쪽을 맞춘다 */
+.put .unsupported {
+  margin-top: 1.25rem;
+  text-align: left;
+}
+.put .unsupported p {
+  margin: 0;
+}
+.put .unsupported ul {
+  justify-content: flex-start;
+}
+
 /* 종목 로고. 어두운 로고가 밤 화면에서도 보이게 흰 바탕을 깐다 */
 .logo {
   margin-right: 0.4em;
@@ -1482,7 +1519,7 @@ button.password-open {
   font-weight: 600;
 }
 
-/* 와이파이·데이터를 끄고 써 보기 (Safe.tsx). 첫 화면의 밝은 단락에서는 landing.css가 색을 바꾼다 */
+/* 거래내역서가 서버로 가지 않는다는 안내 (Safe.tsx). 첫 화면의 밝은 단락에서는 landing.css가 색을 바꾼다 */
 .offline {
   display: grid;
   gap: 1rem;
@@ -1519,9 +1556,6 @@ button.password-open {
   font-weight: 600;
   list-style: none;
 }
-.offline-tiles li[data-off] {
-  opacity: 0.5;
-}
 .offline-tiles svg {
   width: 2rem;
   height: 2rem;
@@ -1529,6 +1563,7 @@ button.password-open {
   stroke: currentColor;
   stroke-width: 2;
   stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .offline-status {
   font-weight: 600;

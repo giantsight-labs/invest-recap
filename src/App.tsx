@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import Broker from './Broker.tsx'
+import Broker, { Unsupported } from './Broker.tsx'
 import Bug from './Bug.tsx'
 import { isBlocking, readPages } from './bug.ts'
 import Funnel, { Recap } from './Funnel.tsx'
@@ -497,6 +497,7 @@ export default function App() {
         </label>
         {/* 더 넣을 때도 증권사 바로가기는 남긴다 */}
         <Shortcuts more={!empty} />
+        <Unsupported />
 
         {!empty && (
           <button type="button" className="secondary" onClick={purge}>

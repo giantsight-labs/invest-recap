@@ -185,29 +185,6 @@
 .preview .card-stage {
   max-width: 16rem;
 }
-.unsupported {
-  margin-top: 2rem;
-  color: var(--s-muted);
-  font-size: 0.8125rem;
-  text-align: center;
-}
-.unsupported ul {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.375rem 0.875rem;
-  margin: 0.625rem 0 0;
-  padding: 0;
-}
-.unsupported li {
-  margin: 0;
-  color: inherit;
-  list-style: none;
-}
-.unsupported img {
-  filter: grayscale(1);
-  opacity: 0.7;
-}
 
 /* 쓰는 방법 */
 .landing .how {
@@ -260,7 +237,7 @@
   max-width: 27rem;
   margin-top: 0.5rem;
 }
-/* 인터넷 끄기 상자(index.css .offline)를 밝은 바탕에 맞춘다 */
+/* 보안 안내 상자(index.css .offline)를 밝은 바탕에 맞춘다 */
 .landing .safe .offline {
   margin-top: 3rem;
   padding: clamp(1.5rem, 4vw, 2.5rem);
