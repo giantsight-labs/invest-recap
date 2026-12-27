@@ -5,8 +5,8 @@ import { TypeCard } from './Cards.tsx'
 import { type Proof, YEAR } from './report.ts'
 
 const PROOFS: Proof[] = [
-  { axis: '매수 방식', label: '하락 매수', lead: '18번 중 14번', text: '평균 단가보다 싸게 더 샀어요' },
-  { axis: '매매 빈도', label: '꾸준한', lead: '한 달 4.2번', text: '평균 이만큼 사고팔았어요' },
+  { axis: '매수 방식', label: '물타기', lead: '29번 중 18번', text: '평균 단가보다 싸게 더 샀어요' },
+  { axis: '보유 기간', label: '스윙', lead: '46일', text: '판 주식을 보통 이만큼 들고 있었어요' },
 ]
 
 export default function Preview() {
@@ -17,7 +17,7 @@ export default function Preview() {
       <svg className="merge" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true">
         <path d="M50 0C50 40 150 20 150 60M150 0V60M250 0C250 40 150 20 150 60" />
       </svg>
-      <TypeCard label={`${YEAR}년 투자 유형`} name="하락 매수 투자자" proofs={PROOFS} />
+      <TypeCard label={`${YEAR}년 투자 유형`} name="물타기 투자자" proofs={PROOFS} />
       <Unsupported />
     </div>
   )

@@ -109,18 +109,18 @@ test('꾸준히 산 종목은 세 달 이상 산 종목이 있을 때만, 불타
   assert.ok(!funnel([t('2026-01-05', 'BUY', 1, 50), t('2026-02-05', 'BUY', 1, 50)]).some((x) => x.id === 'steady'))
 })
 
-test('유형이 있으면 첫 화면이고, 두 번째로 뚜렷한 축이 보조 성향이다', () => {
-  // 5번 모두 사서 이틀 뒤에 팔았다: 단기 투자자, 매매 빈도는 느긋한
+test('유형이 있으면 첫 화면이고, 순서에서 그다음으로 맞는 축이 보조 성향이다', () => {
+  // 서로 다른 5종목을 사서 이틀 뒤에 팔았다: 단타 투자자, 매수 방식은 신규 진입
   const r = buildReport(
     [[1, 2, 3, 4, 5].flatMap((m) => [t(`2026-0${m}-01`, 'BUY', 10, 1000, `종목${m}`), t(`2026-0${m}-03`, 'SELL', 10, 1100, `종목${m}`)])],
     { year: 2026 },
   )!
-  assert.deepEqual([r.type?.label, r.subtype?.label], ['단기', '느긋한'])
+  assert.deepEqual([r.type?.label, r.subtype?.label], ['단타', '신규 진입'])
   const f = buildFunnel(r)
   assert.equal(f[0].id, 'type')
-  assert.deepEqual(f[0].rows, [{ label: '느긋한 성향의', value: '단기 투자자' }])
-  assert.equal(f[0].summary, '느긋한 성향의 단기 투자자')
-  // 카드 뒷면에는 유형과 보조 성향의 근거만, 아래로 내리면 나머지도 이어진다
-  assert.deepEqual(f[0].card!.map((p) => [p.label, p.lead]), [['단기', '2일'], ['느긋한', '한 달 2.0번']])
-  assert.deepEqual(f[0].proofs!.map((p) => p.label), ['단기', '느긋한', '분산'])
+  assert.deepEqual(f[0].rows, [{ label: '신규 진입 성향의', value: '단타 투자자' }])
+  assert.equal(f[0].summary, '신규 진입 성향의 단타 투자자')
+  // 카드 뒷면에는 유형과 보조 성향의 근거만, 아래로 내리면 나머지도 이어진다. 손절 방식과 레버리지는 이름이 없어 빠진다
+  assert.deepEqual(f[0].card!.map((p) => [p.label, p.lead]), [['단타', '2일'], ['신규 진입', '5번 중 5번']])
+  assert.deepEqual(f[0].proofs!.map((p) => p.label), ['단타', '신규 진입', '느긋한'])
 })
