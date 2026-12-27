@@ -3,7 +3,7 @@
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
-  max-width: 30rem;
+  max-width: calc(30rem + 2 * var(--pico-spacing));
   padding-bottom: 0;
 }
 .funnel > nav {
