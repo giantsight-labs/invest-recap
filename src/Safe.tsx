@@ -83,7 +83,7 @@ export function Offline({ online, prep, prepare, start }: Net & { start?: boolea
             : '필요한 파일을 받기 전에 인터넷이 꺼졌어요. 잠깐 다시 켜 주세요.'}
       </p>
       {start && ready && !online && (
-        <a href="#start" role="button">
+        <a href="#start" role="button" className="cta">
           거래내역서 넣기
         </a>
       )}

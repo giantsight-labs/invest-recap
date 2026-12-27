@@ -24,7 +24,7 @@ export default function Password({ files, wrong, onSubmit }: { files: string[]; 
 
   return (
     <>
-      <button type="button" className="password-open" onClick={open}>
+      <button type="button" className="password-open cta" onClick={open}>
         비밀번호 입력하기
       </button>
       {/* 바깥(어두운 배경)을 누르면 닫는다. Esc는 브라우저가 닫아 준다. */}
@@ -84,7 +84,7 @@ export default function Password({ files, wrong, onSubmit }: { files: string[]; 
                 비밀번호가 맞지 않는 파일이 있어요. 다시 넣어 주세요.
               </p>
             )}
-            <button type="submit">파일 열기</button>
+            <button type="submit" className="cta">파일 열기</button>
           </form>
         </article>
       </dialog>

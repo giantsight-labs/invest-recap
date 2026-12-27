@@ -48,7 +48,7 @@ export default function Landing({
       </section>
 
       {/* 스크롤해도 화면 아래에 떠 있는 하나뿐인 버튼. 파일 넣는 화면(#start)으로 간다 */}
-      <a href="#start" className="start" data-dragging={dragging || undefined}>
+      <a href="#start" className="start cta" data-dragging={dragging || undefined}>
         {dragging ? '여기에 놓으세요' : '시작하기'}
       </a>
 

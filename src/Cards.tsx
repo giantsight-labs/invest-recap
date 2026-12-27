@@ -3,6 +3,7 @@ import { type PointerEvent, useEffect, useRef, useState } from 'react'
 import { DASH, money } from './format.ts'
 import { FOIL, METAL, paint, type Shape, SHAPES, still } from './metal.ts'
 import { MARKET, type Proof, proofsOf, type Report, typeName } from './report.ts'
+import { drawRecap } from './picture.ts'
 import { track } from './track.ts'
 import './story.css'
 
@@ -89,49 +90,6 @@ export function TypeCard({ label, name, proofs }: { label: string; name: string;
   )
 }
 
-const NOTICE = '올린 거래내역서만으로 계산해 실제 계좌와 다를 수 있어요 · 투자 권유가 아니에요'
-
-// 공유 이미지. 화면의 핵심 카드를 캔버스에 다시 그린다 (DOM을 찍는 라이브러리 없이). 색은 story.css 변수에서 읽는다.
-async function draw(title: string, type: string, nums: [string, string][]): Promise<Blob> {
-  await document.fonts.ready
-  const css = getComputedStyle(document.documentElement)
-  const color = (name: string) => css.getPropertyValue(name).trim()
-  const [W, H, P] = [1080, 1350, 72]
-  const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H })
-  const g = canvas.getContext('2d')!
-  // 넓이 w에 들어갈 때까지 글자를 줄인다. 반까지 줄여도 넘치면 fillText가 눌러 담는다.
-  const put = (text: string, x: number, y: number, w: number, weight: number, px: number, fill: string) => {
-    g.fillStyle = fill
-    let size = px
-    do g.font = `${weight} ${size}px 'Pretendard Variable', Pretendard, sans-serif`
-    while (g.measureText(text).width > w && (size -= 2) > px / 2)
-    g.fillText(text, x, y, w)
-  }
-  g.fillStyle = color('--s-bg')
-  g.fillRect(0, 0, W, H)
-  put(title, P, 116, W - 2 * P, 600, 40, color('--s-fg'))
-  // --s-foil과 같은 색
-  const foil = g.createLinearGradient(P, 170, W - P, 530)
-  for (const [at, c] of [[0, '#e9e4f2'], [0.35, '#bcd6f5'], [0.65, '#f2c9b8'], [1, '#dfeee2']] as const) foil.addColorStop(at, c)
-  g.fillStyle = foil
-  g.beginPath()
-  g.roundRect(P, 170, W - 2 * P, 360, 40)
-  g.fill()
-  put('올해의 투자 유형', P + 48, 250, W - 2 * P - 96, 600, 34, color('--s-ink'))
-  put(type, P + 48, 466, W - 2 * P - 96, 700, 104, color('--s-ink'))
-  const col = (W - 2 * P) / 2
-  nums.forEach(([k, v], i) => {
-    const x = P + (i % 2) * col
-    const y = 630 + Math.floor(i / 2) * 155
-    put(k, x, y, col - 32, 500, 30, color('--s-muted'))
-    put(v, x, y + 62, col - 32, 700, 50, color('--s-fg'))
-  })
-  put('스노우볼 · 거래내역서는 내 기기를 떠나지 않아요', P, H - 116, W - 2 * P, 500, 28, color('--s-muted'))
-  // 이미지는 사이트 밖으로 나가므로 유의사항(Notice.tsx)을 한 줄로 줄여 함께 싣는다
-  put(NOTICE, P, H - 72, W - 2 * P, 400, 24, color('--s-muted'))
-  return new Promise((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error('이미지를 만들지 못했어요'))), 'image/png'))
-}
-
 // 1. 핵심 카드: 이것만 봐도 한 해를 알 수 있게. 이미지나 글로 복사해 붙여 넣을 수 있다.
 export function Highlight({ report }: { report: Report }) {
   const { coverage: c, metrics: x, type, subtype } = report
@@ -160,7 +118,7 @@ export function Highlight({ report }: { report: Report }) {
     }
   }
   async function copyImage() {
-    const image = draw(title, typeName(type), nums)
+    const image = drawRecap(title, typeName(type), nums)
     try {
       // Safari는 누른 순간에 write를 불러야 해서 Blob 대신 Promise를 넘긴다
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': image })])
@@ -194,15 +152,15 @@ export function Highlight({ report }: { report: Report }) {
         </dl>
       </div>
       <div className="share">
-        <button type="button" onClick={copyImage}>
+        <button type="button" className="cta" onClick={copyImage}>
           이미지 복사
         </button>
-        <button type="button" className="secondary" onClick={copyText}>
+        <button type="button" className="secondary cta" onClick={copyText}>
           글 복사
         </button>
       </div>
       <p className="muted" role="status">
-        {said || '이미지와 글은 이 기기에서 만들어요. 본전(±1%)인 매도는 익절·손절에서 뺐어요.'}
+        {said}
       </p>
     </article>
   )

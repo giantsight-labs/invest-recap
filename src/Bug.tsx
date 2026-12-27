@@ -117,10 +117,10 @@ export default function Bug({ items, label = '오류 제보하기', attach = fal
               </ul>
               <p>제보해 주시면 이 양식을 읽을 수 있게 고치는 데 써요. 거래내역서 원본은 보내지 않고, 이름·계좌·종목·금액을 가린 정보만 보내요.</p>
               <footer className="bug-buttons">
-                <button type="button" onClick={() => setStep('form')}>
+                <button type="button" className="cta" onClick={() => setStep('form')}>
                   제보하기
                 </button>
-                <button type="button" className="secondary" onClick={close}>
+                <button type="button" className="secondary cta" onClick={close}>
                   닫기
                 </button>
               </footer>
@@ -181,7 +181,7 @@ export default function Bug({ items, label = '오류 제보하기', attach = fal
               {/* 인터넷을 끄고 써 보라고 안내하므로 꺼져 있는 일이 흔하다 */}
               {!online && <p role="status">지금 인터넷이 꺼져 있어요. 다시 켜면 보낼 수 있어요. 넣은 파일은 그대로 있어요.</p>}
               <footer>
-                <button type="submit" disabled={!online || step === 'busy'} aria-busy={step === 'busy' || undefined}>
+                <button type="submit" className="cta" disabled={!online || step === 'busy'} aria-busy={step === 'busy' || undefined}>
                   {step === 'busy' ? '보내는 중' : step === 'fail' ? '다시 보내기' : '동의하고 보내기'}
                 </button>
               </footer>
@@ -194,7 +194,7 @@ export default function Bug({ items, label = '오류 제보하기', attach = fal
                 알려 주셔서 고마워요. 접수 번호는 <strong className="receipt">{receipt}</strong>이에요. 제보를 지우고 싶을 때 필요하니 적어 두세요.
               </p>
               <footer>
-                <button type="button" onClick={close}>
+                <button type="button" className="cta" onClick={close}>
                   닫기
                 </button>
               </footer>

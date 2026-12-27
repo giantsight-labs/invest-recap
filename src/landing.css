@@ -52,15 +52,10 @@
   width: auto;
   max-width: calc(72rem - 2 * var(--gutter)); /* 넓은 화면에서는 본문 폭에 맞춘다 */
   margin: 0 auto;
-  padding: 1.125rem 1.5rem;
-  border-radius: 99rem;
   background: var(--s-foil);
   box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.35);
-  text-align: center;
   text-decoration: none;
   color: var(--s-ink);
-  font-size: 1.0625rem;
-  font-weight: 600;
   cursor: pointer;
 }
 .landing .start:hover,

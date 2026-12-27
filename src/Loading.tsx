@@ -1,5 +1,5 @@
-// 파일을 넣은 뒤 결과가 나올 때까지의 화면. 읽기는 대개 1초도 안 걸려 무엇을 했는지 볼 틈이 없으므로 단계마다 잠시 머문다.
-import { useEffect, useEffectEvent, useState } from 'react'
+// 잠시 기다리는 화면 둘. 파일을 넣은 뒤(Loading)와 결과를 처음 열 때(Reveal).
+import { type ReactNode, useEffect, useEffectEvent, useState } from 'react'
 import type { Shape } from './metal.ts'
 import { YEAR } from './report.ts'
 import { Metal } from './Cards.tsx'
@@ -16,6 +16,26 @@ const STEPS: { text: string; shape: Shape }[] = [
   { text: `${YEAR}년 결산을 만들고 있어요`, shape: 'gold' },
 ]
 
+// 금속 그림 아래에 지금 단계의 글과 진행 막대
+function Wait({ steps, step, sub, children }: { steps: { text: string; shape: Shape }[]; step: number; sub: ReactNode; children: ReactNode }) {
+  return (
+    <main className="loading">
+      <Metal shape={steps[step].shape} />
+      <div className="loading-text">
+        <h1 aria-live="polite">{steps[step].text}</h1>
+        <p>{sub}</p>
+        <div className="bars" aria-hidden="true">
+          {steps.map((s, k) => (
+            <span key={s.text} data-on={k < step || undefined} data-now={k === step || undefined} />
+          ))}
+        </div>
+        <footer>{children}</footer>
+      </div>
+    </main>
+  )
+}
+
+// 파일 읽기는 대개 1초도 안 걸려 무엇을 했는지 볼 틈이 없으므로 단계마다 잠시 머문다.
 // pending: 아직 못 읽은 파일이 있다. trades: 이번에 넣은 파일의 거래 수.
 // ok가 아니면(비밀번호, 모르는 양식 등) 첫 단계만 보여 주고 바로 끝내, 할 일이 있는 사람을 기다리게 하지 않는다.
 export default function Loading({
@@ -45,23 +65,38 @@ export default function Loading({
   }, [pending, step, since])
 
   return (
-    <main className="loading">
-      <Metal shape={STEPS[step].shape} />
-      <div className="loading-text">
-        <h1 aria-live="polite">{STEPS[step].text}</h1>
-        <p>{step > 0 ? `거래 ${trades.toLocaleString('ko-KR')}건을 찾았어요` : '잠시만 기다려 주세요'}</p>
-        <div className="bars" aria-hidden="true">
-          {STEPS.map((s, k) => (
-            <span key={s.text} data-on={k < step || undefined} data-now={k === step || undefined} />
-          ))}
-        </div>
-        <footer>
-          <small><SafeLine /></small>
-          <button type="button" className="secondary" onClick={onPurge}>
-            모두 지우기
-          </button>
-        </footer>
-      </div>
-    </main>
+    <Wait steps={STEPS} step={step} sub={step > 0 ? `거래 ${trades.toLocaleString('ko-KR')}건을 찾았어요` : '잠시만 기다려 주세요'}>
+      <small>
+        <SafeLine />
+      </small>
+      <button type="button" className="secondary" onClick={onPurge}>
+        모두 지우기
+      </button>
+    </Wait>
+  )
+}
+
+// 계산은 이미 끝났다. 하지 않는 일을 하는 척하지 않고, 결과를 열기 전에 한 해를 떠올릴 틈만 준다 (약 2.7초).
+const OPENING: { text: string; shape: Shape }[] = [
+  { text: `${YEAR}년, 내 투자는 어땠을까요?`, shape: 'coin' },
+  { text: '사고판 기록을 모두 모았어요', shape: 'candles' },
+  { text: '이제 하나씩 보여 드릴게요', shape: 'gold' },
+]
+
+export function Reveal({ buys, sells, onDone }: { buys: number; sells: number; onDone: () => void }) {
+  const [step, setStep] = useState(0)
+  const next = useEffectEvent(() => (step < OPENING.length - 1 ? setStep(step + 1) : onDone()))
+  useEffect(() => {
+    const id = setTimeout(next, STEP)
+    return () => clearTimeout(id)
+  }, [step])
+
+  return (
+    <Wait steps={OPENING} step={step} sub={`매수 ${buys.toLocaleString('ko-KR')}번 · 매도 ${sells.toLocaleString('ko-KR')}번`}>
+      <span />
+      <button type="button" className="secondary" onClick={onDone}>
+        건너뛰기
+      </button>
+    </Wait>
   )
 }
