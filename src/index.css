@@ -135,6 +135,22 @@ button,
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
+/* 화면 아래에 본문 폭으로 떠 있는 버튼. 첫 화면의 시작하기(.landing .start)와 같은 자리다 */
+.cta.float {
+  position: fixed;
+  bottom: max(1.5rem, env(safe-area-inset-bottom));
+  inset-inline: max(var(--pico-spacing), 50% - 320px);
+  z-index: 10;
+  width: auto;
+  box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.35);
+}
+/* 맨 아래 글과 키보드로 옮겨 간 칸이 떠 있는 버튼에 가리지 않게 */
+main:has(.cta.float) {
+  padding-bottom: 7.5rem;
+}
+:root:has(.cta.float) {
+  scroll-padding-bottom: 7.5rem;
+}
 /* 누른 자리에서 퍼지는 물결 (press.ts) */
 .ripple {
   position: absolute;
@@ -247,7 +263,7 @@ button.secondary:hover {
   padding-block: 1.25rem;
 }
 
-/* 파일 넣는 상자: 넣은 증권사 → 결과 보고서 보기 → 비밀번호 → 넣는 칸 → 증권사 바로가기 → 모두 지우기 */
+/* 파일 넣는 상자: 넣은 증권사 → 저장 → 비밀번호 → 넣는 칸 → 증권사 바로가기 → 모두 지우기 */
 .put {
   display: grid;
   gap: 1rem;

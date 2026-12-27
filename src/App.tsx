@@ -471,10 +471,11 @@ export default function App() {
                 ))}
               </ul>
             )}
+            {/* 스크롤해도 화면 아래에 떠 있다 */}
             <a
               href="#story"
               role="button"
-              className="foil-button cta"
+              className="foil-button cta float"
               onClick={(e) => {
                 if (still() || e.metaKey || e.ctrlKey) return
                 e.preventDefault()
