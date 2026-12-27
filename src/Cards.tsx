@@ -40,8 +40,8 @@ export function Metal({ shape }: { shape?: Shape }) {
   return <div ref={host} className="metal" aria-hidden="true" />
 }
 
-// 유형 카드: 포인터를 따라 기울고, 누르면 뒤집혀 근거가 보인다. 뒷면이 좁아 근거는 둘까지만 넘긴다
-export function TypeCard({ label, name, proofs }: { label: string; name: string; proofs: Proof[] }) {
+// 유형 카드: 포인터를 따라 기울고, 누르면 뒤집혀 근거(문장과 수치)가 보인다. 뒷면이 좁아 근거는 둘까지만 넘긴다
+export function TypeCard({ label, name, proofs }: { label?: string; name: string; proofs: Proof[] }) {
   const card = useRef<HTMLButtonElement>(null)
   const foil = useRef<HTMLSpanElement>(null)
   const pointer = useRef([0, 0])
@@ -69,18 +69,17 @@ export function TypeCard({ label, name, proofs }: { label: string; name: string;
       <button ref={card} type="button" className="type-card" aria-pressed={flipped} onClick={() => setFlipped(!flipped)}>
         <span className="face" aria-hidden={flipped}>
           <span ref={foil} className="foil" />
-          <span className="label">{label}</span>
+          {label && <span className="label">{label}</span>}
           <strong>
             {name.split(' ').map((w) => (
               <span key={w}>{w} </span>
             ))}
           </strong>
-          <span className="label">눌러서 근거 보기</span>
         </span>
         <span className="face rear" aria-hidden={!flipped}>
           {proofs.map((p) => (
             <span key={p.axis} className="row">
-              {p.label} <b>{p.lead}</b> {p.text}
+              {p.label} <b>{p.say}</b> {p.note}
             </span>
           ))}
           {!proofs.length && <span className="row">거래가 더 쌓이면 알려 드려요</span>}

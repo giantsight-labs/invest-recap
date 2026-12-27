@@ -198,7 +198,7 @@ test('18 실현손익과 환율 효과, 비용', () => {
   assert.deepEqual(x.realized, [{ currency: 'USD', pnl: 9, cost: 101 }])
   assert.deepEqual(x.realizedKrw, { pnl: 121000 - 101000, cost: 101000, fx: 101 * 100 }) // 원가 101달러 × 환율 상승 100원
   assert.deepEqual(x.byStock, [
-    { name: '가상주식', currency: 'USD', pnl: 9, cost: 101, sells: [{ date: '2025-01-05', pnl: 9, returnPct: (9 / 101) * 100 }] },
+    { name: '가상주식', currency: 'USD', pnl: 9, cost: 101, qty: 1, sells: [{ date: '2025-01-05', pnl: 9, returnPct: (9 / 101) * 100 }] },
   ])
   assert.deepEqual(x.fees, [{ currency: 'USD', fee: 1, tax: 0 }])
   close(x.feeRatio, 1 / (100 + 110))
