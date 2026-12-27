@@ -401,7 +401,7 @@ export default function App() {
   if (page === '#story' && funnel)
     return (
       <Logos trades={trades}>
-        <Funnel key={market.currency} steps={funnel} year={YEAR} switcher={switcher} back={past ? '← 처음으로' : '← 파일 넣기'} />
+        <Funnel key={market.currency} steps={funnel} switcher={switcher} back={past ? '← 처음으로' : '← 파일 넣기'} />
       </Logos>
     )
 

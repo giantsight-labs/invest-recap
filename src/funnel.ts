@@ -1,7 +1,7 @@
 // 결과를 한 화면에 하나씩 보여 주고, 끝나면 결과 리포트에서 모두 모아 보여 준다. 순수 함수만 둔다.
 // 보여 줄 값이 없는 화면은 뺀다. 종목 별명(효자·눈물·최애)은 친근하게, 숫자 이름과 유형은 담백하게 쓴다.
 import { money } from './format.ts'
-import { type Proof, proofsOf, type Report, typeName } from './report.ts'
+import { focusOf, type Proof, proofsOf, type Report, typeName } from './report.ts'
 
 // 화면의 금속 그림. metal.ts의 Shape 중 하나여야 한다 (Funnel.tsx가 Metal에 넘길 때 확인된다).
 // metal.ts는 브라우저 전용이라 테스트가 읽는 이 파일에서는 가져오지 않는다.
@@ -16,7 +16,7 @@ export type Step = {
   notes: string[] // 뜻을 풀어 쓴 짧은 문장
   rule: string // "계산 기준 보기"를 열면 먼저 보여 줄 절. docs/계산-방식.md의 제목과 같아야 한다
   card?: Proof[] // 유형 카드 뒷면: 유형과 보조 성향의 근거만
-  proofs?: Proof[] // 카드 아래로 내리면서 보는 근거. 유형, 보조 성향, 나머지 순서
+  proofs?: Proof[] // 유형 카드 아래에 작은 카드로 보여 주는 근거. 유형, 보조 성향, 나머지, 집중도 순서
   faces: Face[] // 결과 리포트의 카드. 유형은 리포트 맨 위에 따로 있어 없다
 }
 // 카드 한 장: 결과 하나와 짧은 설명 한 줄. tone은 금액이 있는 쪽(값이 종목명이면 설명)에 칠한다
@@ -29,6 +29,7 @@ const day = (n: number) => (Math.round(n) === 0 ? '당일' : `${Math.round(n)}�
 export function buildFunnel(report: Report): Step[] {
   const { metrics: x, axes, type, subtype } = report
   const steps: Step[] = []
+  const focus = focusOf(x)
 
   // 1. 유형을 먼저 보여 주고 뒤의 화면이 근거가 된다. 유형이 없으면 이 화면을 빼고 매매부터 시작한다.
   if (type)
@@ -39,7 +40,7 @@ export function buildFunnel(report: Report): Step[] {
       rows: [{ label: subtype && `${subtype.label} 성향의`, value: typeName(type) }],
       notes: [],
       card: proofsOf([type, subtype]),
-      proofs: proofsOf([type, subtype, ...axes.filter((a) => a !== type && a !== subtype)]),
+      proofs: [...proofsOf([type, subtype, ...axes.filter((a) => a !== type && a !== subtype)]), ...(focus ? [focus] : [])],
       rule: '투자자 유형은 이렇게 정해요',
       faces: [],
     })
@@ -113,6 +114,9 @@ export function buildFunnel(report: Report): Step[] {
       { label: '실현 수익률', value: signed((s.pnl / s.cost) * 100), tone: tone(s.pnl) },
     ],
   ]
+  // 판 수량으로 나눈 평균. 수수료와 세금이 들어 있어 실현 손익과 맞는다
+  const prices = (s: NonNullable<typeof best>) =>
+    s.qty > 0 ? [`평균 ${money(s.cost / s.qty, s.currency)}에 사서 ${money((s.cost + s.pnl) / s.qty, s.currency)}에 팔았어요.`] : []
   if (best && best.pnl > 0)
     steps.push({
       id: 'best',
@@ -120,7 +124,7 @@ export function buildFunnel(report: Report): Step[] {
       shape: 'gold',
       rows: [{ value: best.name }],
       stats: stock(best),
-      notes: ['올해 가장 많이 번 종목이에요.'],
+      notes: ['올해 가장 많이 번 종목이에요.', ...prices(best)],
       rule: '종목 별명',
       faces: [{ title: '효자 종목', value: best.name, note: money(best.pnl, best.currency, true), tone: 'up' }],
     })
@@ -131,7 +135,7 @@ export function buildFunnel(report: Report): Step[] {
       shape: 'sink',
       rows: [{ value: worst.name }],
       stats: stock(worst),
-      notes: ['올해 가장 많이 잃은 종목이에요.'],
+      notes: ['올해 가장 많이 잃은 종목이에요.', ...prices(worst)],
       rule: '종목 별명',
       faces: [{ title: '눈물의 종목', value: worst.name, note: money(worst.pnl, worst.currency, true), tone: 'down' }],
     })

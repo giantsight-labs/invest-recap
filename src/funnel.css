@@ -121,48 +121,44 @@
   font-size: 0.9375rem;
 }
 
-/* 유형의 근거: 한 덩어리가 화면 절반쯤을 차지해, 아래로 내리면 하나씩 떠오른다 */
+/* 유형의 근거: 한 줄에 카드 한 장. 문장이 한 줄에 읽히게 넓게 쓴다 */
 .funnel .proofs {
+  display: grid;
+  gap: 0.75rem;
   margin: 0;
   padding: 0;
 }
 .proofs li {
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  min-height: 44dvh;
   margin: 0;
-  border-top: 1px solid var(--pico-muted-border-color);
+  padding: 1.25rem 1rem;
+  border-radius: 1.25rem;
+  background: var(--s-card);
+  box-shadow: 0 0 0 1px var(--s-edge);
   list-style: none;
 }
 .proofs span {
   color: var(--s-muted);
+  font-size: 0.9375rem;
 }
 .proofs strong {
-  font-size: 1.5rem;
+  font-size: 1.125rem;
   font-weight: 600;
   letter-spacing: -0.03em;
 }
 .proofs b {
-  margin-block: 0.5rem;
-  font-size: clamp(2.5rem, 13vw, 3.75rem);
+  margin-block: 0.625rem 0.375rem;
+  font-size: 1.25rem;
   font-weight: 600;
-  line-height: 1.1;
-  letter-spacing: -0.05em;
+  line-height: 1.35;
+  letter-spacing: -0.03em;
 }
 .proofs p {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
   line-height: 1.45;
-}
-@media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: view()) {
-    .proofs li {
-      animation: rise linear backwards;
-      animation-timeline: view();
-      animation-range: entry 10% entry 90%;
-    }
-  }
 }
 
 .funnel section > .note {

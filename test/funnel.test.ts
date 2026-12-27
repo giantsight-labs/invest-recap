@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { buildFunnel } from '../src/funnel.ts'
 import { parseMd } from '../src/md.ts'
-import { buildReport } from '../src/report.ts'
+import { buildReport, focusOf } from '../src/report.ts'
 import type { Trade } from '../src/schema.ts'
 
 let n = 0
@@ -56,6 +56,9 @@ test('손실 종목이 있을 때만 눈물의 종목이 나온다', () => {
   ])
   assert.equal(step(f, 'best').rows[0].value, '가상주식')
   assert.equal(step(f, 'tears').rows[0].value, '다른주식')
+  // 판 수량으로 나눈 평균 매수가와 매도가를 한 문장으로 덧붙인다
+  assert.deepEqual(step(f, 'best').notes, ['올해 가장 많이 번 종목이에요.', '평균 $100.00에 사서 $120.00에 팔았어요.'])
+  assert.deepEqual(step(f, 'tears').notes, ['올해 가장 많이 잃은 종목이에요.', '평균 $100.00에 사서 $70.00에 팔았어요.'])
   assert.equal(step(f, 'tears').stats![0][1].value, '-30.0%')
 })
 
@@ -123,8 +126,46 @@ test('유형이 있으면 첫 화면이고, 순서에서 그다음으로 맞는 
   assert.deepEqual(f[0].rows, [{ label: '신규 진입 성향의', value: '단타 투자자' }])
   assert.deepEqual(f[0].faces, []) // 리포트 맨 위 카드에 이미 있다
   // 카드 뒷면에는 유형과 보조 성향의 근거만, 아래로 내리면 나머지도 이어진다. 손절 방식과 레버리지는 이름이 없어 빠진다
-  assert.deepEqual(f[0].card!.map((p) => [p.label, p.lead]), [['단타', '2일'], ['신규 진입', '5번 중 5번']])
-  assert.deepEqual(f[0].proofs!.map((p) => p.label), ['단타', '신규 진입', '느긋한'])
+  // 근거는 문장이 먼저고 수치가 받친다
+  assert.deepEqual(f[0].card, [
+    { axis: '보유 기간', label: '단타', say: '보통 하루이틀 들고 있다가 팔았어요', note: '보유 기간 중앙값 2일' },
+    { axis: '매수 방식', label: '신규 진입', say: '살 때 절반 넘게 새 종목이었어요', note: '산 5번 중 5번' },
+  ])
+  // 집중도는 유형 이름에 쓰지 않고 맨 끝에 카드로만 붙는다
+  assert.deepEqual(f[0].proofs!.map((p) => p.label), ['단타', '신규 진입', '느긋한', '분산'])
+  // 매매 빈도의 문장은 거래한 날 수로 쓴다: 다섯 달 동안 열흘 거래했다
+  assert.deepEqual(f[0].proofs![2], { axis: '매매 빈도', label: '느긋한', say: '2주에 한 번꼴로 사고팔았어요', note: '거래한 날 10일 · 사고판 횟수 10번' })
+  assert.deepEqual(f[0].proofs![3], { axis: '집중도', label: '분산', say: '여러 종목에 나눠 샀어요', note: '산 금액의 60%가 상위 3종목' })
+})
+
+test('나눠 체결되어 횟수가 늘어도 매매 빈도의 문장은 거래한 날 수를 따른다', () => {
+  // 한 달에 하루, 같은 날 여섯 번에 나눠 샀다: 사고판 횟수로는 꾸준한, 문장은 한 달에 한 번꼴
+  const f = funnel([1, 2, 3].flatMap((m) => [1, 2, 3, 4, 5, 6].map(() => t(`2026-0${m}-05`, 'BUY', 1, 100))))
+  const freq = f[0].proofs!.find((p) => p.axis === '매매 빈도')!
+  assert.deepEqual([freq.label, freq.say, freq.note], ['꾸준한', '한 달에 한 번꼴로 사고팔았어요', '거래한 날 3일 · 사고판 횟수 18번'])
+})
+
+test('손절 방식의 수치는 배수 대신 평균 보유일을 소수점 없이 보여 준다', () => {
+  // 수익 난 세 종목은 10일, 손실 난 세 종목은 25.5일(25일과 26일) 들고 있었다
+  const f = funnel([
+    ...[1, 2, 3].flatMap((i) => [t('2026-01-05', 'BUY', 1, 100, `수익${i}`), t('2026-01-15', 'SELL', 1, 120, `수익${i}`)]),
+    ...[1, 2, 3].flatMap((i) => [t('2026-02-01', 'BUY', 2, 200, `손실${i}`), t('2026-02-26', 'SELL', 1, 80, `손실${i}`), t('2026-02-27', 'SELL', 1, 80, `손실${i}`)]),
+  ])
+  const cut = f[0].proofs!.find((p) => p.axis === '손절 방식')!
+  assert.deepEqual([cut.label, cut.say, cut.note], ['버티기', '손실 난 주식을 더 오래 들고 있었어요', '평균 보유 기간: 손실 난 주식 25일 · 수익 난 주식 10일'])
+})
+
+test('집중도는 한 종목, 적은 종목, 상위 3종목 순서로 본다', () => {
+  const focus = (amounts: number[]) =>
+    buildFunnel(buildReport([amounts.flatMap((a, i) => [1, 2].map((d) => t(`2026-01-0${d}`, 'BUY', 1, a / 2, `종목${i}`)))], { year: 2026 })!)[0].proofs!.at(-1)
+  assert.deepEqual(focus([500, 200, 200, 100]), { axis: '집중도', label: '집중', say: '산 금액의 절반 이상을 한 종목에 넣었어요', note: '종목0 50%' })
+  assert.deepEqual(focus([400, 300, 300]), { axis: '집중도', label: '집중', say: '몇 종목만 골라 거래했어요', note: '올해 거래한 종목 3개' })
+  assert.deepEqual(focus([300, 200, 200, 150, 150]), { axis: '집중도', label: '집중', say: '몇몇 종목에 집중해서 샀어요', note: '산 금액의 70%가 상위 3종목' })
+  assert.equal(focus([250, 250, 190, 160, 150])?.label, '분산')
+  // 수치의 소수점은 버린다: 78.8%는 78%
+  assert.equal(focus([394, 200, 194, 112, 100])?.note, '산 금액의 78%가 상위 3종목')
+  // 산 횟수가 다섯 번에 못 미치면 판단하지 않는다
+  assert.equal(focusOf(buildReport([[t('2026-01-05', 'BUY', 1, 100), t('2026-02-05', 'BUY', 1, 100)]], { year: 2026 })!.metrics), undefined)
 })
 
 test('리포트 카드는 결과 하나와 설명 한 줄이고, 계산 기준은 문서에 있는 절을 연다', () => {
