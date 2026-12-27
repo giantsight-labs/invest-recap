@@ -88,9 +88,9 @@ export default function Landing({
       <section className="safe">
         <div className="wrap">
           <h2>
-            내 거래내역은
+            내 거래내역,
             <br />
-            서버로 가지 않아요
+            안심하고 넣으세요
           </h2>
           <Offline {...net} start />
           <Promises />

@@ -55,6 +55,7 @@ export function BrokerList() {
   )
 }
 
+// 아직 지원하지 않는 증권사 목록. 첫 화면의 카드 그림(Preview)과 파일 넣는 화면(App)이 쓴다.
 export function Unsupported() {
   return (
     <div className="unsupported">
