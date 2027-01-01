@@ -4,7 +4,6 @@
 import { PARSERS } from './brokers/index.ts'
 import type { Extracted } from './extract.ts'
 import { maskText } from './mask.ts'
-import { YEAR } from './report.ts'
 import { BROKER, type Line, type Parsed, type Trade } from './schema.ts'
 import { verify } from './verify.ts'
 
@@ -14,7 +13,9 @@ export const MAX_TEXT = 500
 const MAX_FACTS = 10
 const MAX_FILES = 5
 const MAX_PAGES = 5 // 파일마다. 양식을 알아보는 데는 몇 쪽이면 된다
-export const MAX_BODY = 1_000_000 // 서버(server/index.ts)가 받는 크기(바이트)
+export const MAX_BODY = 200_000 // 서버(server/index.ts)가 받는 크기(바이트)
+// 모두 합쳐 24시간 동안 받는 제보 수. 저장소가 제보로 가득 차지 않게 한다. Worker 진입 파일은 숫자를 export할 수 없어 여기에 둔다
+export const MAX_DAILY = 200
 
 type Broker = Trade['broker']
 export type Crash = { broker: Broker; at: string; page?: number }
@@ -57,7 +58,7 @@ export function readPages(pages: Line[][], file: string, parsers = PARSERS): Pic
   }
 }
 
-const isFail = (t: Trade) => t.tradeDate.startsWith(`${YEAR}-`) && verify(t).status === 'FAIL'
+const isFail = (t: Trade) => verify(t).status === 'FAIL'
 
 // 파일 하나에서 생긴 문제. 문제가 없으면 null.
 export function problem({ result, parsed, crash }: Outcome): Problem | null {
@@ -79,6 +80,16 @@ export function problem({ result, parsed, crash }: Outcome): Problem | null {
   if (!found.length) return null
   return { kind: trades.length ? 'partial' : 'empty', broker, text: `${broker ? `${BROKER[broker]}: ` : ''}${found.join(', ')}` }
 }
+
+// 서버가 진단 문구를 그대로 저장해도 되는지 가린다. problem()과 facts()의 문구를 바꾸면 여기도 바꾼다 (test/server.test.ts가 확인한다).
+const FOUND = '(?:읽은 거래가 없음|(?:읽지 못한|금액이 맞지 않는) 거래 \\d+건)'
+const TEXT = new RegExp(
+  `^(?:(?:(?:${Object.values(BROKER).join('|')}): )?(?:읽는 도중 오류가 남|${FOUND}(?:, ${FOUND})*)|모르는 양식|파일을 열지 못함|파일을 읽는 프로그램을 불러오지 못함|그 밖에 문제가 있는 파일 \\d+개)$`,
+)
+export const isText = (s: string) => TEXT.test(s)
+// where()가 만드는 오류 이름과 코드 위치: "TypeError toss.ts:12:3"
+const ERROR = '(?:Unknown|(?:Type|Range|Syntax|Reference|URI|Eval|Aggregate|Runtime|Compile|Link)?Error|DOMException)'
+export const isPlace = (s: string) => new RegExp(`^${ERROR}(?: [A-Za-z][\\w-]*(?:\\.[a-z]+)?\\.[jt]sx?(?:\\?[\\w=&.]*)?:\\d+:\\d+){0,5}$`).test(s)
 
 // 파일을 통째로 못 읽었다. 알림 창을 띄운다.
 export const isBlocking = (o: Outcome) => ['unknown', 'crash', 'empty'].includes(problem(o)?.kind ?? '')
@@ -128,11 +139,11 @@ function reportFile(o: Outcome): ReportFile | null {
 export function buildBug(items: Outcome[], attach: boolean, userAgent: string, build: string): Omit<BugReport, 'note' | 'broker'> {
   const files = attach ? items.flatMap((it) => reportFile(it) ?? []).slice(0, MAX_FILES) : []
   const report = { build, userAgent: userAgent.slice(0, 300), facts: facts(items, userAgent), files }
-  // 글과 증권사 이름이 들어갈 자리를 남기고, 넘치면 뒤쪽부터 뺀다
+  // 글과 증권사 이름이 들어갈 자리를 남기고, 넘치면 쪽이 가장 많은 파일의 뒤쪽부터 뺀다. 파일마다 첫 쪽이 되도록 남는다
   while (new TextEncoder().encode(JSON.stringify(report)).length > MAX_BODY - 10_000) {
-    const last = files.findLast((f) => f.pages.length)
-    if (!last) break
-    last.pages.pop()
+    const most = Math.max(0, ...files.map((f) => f.pages.length))
+    if (!most) break
+    files.findLast((f) => f.pages.length === most)!.pages.pop()
   }
   return report
 }

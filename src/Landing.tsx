@@ -98,7 +98,7 @@ export default function Landing({
       </section>
 
       <section className="wrap end">
-        <h2>올해를 돌아볼 준비가 됐나요?</h2>
+        <h2>{YEAR}년을 돌아볼 준비가 됐나요?</h2>
       </section>
       <Notice />
     </main>

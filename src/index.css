@@ -265,7 +265,7 @@ button.secondary:hover {
   padding-block: 1.25rem;
 }
 
-/* 파일 넣는 상자: 넣은 증권사 → 저장 → 비밀번호 → 넣는 칸 → 증권사 바로가기 → 모두 지우기 */
+/* 파일 넣는 상자: 넣은 증권사 → 저장 → 넣는 칸 → 증권사 바로가기 → 넣은 파일 모두 빼기 */
 .put {
   display: grid;
   gap: 1rem;
@@ -273,7 +273,7 @@ button.secondary:hover {
 .put > * {
   margin: 0;
 }
-/* 모두 지우기: 되돌릴 수 없고 자주 쓰지 않아 글자만 둔다 */
+/* 넣은 파일 모두 빼기: 되돌릴 수 없고 자주 쓰지 않아 글자만 둔다 */
 .put > button.secondary {
   justify-self: start;
   width: auto;
@@ -432,7 +432,10 @@ article:not(.report) td:nth-child(-n + 4) {
 /* 해외·국내 고르기: 한 줄 안에서 고른 쪽만 떠 보인다 */
 .markets {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   width: fit-content;
+  max-width: 100%;
   margin: 0 auto 1.25rem;
   padding: 0.25rem;
   border-radius: 0.875rem;
@@ -1249,7 +1252,7 @@ nav .method li {
 
 /* 비밀번호 입력 창 (Password.tsx) */
 button.password-open {
-  margin: 0;
+  margin: 0 0 0.75rem;
 }
 
 .password > article {
@@ -1706,9 +1709,82 @@ section.resume.resume > p {
   display: flex;
   gap: 0.5rem;
 }
-.resume :is(a, button) {
+.resume > div > :is(a, button) {
   width: auto;
   margin: 0;
   padding: 0.5rem 1.25rem;
   border-radius: 99rem;
+}
+
+/* 결산에서 빠졌거나 다를 수 있는 것을 알리는 띠 (Missing.tsx) */
+.missing {
+  margin: 0 0 0.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--pico-muted-border-color);
+  border-radius: 0.75rem;
+  font-size: 0.9375rem;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.missing > summary {
+  padding-block: 0.5rem;
+  font-weight: 600;
+}
+.missing[open] {
+  padding-bottom: 0.75rem;
+}
+.missing h2 {
+  margin: 0.75rem 0 0.25rem;
+  font-size: 0.9375rem;
+}
+.missing ul {
+  margin: 0;
+  padding: 0;
+}
+.missing li {
+  margin: 0 0 0.5rem;
+  list-style: none;
+}
+.missing li > * {
+  display: block;
+}
+.missing a {
+  display: inline-block;
+  min-height: 44px;
+  align-content: center;
+}
+
+.hint {
+  margin: 0 0 0.75rem;
+  font-size: 0.9375rem;
+  word-break: keep-all;
+}
+a.replay {
+  display: block;
+  margin: 0 0 0.75rem;
+  border-radius: 99rem;
+}
+.none > h1 {
+  font-size: 1.5rem;
+}
+.markets:has(+ .markets) {
+  margin-bottom: 0.5rem;
+}
+h1[tabindex='-1']:focus {
+  outline: none; /* 화면을 바꾸며 옮긴 초점이라 테두리는 필요 없다 */
+}
+.save > button {
+  margin-right: 0.5rem;
+}
+
+/* 손가락으로 누르는 곳은 44px 이상 */
+:is(summary, nav a, button.method-open, .file > header button, .jump button, .markets button, .save > button, .resume > div > *, .put > button.secondary, .loading button, .same button, button.more, a.replay, .hint a) {
+  min-height: 44px;
+}
+:is(summary, a.replay) {
+  align-content: center;
+}
+:is(nav a, .hint a, .resume > div > a) {
+  display: inline-flex;
+  align-items: center;
 }

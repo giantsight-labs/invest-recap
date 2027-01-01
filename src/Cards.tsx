@@ -101,7 +101,8 @@ export function Highlight({ report }: { report: Report }) {
     ['총 매수금액', money(x.amount.buy, x.currency)],
     ['총 매도금액', money(x.amount.sell, x.currency)],
     ['가장 많이 거래한 종목', most ? `${most.name} · ${most.trades}번` : DASH],
-    ['평균 보유기간', x.holdMean === undefined ? DASH : `${Math.round(x.holdMean)}일`],
+    // 유형을 정할 때 쓰는 값 하나만 보여 준다
+    ['보유 기간 중앙값', x.holdMedian === undefined ? DASH : Math.round(x.holdMedian) === 0 ? '당일' : `${Math.round(x.holdMedian)}일`],
     ['익절 횟수', `${x.wins}번`],
     ['손절 횟수', `${x.cuts}번`],
   ]
@@ -140,7 +141,7 @@ export function Highlight({ report }: { report: Report }) {
         {c.from} ~ {c.to} · 계좌 {c.accounts}개 · 거래 {c.trades}건
       </p>
       <div className="core-body">
-        <TypeCard label="올해의 투자 유형" name={typeName(type)} proofs={proofsOf([type, subtype])} />
+        <TypeCard label={`${c.year}년 투자 유형`} name={typeName(type)} proofs={proofsOf([type, subtype])} />
         <dl>
           {nums.map(([k, v]) => (
             <div key={k}>

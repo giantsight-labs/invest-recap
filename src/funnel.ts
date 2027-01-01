@@ -30,12 +30,13 @@ export function buildFunnel(report: Report): Step[] {
   const { metrics: x, axes, type, subtype } = report
   const steps: Step[] = []
   const focus = focusOf(x)
+  const period = report.coverage.year ? `${report.coverage.year}년` : '전체 기간'
 
   // 1. 유형을 먼저 보여 주고 뒤의 화면이 근거가 된다. 유형이 없으면 이 화면을 빼고 매매부터 시작한다.
   if (type)
     steps.push({
       id: 'type',
-      title: '올해의 투자 유형',
+      title: `${period}의 투자 유형`,
       shape: 'coin',
       rows: [{ label: subtype && `${subtype.label} 성향의`, value: typeName(type) }],
       notes: [],
@@ -48,7 +49,7 @@ export function buildFunnel(report: Report): Step[] {
   // 2.
   steps.push({
     id: 'trades',
-    title: '올해의 매매',
+    title: `${period}의 매매`,
     shape: 'candles',
     rows: [
       { label: '매수 횟수', value: `${x.buys}번` },
@@ -63,7 +64,7 @@ export function buildFunnel(report: Report): Step[] {
     ],
     notes: ['거래내역서에 적힌 매수와 매도를 모두 셌어요.'],
     rule: '매수·매도 횟수',
-    faces: [{ title: '올해의 매매', value: `${x.buys + x.sells}번`, note: `매수 ${x.buys}번 · 매도 ${x.sells}번` }],
+    faces: [{ title: `${period}의 매매`, value: `${x.buys + x.sells}번`, note: `매수 ${x.buys}번 · 매도 ${x.sells}번` }],
   })
 
   // 3. 총 실현 손익과 실현 수익률은 다른 숫자라 이름과 뜻을 따로 적는다
@@ -72,10 +73,10 @@ export function buildFunnel(report: Report): Step[] {
     const krw = main.currency === 'USD' ? x.realizedKrw : undefined
     steps.push({
       id: 'grade',
-      title: '올해의 성적표',
+      title: `${period}의 성적표`,
       shape: tone(main.pnl) === 'up' ? 'rise' : tone(main.pnl) === 'down' ? 'sink' : 'coin',
       rows: [
-        { label: '총 실현 손익', value: money(main.pnl, main.currency, true), caption: '올해 매도로 확정한 총 손익', tone: tone(main.pnl) },
+        { label: '총 실현 손익', value: money(main.pnl, main.currency, true), caption: `${period} 매도로 확정한 총 손익`, tone: tone(main.pnl) },
         { label: '실현 수익률', value: signed((main.pnl / main.cost) * 100), caption: '매도 완료된 매매의 수익률', tone: tone(main.pnl) },
       ],
       stats: krw && [[{ label: '원화로 본 실현 손익', value: money(Math.round(krw.pnl), 'KRW', true) }]],
@@ -96,7 +97,7 @@ export function buildFunnel(report: Report): Step[] {
       shape: 'coin',
       rows: [
         { label: '총 수수료', value: fee, caption: '사고팔 때 낸 수수료와 세금' },
-        { label: '총 배당금', value: dividend, caption: x.dividends.length ? '세금을 떼고 받은 금액' : '올해 받은 배당금이 없어요' },
+        { label: '총 배당금', value: dividend, caption: x.dividends.length ? '세금을 떼고 받은 금액' : `${period}에 받은 배당금이 없어요` },
       ],
       stats: !x.feeRatio ? undefined : [[{ label: '거래 금액 중 수수료', value: `${(x.feeRatio * 100).toFixed(2)}%` }]],
       notes: ['총 실현 손익에 수수료는 반영했고, 배당금은 뺐어요.'],
@@ -124,7 +125,7 @@ export function buildFunnel(report: Report): Step[] {
       shape: 'gold',
       rows: [{ value: best.name }],
       stats: stock(best),
-      notes: ['올해 가장 많이 번 종목이에요.', ...prices(best)],
+      notes: [`${period}에 가장 많이 번 종목이에요.`, ...prices(best)],
       rule: '종목 별명',
       faces: [{ title: '효자 종목', value: best.name, note: money(best.pnl, best.currency, true), tone: 'up' }],
     })
@@ -135,7 +136,7 @@ export function buildFunnel(report: Report): Step[] {
       shape: 'sink',
       rows: [{ value: worst.name }],
       stats: stock(worst),
-      notes: ['올해 가장 많이 잃은 종목이에요.', ...prices(worst)],
+      notes: [`${period}에 가장 많이 잃은 종목이에요.`, ...prices(worst)],
       rule: '종목 별명',
       faces: [{ title: '눈물의 종목', value: worst.name, note: money(worst.pnl, worst.currency, true), tone: 'down' }],
     })
@@ -154,7 +155,7 @@ export function buildFunnel(report: Report): Step[] {
           { label: '거래 금액', value: money(most.amount, most.currency) },
         ],
       ],
-      notes: ['올해 가장 자주 사고판 종목이에요.', ...(best && best.pnl > 0 && best.name === most.name ? ['효자 종목과 같아요.'] : [])],
+      notes: [`${period}에 가장 자주 사고판 종목이에요.`, ...(best && best.pnl > 0 && best.name === most.name ? ['효자 종목과 같아요.'] : [])],
       rule: '종목 별명',
       faces: [{ title: '최애 종목', value: most.name, note: `${most.trades}번 사고팔았어요` }],
     })
@@ -173,7 +174,7 @@ export function buildFunnel(report: Report): Step[] {
           { label: '산 금액', value: money(x.steady.amount, x.steady.currency) },
         ],
       ],
-      notes: ['올해 가장 여러 달에 걸쳐 산 종목이에요.'],
+      notes: [`${period}에 가장 여러 달에 걸쳐 산 종목이에요.`],
       rule: '종목 별명',
       faces: [{ title: '꾸준히 산 종목', value: x.steady.name, note: `${x.steady.months}달 동안 ${x.steady.count}번 샀어요` }],
     })
@@ -208,14 +209,14 @@ export function buildFunnel(report: Report): Step[] {
       id: 'hold',
       title: '보유 기간',
       shape: 'stack',
-      rows: x.holdMean === undefined ? [top] : [{ label: '평균 보유 기간', value: day(x.holdMean) }],
-      stats: x.holdMean === undefined ? undefined : [[top, ...(quick ? [quick] : [])]],
-      notes: [x.holdMean === undefined ? '아직 판 주식이 없어 들고 있는 기간만 보여 줘요.' : '판 주식을 사서 팔 때까지 들고 있던 기간이에요.'],
+      rows: x.holdMedian === undefined ? [top] : [{ label: '보유 기간 중앙값', value: day(x.holdMedian) }],
+      stats: x.holdMedian === undefined ? undefined : [[top, ...(quick ? [quick] : [])]],
+      notes: [x.holdMedian === undefined ? '아직 판 주식이 없어 들고 있는 기간만 보여 줘요.' : '판 주식을 들고 있던 기간을 줄 세웠을 때 가운데 값이에요. 큰 금액을 더 무겁게 셌어요.'],
       rule: '보유 기간',
       faces: [
-        x.holdMean === undefined
+        x.holdMedian === undefined
           ? { title: '최장 보유', value: day(longest.days), note: longest.name }
-          : { title: '평균 보유 기간', value: day(x.holdMean), note: [`최장 ${day(longest.days)}`, quick && `최단 ${quick.value}`].filter(Boolean).join(' · ') },
+          : { title: '보유 기간 중앙값', value: day(x.holdMedian), note: [`최장 ${day(longest.days)}`, quick && `최단 ${quick.value}`].filter(Boolean).join(' · ') },
       ],
     })
   }

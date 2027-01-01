@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { type Axis, buildReport, classify, dedupe, match, metrics, SCALES, splitMarkets, typeName, typesOf } from '../src/report.ts'
+import { type Axis, buildReport, classify, dedupe, defaultYear, match, metrics, SCALES, splitMarkets, typeName, typesOf, yearsOf } from '../src/report.ts'
 import type { Line, Trade } from '../src/schema.ts'
 import { parseToss } from '../src/brokers/toss.ts'
 
@@ -791,7 +791,6 @@ test('47 총 매수·매도 금액, 가장 많이 산·판 종목, 평균 보유
   assert.equal(x.amount.sell, 3600)
   assert.deepEqual(x.amount.topBuy, { name: '가상주식', amount: 3100, count: 3 })
   assert.deepEqual(x.amount.topSell, { name: '가상주식', amount: 3600, count: 1 })
-  close(x.holdMean, (19 * 10 + 15 * 10 + 10 * 10) / 30)
   assert.deepEqual(
     x.pyramids.map((a) => [a.name, a.count]),
     [
@@ -802,4 +801,120 @@ test('47 총 매수·매도 금액, 가장 많이 산·판 종목, 평균 보유
   close(x.pyramids[0].gapPct, 50)
   assert.deepEqual(x.dips.map((a) => [a.name, a.count]), [['가상주식', 1]])
   close(x.dips[0].gapPct, ((90 - 110) / 110) * 100)
+})
+
+const kiwoom = { broker: 'KIWOOM' as const }
+
+test('48 결산할 해: 매매가 5건 이상인 가장 최근 해, 없으면 가장 많은 해', () => {
+  const on = (year: number, k: number) => Array.from({ length: k }, (_, i) => t(`${year}-01-0${i + 1}`, 'BUY', 1, 100))
+  assert.deepEqual([yearsOf([]), defaultYear([])], [[], undefined])
+  const files = [on(2025, 9), [...on(2026, 5), ...on(2027, 2), t('2028-01-01', 'DIVIDEND', 0, 1, { price: 0 })]]
+  assert.deepEqual(yearsOf(files), [2027, 2026, 2025]) // 배당만 있는 해는 없다
+  assert.equal(defaultYear(files), 2026)
+  assert.equal(defaultYear([on(2026, 3), on(2027, 2)]), 2026)
+  assert.equal(defaultYear([on(2026, 2), on(2027, 2)]), 2027)
+  const few = on(2027, 3)
+  assert.equal(defaultYear([on(2026, 5), few, few]), 2026) // 겹친 파일은 한 번만 센다
+})
+
+test('49 고른 해 뒤의 거래는 그해 손익과 잔고 경고를 바꾸지 않는다', () => {
+  const y2026 = [t('2026-02-01', 'BUY', 10, 1000, kiwoom), t('2026-06-01', 'SELL', 10, 1500, kiwoom)]
+  const before = buildReport([y2026], { year: 2026 })!
+  close(before.metrics.realized[0].pnl, 500)
+  assert.deepEqual(before.coverage.unchecked, [{ name: '가상주식', broker: 'KIWOOM' }])
+  const split = t('2027-01-02', 'ETC', 90, 0, { ...kiwoom, price: 0, moved: true })
+  for (const later of [
+    [t('2027-02-01', 'SELL', 5, 600, { ...kiwoom, balanceQty: 0 })], // 서류가 없는 기간에 5주를 샀다
+    [t('2027-02-01', 'BUY', 1, 100, { ...kiwoom, balanceQty: 1 })],
+    [split, t('2027-02-01', 'BUY', 1, 100, { ...kiwoom, balanceQty: 101 })],
+  ]) {
+    const after = buildReport([y2026, later], { year: 2026 })!
+    assert.deepEqual([after.metrics, after.coverage.unchecked, after.coverage.excluded], [before.metrics, before.coverage.unchecked, []])
+  }
+})
+
+test('50 기초 보유분을 확인하지 못한 종목을 알린다', () => {
+  const unchecked = (trades: Trade[], year?: number) => buildReport([trades], { year })!.coverage.unchecked.map((u) => u.name)
+  const trades = [t('01-01', 'BUY', 10, 1000, kiwoom), t('02-01', 'SELL', 10, 1500, kiwoom)]
+  assert.deepEqual(unchecked(trades, 2025), ['가상주식'])
+  close(buildReport([trades])!.metrics.realized[0].pnl, 500) // 손익은 그대로 계산한다
+  // 뒤의 잔고가 산 기록과 맞으면 확인한 것이다. 맞지 않으면 전에 산 것인지, 빠진 기간에 사고판 것인지 모른다
+  assert.deepEqual(unchecked([trades[0], { ...trades[1], balanceQty: 0 }]), [])
+  for (const [qty, balanceQty] of [[5, 0], [1, 30]]) assert.deepEqual(unchecked([...trades, t('08-01', 'SELL', qty, 600, { ...kiwoom, balanceQty })]), ['가상주식'])
+  // 첫 매매에 잔고가 있으면 기초 보유분을 안다
+  assert.deepEqual(unchecked([{ ...trades[0], balanceQty: 30 }, { ...trades[1], balanceQty: 20 }]), [])
+  // 분할 뒤의 잔고로는 분할 전을 확인할 수 없다
+  const split = t('03-01', 'ETC', 20, 0, { ...kiwoom, price: 0, moved: true })
+  const after = t('04-01', 'BUY', 1, 50, { ...kiwoom, balanceQty: 31 })
+  assert.deepEqual(unchecked([...trades, split, after]), ['가상주식'])
+  assert.deepEqual(unchecked([{ ...trades[0], balanceQty: 10 }, { ...trades[1], balanceQty: 0 }, split, after]), [])
+  // 그해에 사고팔지 않은 종목은 알리지 않는다
+  const other = t('2026-01-01', 'BUY', 1, 100, { ticker: 'Y', name: '다른주식', balanceQty: 1 })
+  assert.deepEqual(unchecked([...trades, other], 2026), [])
+})
+
+test('51 배당은 세전 금액으로 비교하고 세금을 아는 쪽을 남긴다', () => {
+  const div = (tax: number, extra: Partial<Trade> = {}) => t('01-15', 'DIVIDEND', 0, 10 - tax, { price: 0, grossAmount: 10, tax, ...extra })
+  const taxed = div(1.54)
+  for (const files of [[[taxed], [div(0)]], [[div(0)], [taxed]], [[div(0)], [taxed], [div(0)]]]) {
+    const { trades, duplicates } = dedupe(files)
+    assert.deepEqual(trades, [taxed])
+    assert.equal(duplicates.length, files.length - 1)
+  }
+  // 한 파일에 두 번 있는 배당은 둘 다 남긴다
+  assert.deepEqual([dedupe([[div(0), div(0)], [div(0)]]), dedupe([[div(0)], [div(0), div(0)]])].map((r) => [r.trades.length, r.duplicates.length]), [[2, 1], [2, 1]])
+  assert.equal(dedupe([[div(0, { grossAmount: 0.1 + 0.2 })], [div(0, { grossAmount: 0.3 })]]).trades.length, 1)
+  assert.equal(dedupe([[div(0)], [div(0, { grossAmount: 10.01 })]]).trades.length, 2)
+  // 키움은 잔고를 아는 쪽을 남긴다
+  const a = t('01-01', 'BUY', 1, 100, kiwoom)
+  for (const files of [[[a], [{ ...a, balanceQty: 3 }]], [[{ ...a, balanceQty: 3 }], [a]]]) assert.equal(dedupe(files).trades[0].balanceQty, 3)
+})
+
+test('52 들고 있는지 모르는 매수는 모으는 투자자 판정에서 뺀다', () => {
+  const S = { ticker: 'S', name: '분할주식' }
+  const keep = Array.from({ length: 6 }, (_, i) => t(`0${i + 1}-01`, 'BUY', 1, 100, { balanceQty: i + 1 }))
+  const split = [
+    ...Array.from({ length: 10 }, (_, i) => t(`01-${10 + i}`, 'BUY', 1, 100, { ...S, balanceQty: i + 1 })),
+    t('05-10', 'BUY', 1, 10, { ...S, balanceQty: 101 }),
+    ...[1, 2, 3, 4].map((i) => t(`06-0${i}`, 'SELL', 1, 11, { ...S, balanceQty: 101 - i })),
+  ]
+  const r = buildReport([byDate([...keep, ...split])])!
+  assert.equal(r.coverage.excluded.length, 1)
+  assert.equal(r.metrics.heldRatio, 1)
+  const hold = axis(r, '보유 기간')
+  assert.deepEqual([hold.label, hold.sample], ['모으는', '산 6번'])
+  // 분할된 종목뿐이면 모으는지 알 수 없다
+  const only = buildReport([split])!
+  assert.deepEqual([only.metrics.heldRatio, axis(only, '보유 기간').label], [0, undefined])
+  // 분할 전에 판 주식은 판 것으로 센다
+  const sold = buildReport([[t('01-01', 'BUY', 4, 400, { balanceQty: 4 }), t('01-05', 'SELL', 1, 110, { balanceQty: 3 }), t('02-01', 'BUY', 1, 10, { balanceQty: 31 }), t('02-02', 'BUY', 3, 300, { ticker: 'Y', balanceQty: 3 })]])!
+  assert.equal(sold.metrics.heldRatio, 0.75) // 판 100, 들고 있는 300
+})
+
+test('53 검산 오차는 그해 거래와, 그해 매도 손익을 빠지게 한 앞선 매수만 센다', () => {
+  const bad = (x: Trade) => ({ ...x, netAmount: x.netAmount + 5 })
+  const A = bad(t('2024-01-01', 'BUY', 2, 200, { ticker: 'A' }))
+  const trades = [
+    A,
+    bad(t('2024-01-02', 'BUY', 1, 100, { ticker: 'B' })), // 팔지 않았다
+    bad(t('2024-02-01', 'DIVIDEND', 0, 10, { price: 0 })),
+    t('2025-03-01', 'SELL', 1, 120, { ticker: 'A' }),
+    t('2025-03-02', 'SELL', 1, 120, { ticker: 'A' }), // 같은 매수를 두 번 나눠 팔아도 하나다
+    bad(t('2025-04-01', 'BUY', 1, 100, { ticker: 'C' })),
+    t('2025-05-01', 'SELL', 1, 120, { ticker: 'C' }),
+    bad(t('2026-01-01', 'BUY', 1, 100, { ticker: 'D' })),
+  ]
+  const fails = (year?: number) => buildReport([trades, [A]], { year })!.coverage.fails
+  assert.deepEqual([fails(2024), fails(2025), fails(2026), fails()], [3, 2, 1, 5])
+})
+
+test('54 예전에 어긋난 종목은 그해 결과에 영향이 있을 때만 알린다', () => {
+  const S = { ...kiwoom, ticker: 'S', name: '분할주식' }
+  const old = [t('2024-01-01', 'BUY', 10, 1000, S), t('2024-02-01', 'ETC', 90, 0, { ...S, price: 0, moved: true })]
+  const other = [t('2024-03-01', 'BUY', 1, 100, { balanceQty: 1 }), t('2025-03-01', 'BUY', 1, 100, { balanceQty: 2 })]
+  const excluded = (trades: Trade[], year: number) => buildReport([byDate(trades)], { year })!.coverage.excluded.length
+  assert.equal(excluded([...old, ...other], 2024), 1)
+  assert.equal(excluded([...old, ...other], 2025), 0)
+  assert.equal(excluded([...old, ...other, t('2025-04-01', 'SELL', 1, 11, S)], 2025), 1) // 그해에 팔았다
+  assert.equal(excluded([old[0], { ...old[1], tradeDate: '2025-02-01' }, ...other], 2025), 1) // 그해에 어긋났다
 })

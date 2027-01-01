@@ -42,9 +42,34 @@ test('계좌번호와 파일 이름, 종목이 아닐 수 있는 이름은 저�
   for (const word of ['홍길동', '.pdf', '김철수', '박영희', ...files.flat().map((t) => t.accountMasked)]) assert.ok(!raw.includes(word), word)
 })
 
-test('형식이나 해가 다르거나 깨진 것은 열지 않는다', () => {
+test('고른 해를 함께 저장하고, 해가 달라도 연다', () => {
+  assert.equal(open(pack(files, links, 0, AT, 2025)).year, 2025)
+  assert.equal(open(pack(files, links, 0, AT)).year, YEAR)
+  // 해를 고르기 전에 저장한 결산 (VERSION 1)
+  const old = { v: 1, year: 2026, at: AT.toISOString(), unparsed: 0, files: JSON.parse(pack(files, {}, 0, AT)).files, links: {} }
+  assert.deepEqual(unpack(JSON.stringify(old)), { ...old, missing: 0 })
+})
+
+test('형식이 다르거나 깨진 것은 열지 않는다', () => {
   const s = open(pack(files, links, 0, AT))
   assert.equal(unpack(null), null)
-  for (const raw of ['', '{', 'null', '[]', JSON.stringify({ ...s, v: 0 }), JSON.stringify({ ...s, year: YEAR - 1 })])
+  for (const raw of ['', '{', 'null', '[]', JSON.stringify({ ...s, v: 0 }), JSON.stringify({ ...s, year: 2026.5 }), JSON.stringify({ ...s, year: '2026' })])
     assert.equal(unpack(raw), 'broken')
+  // 거래나 이은 종목의 내용이 깨진 것
+  const t0 = s.files[0][0]
+  for (const part of [
+    { files: [null] }, { files: [{}] }, { files: [[null]] }, { files: [['x']] }, { links: null }, { links: { a: 1 } }, { at: 'x' },
+    ...[{ tradeDate: 20260101 }, { tradeDate: '2026' }, { tradeDate: '2026-13-01' }, { broker: 'X' }, { side: 'X' }, { currency: 'X' }, { name: null }, { ticker: 1 }, { qty: '1' }, { balanceQty: 'x' }, { source: null }].map((x) => ({ files: [[{ ...t0, ...x }]] })),
+  ])
+    assert.equal(unpack(JSON.stringify({ ...s, ...part })), 'broken', JSON.stringify(part))
+})
+
+test('빠진 파일 수를 저장하고, 없거나 잘못된 값은 0으로 본다', () => {
+  assert.equal(open(pack(files, links, 0, AT, 2026, 2)).missing, 2)
+  assert.equal(open(pack(files, links, 0, AT)).missing, 0)
+  const s = open(pack(files, links, 0, AT))
+  for (const missing of [-1, 1.5, '2', null]) assert.equal(open(JSON.stringify({ ...s, missing })).missing, 0)
+  assert.equal(open(pack(files, links, 0, AT, 2026, -1)).missing, 0)
+  const { missing: _, ...old } = s // 이 항목이 없던 때의 결산
+  assert.deepEqual(open(JSON.stringify(old)).files, s.files)
 })

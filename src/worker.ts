@@ -1,4 +1,5 @@
 import type { Extracted } from './extract.ts'
+import { NO_READER } from './schema.ts'
 
 // bytes가 없으면 읽는 프로그램만 올리고 ready로 답한다 (인터넷을 끄기 전에 미리 받기).
 export type WorkerRequest = { id: number; bytes?: Uint8Array; password?: string }
@@ -10,7 +11,9 @@ self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
   const { id, bytes, password } = e.data
   let res: WorkerResponse
   try {
-    const { extract } = await import('./extract.ts')
+    const { extract } = await import('./extract.ts').catch(() => {
+      throw NO_READER
+    })
     res = bytes ? { id, ...extract(bytes, password) } : { id, kind: 'ready' }
   } catch (err) {
     res = { id, kind: 'error', message: String(err) }
