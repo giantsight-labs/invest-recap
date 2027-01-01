@@ -560,8 +560,9 @@ export default function App() {
       </main>
     )
 
-  // 지금까지 읽은 증권사
-  const read = [...new Set(trades.map((t) => t.broker))]
+  // 거래를 읽은 증권사와 그 파일 수. 겹친 거래가 있을 수 있어 거래 수 대신 파일 수를 센다
+  const added = new Map<Trade['broker'], number>()
+  for (const [t] of files) if (t) added.set(t.broker, (added.get(t.broker) ?? 0) + 1)
 
   // 문제가 있는 파일이 있으면 목록을 제목 바로 아래로 올리고, 문제 있는 파일을 먼저 보여 준다
   const bad = unreads
@@ -618,18 +619,25 @@ export default function App() {
       {trouble && list}
 
       <article className="put">
+        {added.size > 0 && (
+          <section className="added" aria-labelledby="added">
+            <h2 id="added">추가한 증권사 {added.size}곳</h2>
+            <ul>
+              {[...added].map(([id, n]) => (
+                <li key={id}>
+                  <span className="check" aria-hidden="true">
+                    ✓
+                  </span>
+                  <Broker id={id} />
+                  <span className="muted">파일 {n}개</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {/* 결산이 준비됐으면 결과 보고서 보기가 먼저다 */}
         {ready && (
           <>
-            {read.length > 0 && (
-              <ul className="read" aria-label="넣은 증권사">
-                {read.map((id) => (
-                  <li key={id}>
-                    <Broker id={id} />
-                  </li>
-                ))}
-              </ul>
-            )}
             {/* 스크롤해도 화면 아래에 떠 있다 */}
             <a
               href="#story"
