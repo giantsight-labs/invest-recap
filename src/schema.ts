@@ -36,6 +36,9 @@ export type Unparsed = { page: number; lines: string[] }
 // 파서의 반환 값.
 export type Parsed = { trades: Trade[]; unparsed: Unparsed[] }
 
+// 읽는 프로그램(MuPDF)을 받지 못했을 때의 오류. 파일이 깨진 것과 구분한다
+export const NO_READER = '파일을 읽는 프로그램을 불러오지 못했어요.'
+
 export function maskAccount(account: string): string {
   // 앞 3자리와 끝 2자리만 남긴다: 123-45-678989 → 123-**-****89
   return account.replace(/\d/g, (d, i: number) => (i < 3 || i >= account.length - 2 ? d : '*'))

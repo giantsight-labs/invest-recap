@@ -1,18 +1,13 @@
 // 파일 하나를 읽은 결과: 건수, 거래 표, 읽지 못한 거래.
 import { useMemo } from 'react'
-import { YEAR } from './report.ts'
 import Broker from './Broker.tsx'
 import Bug from './Bug.tsx'
 import { problem, type Crash } from './bug.ts'
-import { BROKERS, type Parsed, type Trade } from './schema.ts'
+import { BROKERS, NO_READER, type Parsed, type Trade } from './schema.ts'
 import { verify } from './verify.ts'
 import type { WorkerResponse } from './worker.ts'
 
 export type Item = { id: number; name: string; bytes: Uint8Array; result?: WorkerResponse; parsed?: Parsed | null; crash?: Crash }
-
-export const NO_READER = '파일을 읽는 프로그램을 불러오지 못했어요.'
-
-const inYear = (t: Trade) => t.tradeDate.startsWith(`${YEAR}-`)
 
 // 모르는 양식에서 뽑은 글자. 무엇이 들어 있었는지 확인할 때만 펼쳐 본다.
 function rawText(r: WorkerResponse): string {
@@ -28,12 +23,13 @@ const STATUS = { PASS: '통과', FAIL: '오차', SKIP: '제외' }
 const SIDE: Record<Trade['side'], string> = { BUY: '매수', SELL: '매도', DIVIDEND: '배당', ETC: '기타' }
 const usd = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 })
 
-export default function Result({ item }: { item: Item }) {
+// year: 지금 결산하는 해
+export default function Result({ item, year }: { item: Item; year: number }) {
   const { result, parsed, crash } = item
   // 창을 연 채로 화면이 다시 그려져도 가린 글을 새로 만들지 않게 같은 배열을 쓴다
   const items = useMemo(() => [item], [item])
   if (!result) return null
-  if (result.kind === 'need-password') return <p className="muted">🔒 위의 ‘비밀번호 입력하기’를 눌러 비밀번호를 넣으면 열 수 있어요.</p>
+  if (result.kind === 'need-password') return <p className="muted">🔒 ‘비밀번호 입력하기’를 눌러 비밀번호를 넣으면 열 수 있어요.</p>
   const bug = problem(item) && <Bug items={items} attach label="이 문제 제보하기" />
   if (!parsed)
     return (
@@ -55,23 +51,30 @@ export default function Result({ item }: { item: Item }) {
       </>
     )
 
-  const rows = parsed.trades.filter(inYear).map((t) => ({ t, v: verify(t) }))
-  const before = parsed.trades.length - rows.length
+  const yearOf = (t: Trade) => Number(t.tradeDate.slice(0, 4))
+  const rows = parsed.trades.filter((t) => yearOf(t) === year).map((t) => ({ t, v: verify(t) }))
+  const before = parsed.trades.filter((t) => yearOf(t) < year).length
+  const after = parsed.trades.length - rows.length - before
+  const later = [...new Set(parsed.trades.map(yearOf).filter((y) => y > year))].sort().map((y) => `${y}년`).join(', ')
   const count = (status: keyof typeof STATUS) => rows.filter((r) => r.v.status === status).length
   const fails = count('FAIL')
+  // 오류 제보(bug.ts)는 모든 해의 오차를 센다. 다른 해의 것도 알려 버튼이 왜 있는지 알 수 있게 한다
+  const otherFails = parsed.trades.filter((t) => yearOf(t) !== year && verify(t).status === 'FAIL').length
   const skips = count('SKIP')
   return (
     <>
       <p>
         {rows[0] ? (
           <>
-            <Broker id={rows[0].t.broker} /> · {YEAR}년 거래 {rows.length}건을 읽었어요.
+            <Broker id={rows[0].t.broker} /> · {year}년 거래 {rows.length}건을 읽었어요.
           </>
-        ) : before
-            ? `이 파일에는 ${YEAR}년 거래가 없어요.`
+        ) : parsed.trades.length
+            ? `이 파일에는 ${year}년 거래가 없어요.`
             : '이 파일에서 읽은 거래가 없어요.'}
-        {before > 0 && ` 다른 해 거래 ${before}건은 ${YEAR}년에 판 주식의 원가를 계산하는 데만 써요.`}
+        {before > 0 && ` 이전 해 거래 ${before}건은 ${year}년에 판 주식의 원가를 계산하는 데 써요.`}
+        {after > 0 && ` ${later} 거래 ${after}건은 ${year}년 손익에 넣지 않아요.`}
         {fails > 0 && <strong> 금액이 맞지 않는 거래가 {fails}건 있어요.</strong>}
+        {otherFails > 0 && <strong> 다른 해 거래에도 금액이 맞지 않는 것이 {otherFails}건 있어요.</strong>}
       </p>
       {rows.length > 0 && (
         <details>

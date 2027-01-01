@@ -100,11 +100,28 @@ test('보내는 내용에 거래, 파일 이름, 오류 원문이 없고 문제�
   assert.deepEqual(buildBug(items, false, 'UA', 'b1').files, [])
 })
 
-test('큰 파일은 서버가 받는 크기에 맞춰 쪽을 줄인다', () => {
-  const page = Array.from({ length: 6000 }, () => line('가상전자'))
-  const r = buildBug([{ result: pdf(Array.from({ length: 9 }, () => page)), parsed: null }], true, 'UA', 'b1')
-  assert.ok(r.files[0].pages.length > 0 && r.files[0].pages.length < 5)
-  assert.ok(Buffer.byteLength(JSON.stringify(r)) < MAX_BODY)
+test('큰 파일은 서버가 받는 크기에 맞춰 쪽을 줄이고, 파일마다 첫 쪽은 남긴다', () => {
+  const size = (r: object) => Buffer.byteLength(JSON.stringify({ ...r, note: '가'.repeat(MAX_TEXT), broker: 'NH투자증권' }))
+  const big = (lines: number, pages: number): Outcome => {
+    const page = Array.from({ length: lines }, () => line('가상전자 1,466.80'))
+    return { result: pdf(Array.from({ length: pages }, () => page)), parsed: null }
+  }
+  const pagesOf = (items: Outcome[]) => {
+    const r = buildBug(items, true, 'U'.repeat(300), 'b1')
+    assert.ok(size(r) < MAX_BODY, `${size(r)}바이트`)
+    return r.files.map((f) => f.pages.map((p) => p.page))
+  }
+  assert.deepEqual(pagesOf([big(150, 9)]), [[1, 2, 3, 4, 5]]) // 보통 크기는 그대로 담는다
+  const one = pagesOf([big(800, 9)])[0]
+  assert.ok(one.length > 0 && one.length < 5)
+  const many = pagesOf(Array.from({ length: 5 }, () => big(400, 9)))
+  assert.ok(many.every((p) => p[0] === 1 && p.length < 5))
+  assert.deepEqual(pagesOf([big(6000, 2)]), [[]]) // 한 쪽이 상한보다 커도 진단은 보낸다
+})
+
+test('금액이 맞지 않는 거래는 어느 해든 문제로 본다', () => {
+  for (const year of [2023, 2025, 2026, 2027])
+    assert.equal(problem({ result: pdf(), parsed: { trades: [{ ...trade, tradeDate: `${year}-03-04` }], unparsed: [] } })?.kind, 'partial')
 })
 
 test('이슈 주소: 특수문자가 그대로 전해지고 길이가 GitHub 한도 안이다', () => {
@@ -116,4 +133,11 @@ test('이슈 주소: 특수문자가 그대로 전해지고 길이가 GitHub 한
   const many = Array.from({ length: 50 }, () => ({ result: pdf(), parsed: { trades: [trade], unparsed: [{ page: 1, lines: [] }] } }))
   assert.ok(issueUrl('가'.repeat(MAX_TEXT * 2), facts(many, 'x'.repeat(999))).length < 8000)
   assert.doesNotThrow(() => issueUrl('😀'.repeat(MAX_TEXT), []))
+})
+
+test('양식에 쓰는 말이 길게 이어져도 금방 가린다', () => {
+  const start = performance.now()
+  assert.equal(maskText('계좌번호'.repeat(240)), '계좌번호'.repeat(240))
+  assert.equal(maskText(`${'계좌번호'.repeat(240)}홍`), '○'.repeat(961))
+  assert.ok(performance.now() - start < 200)
 })

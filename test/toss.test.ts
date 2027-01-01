@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import type { Line, Trade } from '../src/schema.ts'
 import { isToss, parseToss } from '../src/brokers/toss.ts'
+import { buildTotals } from '../src/totals.ts'
 import { verify } from '../src/verify.ts'
 
 // 좌표와 줄 구조는 실제 토스증권 달러 거래내역서를 따르고, 성명·계좌·종목·금액은 가상이다.
@@ -191,4 +192,13 @@ test('배당세출금: 날짜와 종목이 같은 달러 배당의 세금으로 
   assert.deepEqual(read(tax(), div(), div()), [[[10, 0, 10], [10, 0, 10]], 1]) // 배당이 둘이라 고를 수 없다
   assert.deepEqual(read(tax(), div('1.50')), [[[11.5, 1.5, 10]], 1]) // 이미 세금을 뗐다
   assert.deepEqual(read(tax(), tax(), div()), [[[10, 1.54, 8.46]], 1]) // 세금 행이 남는다
+})
+
+test('원화+달러 서류와 달러 서류가 겹쳐도 배당은 한 번만, 세금을 뗀 금액으로 센다', () => {
+  const tax = row('2025.03.01', '배당세출금', '가상전자(US00000B2022)', ['0', '2,156', '2,156', '0', '0', '0', '2,156', '0', '0', '100'])
+  const div = row('2025.03.01', '외화증권배당금입금', '가상전자(US00000B2022)', ['1,400.00', '0', '14,000', '14,000', '0', '0', '0', '0', '0', '140,000'],
+    ['10.00', '10.00', '0.00', '0.00', '0.00', '0.00', '100.00'])
+  const both = parseToss([[...tax, ...div]], '전체.pdf').trades
+  const usd = parseToss([div], '달러.pdf').trades
+  for (const files of [[both, usd], [usd, both]]) assert.deepEqual(buildTotals(files).byCurrency.map((c) => c.dividends), [8.46])
 })

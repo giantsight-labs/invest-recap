@@ -1,5 +1,6 @@
 // 저장한 결산을 브라우저(localStorage)에 적고 읽는 일과, 저장하지 않고 나갈 때의 확인창. 무엇을 저장하는지는 save.ts에 있다.
 import { useEffect } from 'react'
+import { YEAR } from './report.ts'
 import { pack, type Saved, unpack } from './save.ts'
 import type { Trade } from './schema.ts'
 import type { Links } from './stock.ts'
@@ -30,11 +31,11 @@ export function onSaved(cb: () => void): () => void {
   }
 }
 
-// 저장한 때를 돌려준다. 저장 공간이 없거나 브라우저가 막았으면 null이다.
-export function save(files: Trade[][], links: Links, unparsed: number): string | null {
+// year = 보고 있는 해, missing = 읽지 못했거나 잠긴 파일 수. 저장한 때를 돌려준다. 저장 공간이 없거나 브라우저가 막았으면 null이다.
+export function save(files: Trade[][], links: Links, unparsed: number, year = YEAR, missing = 0): string | null {
   const at = new Date()
   try {
-    localStorage.setItem(KEY, pack(files, links, unparsed, at))
+    localStorage.setItem(KEY, pack(files, links, unparsed, at, year, missing))
   } catch {
     return null
   }

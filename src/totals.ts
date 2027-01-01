@@ -1,6 +1,6 @@
 // 거래 → 종목별·증권사별·전체 합계. 순수 함수만 둔다 (개발 기획서 "합계 화면과 내보내기").
 // 금액은 모두 거래 통화 그대로다. 통화가 다르면 따로 합친다.
-import { dedupe, match, opening } from './report.ts'
+import { dedupe, match, opening, unsure } from './report.ts'
 import type { Currency, Trade } from './schema.ts'
 import { doubt, type Known, type Linked, unify } from './stock.ts'
 import { verify } from './verify.ts'
@@ -24,12 +24,18 @@ export type Holding = {
   heldQty: number
   heldCost?: number // 남은 주식의 원가 합. 원가를 모르는 주식이 섞이면 없음
   mismatch: boolean // 계산한 수량이 내역서의 잔고와 다르거나, 액면분할·입출고로 수량이 바뀜
+  unchecked: boolean // 조회 기간 전에 산 주식이 있었는지 확인하지 못함 (report.ts의 unsure). 손익과 수량이 다를 수 있다
 } & Sums
 
 export type AccountTotal = Holding & { broker: Trade['broker']; account: string }
 // linked = 사용자가 이 종목에 직접 이어 붙인 종목들
 export type StockTotal = Holding & { brokers: Trade['broker'][]; accounts: AccountTotal[]; linked: Linked[] }
-export type Totals = { stocks: StockTotal[]; byCurrency: ({ currency: Currency } & Sums)[] }
+export type Totals = {
+  stocks: StockTotal[]
+  byCurrency: ({ currency: Currency } & Sums)[]
+  asOf: string // 남은 수량의 기준일. 마지막 거래일과 to 중 이른 쪽, 거래가 없으면 ''
+  ended: boolean // to 뒤에도 거래가 있어 남은 수량이 지금 보유가 아님
+}
 
 const EPS = 0.000001
 const r6 = (n: number) => Math.round(n * 1e6) / 1e6
@@ -45,6 +51,7 @@ export const avgCost = (h: Holding) => (h.heldQty > EPS && h.heldCost !== undefi
 // known = 종목 기준표(src/tickers.ts)와 사용자가 직접 이은 종목.
 export function buildTotals(files: Trade[][], from = '', to = '9999-12-31', known: Known = {}): Totals {
   const { trades: all, stock, linked } = unify(dedupe(files).trades, known.tickers, known.links) // 보고서와 같은 키와 이름을 쓰도록 자르기 전의 거래로 정한다
+  const last = all.at(-1)?.tradeDate ?? '' // dedupe가 날짜순으로 정렬했다
   const trades = all.filter((t) => t.tradeDate <= to)
   const m = match(trades, from, undefined, stock)
 
@@ -55,13 +62,16 @@ export function buildTotals(files: Trade[][], from = '', to = '9999-12-31', know
     if (!accounts.has(k))
       accounts.set(k, {
         key: stock(t), name: t.name, currency: t.currency, broker: t.broker, account: t.accountMasked,
-        heldQty: 0, heldCost: 0, mismatch: false, trades: [], ...zero(),
+        heldQty: 0, heldCost: 0, mismatch: false, unchecked: false, trades: [], ...zero(),
       })
     return accounts.get(k)!
   }
 
   for (const t of trades) {
-    if (t.moved) at(t).mismatch = true // 남은 수량은 매매만으로 센 값이라 맞지 않을 수 있다
+    if (t.moved) {
+      at(t).mismatch = true // 남은 수량은 매매만으로 센 값이라 맞지 않을 수 있다
+      at(t).trades.push(t)
+    }
     if (t.side === 'ETC') continue
     const a = at(t)
     if (t.side !== 'DIVIDEND') a.trades.push(t) // 남은 수량은 앞선 거래까지 모두 이어서 센다
@@ -101,7 +111,9 @@ export function buildTotals(files: Trade[][], from = '', to = '9999-12-31', know
   for (const a of accounts.values()) {
     // 기초 보유분을 거꾸로 세어 시작하고 매 거래의 잔고와 맞춰 본다. 잔고를 모르면 0에서 시작한다(0 아래는 0).
     let held = opening(a.trades)
+    a.unchecked = unsure(a.trades)
     for (const t of a.trades) {
+      if (t.moved) continue
       held = t.side === 'BUY' ? r6(held + t.qty) : Math.max(0, r6(held - t.qty))
       if (t.balanceQty === undefined) continue
       if (Math.abs(held - t.balanceQty) > EPS) a.mismatch = true
@@ -119,12 +131,13 @@ export function buildTotals(files: Trade[][], from = '', to = '9999-12-31', know
     if (!a.buyQty && !a.sellQty && !a.dividends && a.heldQty <= EPS) continue
     const k = `${a.key}|${a.currency}`
     const s = stocks.get(k) ?? {
-      key: a.key, name: a.name, currency: a.currency, heldQty: 0, heldCost: 0, mismatch: false, brokers: [], accounts: [], linked: linked.get(a.key) ?? [], ...zero(),
+      key: a.key, name: a.name, currency: a.currency, heldQty: 0, heldCost: 0, mismatch: false, unchecked: false, brokers: [], accounts: [], linked: linked.get(a.key) ?? [], ...zero(),
     }
     add(s, a)
     s.heldQty = r6(s.heldQty + a.heldQty)
     s.heldCost = addCost(s.heldCost, a.heldCost)
     s.mismatch ||= a.mismatch
+    s.unchecked ||= a.unchecked
     if (!s.brokers.includes(a.broker)) s.brokers.push(a.broker)
     s.accounts.push(a)
     stocks.set(k, s)
@@ -140,6 +153,8 @@ export function buildTotals(files: Trade[][], from = '', to = '9999-12-31', know
   return {
     stocks: [...stocks.values()].sort((a, b) => b.buyAmount - a.buyAmount),
     byCurrency: [...byCurrency.values()],
+    asOf: last > to ? to : last,
+    ended: last > to,
   }
 }
 

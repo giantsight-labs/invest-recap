@@ -271,3 +271,30 @@ test('액면분할·입출고가 있던 키움 종목은 수량 불일치로 표
   const [s] = buildTotals([[k('01-02', 'BUY', 100, 100), k('02-01', 'ETC', 10, 0, { moved: true }), k('03-01', 'SELL', 10, 100)]]).stocks
   assert.deepEqual([s.mismatch, s.realized, avgCost(s)], [true, 0, undefined])
 })
+
+test('합계의 기준일과, 그 뒤에도 거래가 있는지', () => {
+  const of = (files: Trade[][]) => {
+    const { asOf, ended } = buildTotals(files, '2026-01-01', '2026-12-31')
+    return [asOf, ended]
+  }
+  const buy = t('02-01', 'BUY', 10, 1000, { balanceQty: 10 })
+  assert.deepEqual(of([]), ['', false])
+  assert.deepEqual(of([[buy]]), ['2026-02-01', false])
+  assert.deepEqual(of([[buy, t('', 'SELL', 10, 1500, { tradeDate: '2027-01-05', balanceQty: 0 })]]), ['2026-12-31', true])
+})
+
+test('끝 날짜 뒤의 거래와 잔고, 분할은 합계를 바꾸지 않는다', () => {
+  const next = { tradeDate: '2027-01-05' }
+  const of = (files: Trade[][]) => buildTotals(files, '2026-01-01', '2026-12-31').stocks
+  const files = [[k('02-01', 'BUY', 10, 1000), k('03-01', 'SELL', 4, 440)]]
+  const before = of(files)
+  assert.deepEqual(before.map((s) => [s.heldQty, s.realized, s.unchecked, s.mismatch]), [[6, 40, true, false]])
+  for (const later of [[k('', 'SELL', 1, 100, { ...next, balanceQty: 50 })], [k('', 'ETC', 90, 0, { ...next, moved: true }), k('', 'SELL', 1, 11, { ...next, balanceQty: 95 })], [k('', 'SELL', 1, 100, { ...next, name: '다른주식', balanceQty: 0 })]])
+    assert.deepEqual(of([...files, later]), before)
+})
+
+test('잔고가 하나도 없는 종목을 표시한다', () => {
+  const files = [[t('01-02', 'BUY', 1, 10, { balanceQty: 1 })], [k('01-03', 'BUY', 1, 10), k('01-03', 'DIVIDEND', 0, 1, { name: '배당만' })]]
+  const { stocks } = buildTotals(files)
+  assert.deepEqual(stocks.map((s) => [s.name, s.unchecked, s.accounts.map((a) => a.unchecked)]), [['가상전자', true, [false, true]], ['배당만', false, [false]]])
+})

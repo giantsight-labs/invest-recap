@@ -86,11 +86,24 @@ function usd(file: string, i: number, year: number, [md, side, name, isin, qty, 
   }
 }
 
+// 토스처럼 매매마다 거래 후 잔고를 적는다. 산 것보다 많이 판 종목은 모자란 만큼을 기초 보유분으로 둔다.
+function balanced(trades: Trade[]): Trade[] {
+  const net = new Map<string, number>()
+  const low = new Map<string, number>()
+  const after = trades.map((t) => {
+    const n = r6((net.get(t.name) ?? 0) + (t.side === 'BUY' ? t.qty : -t.qty))
+    net.set(t.name, n)
+    low.set(t.name, Math.min(n, low.get(t.name) ?? 0))
+    return n
+  })
+  return trades.map((t, i) => ({ ...t, balanceQty: r6(after[i] - low.get(t.name)!) }))
+}
+
 // 판 가격만 바꿔 이익·손실 케이스를 만든다
 const sellAt = (k: number): Row[] => ROWS.map(([d, s, n, q, p, f]): Row => [d, s, n, q, s === 'S' ? r2(p * k) : p, f])
 
 const base = (file: string, year = 2026, rows: Row[] = sellAt(1.15)) =>
-  rows.map(([md, side, k, qty, price, fx], i) => usd(file, i, year, [md, side, STOCKS[k][0], STOCKS[k][1], qty, price, fx]))
+  balanced(rows.map(([md, side, k, qty, price, fx], i) => usd(file, i, year, [md, side, STOCKS[k][0], STOCKS[k][1], qty, price, fx])))
 
 // 달러 배당 두 번. 세금 15%를 떼고 받은 금액이라 검산이 맞는다.
 const dividends = (file: string): Trade[] =>
@@ -121,7 +134,7 @@ function krw(): Trade[] {
     ['08-04', 'B', 5, 66000],
     ['11-18', 'S', 5, 61000],
   ]
-  return rows.map(([md, side, qty, price], i) => {
+  const trades = rows.map(([md, side, qty, price], i): Trade => {
     const gross = qty * price
     const fee = Math.round(gross * 0.00015)
     const tax = side === 'S' ? Math.round(gross * 0.0018) : 0
@@ -143,20 +156,22 @@ function krw(): Trade[] {
       source: { file: '키움.pdf', page: 1, row: i },
     }
   })
+  return balanced(trades)
 }
 
 // 달러 거래 (키움). 식별자와 환율이 없고, 종목 이름이 토스와 다르다.
-const kiwoomUsd = (): Trade[] =>
-  ([['02-12', 'B', '가상 일렉트로닉스', 3, 120], ['07-08', 'S', '가상 일렉트로닉스', 1, 140], ['03-03', 'B', '가상 모터스 ADR', 2, 70]] as const).map(
-    ([md, side, name, qty, price], i) => {
-      const { ticker: _, fxRate: __, ...t } = usd('키움-달러.pdf', i, 2026, [md, side, name, '', qty, price, 0])
-      return { ...t, broker: 'KIWOOM', accountMasked: maskAccount('777-12-345678') }
-    },
-  )
+const kiwoomUsd = (rows: readonly (readonly [string, 'B' | 'S', string, number, number])[]): Trade[] =>
+  rows.map(([md, side, name, qty, price], i) => {
+    const { ticker: _, fxRate: __, ...t } = usd('키움-달러.pdf', i, 2026, [md, side, name, '', qty, price, 0])
+    return { ...t, broker: 'KIWOOM', accountMasked: maskAccount('777-12-345678') }
+  })
+const SPLIT = [['02-12', 'B', '가상 일렉트로닉스', 3, 120], ['07-08', 'S', '가상 일렉트로닉스', 1, 140], ['03-03', 'B', '가상 모터스 ADR', 2, 70]] as const
+// 조회 종료일이 발급일과 달라 잔고가 없는 서류. 전에 산 주식이 있었어도 알 수 없다
+const UNCHECKED = [['02-12', 'B', '가상전자', 10, 200], ['03-05', 'B', '가상모터스', 4, 70], ['05-20', 'S', '가상전자', 10, 210], ['06-11', 'B', '가상바이오', 6, 33], ['08-14', 'S', '가상모터스', 4, 64], ['09-22', 'B', '가상전자', 3, 225]] as const
 
 // 종목 12개: 사고 팔기를 한 번씩, 손익이 갈리게
 function many(): Trade[] {
-  return Array.from({ length: 12 }, (_, n) => {
+  const trades = Array.from({ length: 12 }, (_, n) => {
     const name = `가상종목${String(n + 1).padStart(2, '0')}`
     const isin = `US${String(n).padStart(9, '0')}1`
     const buy = 50 + n * 7
@@ -167,6 +182,7 @@ function many(): Trade[] {
       usd('many.pdf', n * 2 + 1, 2026, [`${m}-20`, 'S', name, isin, 3, sell, 1410]),
     ]
   }).flat()
+  return balanced(trades)
 }
 
 let id = 0
@@ -187,14 +203,22 @@ export const CASES: Record<string, () => Item[]> = {
   // 해외와 국내를 모두 거래함: 결산을 나눠 본다
   mixed: () => [pdf('토스증권-2026.pdf', base('토스증권-2026.pdf')), pdf('키움.pdf', krw())],
   // 토스와 키움에서 같은 종목을 샀는데 이름이 달라 따로 나온다: 통합 합계에서 직접 잇는다
-  split: () => [pdf('토스증권-2026.pdf', base('토스증권-2026.pdf')), pdf('키움-달러.pdf', kiwoomUsd())],
+  split: () => [pdf('토스증권-2026.pdf', base('토스증권-2026.pdf')), pdf('키움-달러.pdf', balanced(kiwoomUsd(SPLIT)))],
+  // 2026년 거래와 2027년 1월 거래 두 건: 2026년 결산이 먼저 나온다
+  'two-years': () => {
+    const file = '토스증권-2026~2027.pdf'
+    const next = [usd(file, 90, 2027, ['01-05', 'S', ...STOCKS.S, 2, 228.4, 1441.2]), usd(file, 91, 2027, ['01-07', 'B', ...STOCKS.E, 3, 149.9, 1446.5])]
+    return [pdf(file, balanced([...base(file), ...next]))]
+  },
+  // 잔고가 없는 키움 달러 서류: 기초 보유분을 확인하지 못한 종목을 알린다
+  unchecked: () => [pdf('키움-달러.pdf', kiwoomUsd(UNCHECKED))],
   // 국내주식만 거래함
   krw: () => [pdf('키움.pdf', krw())],
   // 표본 부족: 거래 세 건
   few: () => [pdf('토스증권-2026.pdf', base('토스증권-2026.pdf', 2026, [ROWS[1], ROWS[2], ROWS[12]]))],
   // 종목 12개
   many: () => [pdf('many.pdf', many())],
-  // 2025년 내역서만: 보고서가 만들어지지 않음
+  // 2025년 내역서만: 2025년 결산이 나온다
   'no-year': () => [pdf('토스증권-2025.pdf', base('토스증권-2025.pdf', 2025))],
   // 검산 오차와 읽지 못한 거래
   unparsed: () => {
