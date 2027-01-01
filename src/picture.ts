@@ -35,7 +35,7 @@ export async function drawRecap(title: string, type: string, nums: [string, stri
   g.beginPath()
   g.roundRect(P, 170, W - 2 * P, 360, 40)
   g.fill()
-  put(g, '올해의 투자 유형', P + 48, 250, W - 2 * P - 96, 600, 34, color('--s-ink'))
+  put(g, '투자 유형', P + 48, 250, W - 2 * P - 96, 600, 34, color('--s-ink'))
   put(g, type, P + 48, 466, W - 2 * P - 96, 700, 104, color('--s-ink'))
   const col = (W - 2 * P) / 2
   nums.forEach(([k, v], i) => {

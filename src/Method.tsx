@@ -1,5 +1,5 @@
 // "계산 기준" 화면. 글은 docs/계산-방식.md 하나만 고치면 된다.
-import { useRef } from 'react'
+import { useId, useRef } from 'react'
 import doc from '../docs/계산-방식.md?raw'
 import { parseMd } from './md.ts'
 
@@ -11,6 +11,7 @@ const inline = (text: string) => text.split(/\*\*(.+?)\*\*/).map((s, i) => (i % 
 // at: 창이 열릴 때 보여 줄 절의 제목
 export default function Method({ label = '계산 기준 보기', at }: { label?: string; at?: string }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const id = useId()
   const open = () => {
     dialog.current?.showModal()
     if (!at) return
@@ -25,11 +26,11 @@ export default function Method({ label = '계산 기준 보기', at }: { label?:
         {label}
       </button>
       {/* 바깥(어두운 배경)을 누르면 닫는다. Esc는 브라우저가 닫아 준다. */}
-      <dialog ref={dialog} className="method" onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
+      <dialog ref={dialog} className="method" aria-labelledby={id} onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
         <article>
           <header>
             <button type="button" aria-label="닫기" rel="prev" onClick={() => dialog.current?.close()} />
-            <h2>{title.type === 'h' && title.text}</h2>
+            <h2 id={id}>{title.type === 'h' && title.text}</h2>
           </header>
           {blocks.map((b, i) =>
             b.type === 'h' ? (

@@ -1,6 +1,5 @@
 import { Fragment, useState } from 'react'
 import { DASH, money, tone } from './format.ts'
-import { YEAR } from './report.ts'
 import Broker from './Broker.tsx'
 import { Logo } from './Logo.tsx'
 import { BROKER } from './schema.ts'
@@ -33,6 +32,7 @@ function Marks({ h }: { h: Holding }) {
   return (
     <>
       {h.mismatch && <mark title="액면분할·입출고가 있었거나, 계산한 수량이 내역서의 잔고와 달라요">수량 불일치</mark>}
+      {h.unchecked && <mark title="조회 기간 전부터 들고 있었는지 확인하지 못해 수량과 손익이 다를 수 있어요">기초 잔고 확인 못 함</mark>}
       {h.unknownSells > 0 && (
         <mark title="조회 기간 전에 산 주식이거나 검산이 맞지 않는 매도라 손익에서 뺐어요">원가 모르는 매도 {h.unknownSells}건</mark>
       )}
@@ -103,7 +103,7 @@ function Same({ totals, onLink, onUnlink }: { totals: T } & Edit) {
 }
 
 // edit가 없으면(저장한 결산) 보기만 하고 종목을 잇지 않는다
-export default function Totals({ totals, edit }: { totals: T; edit?: Edit }) {
+export default function Totals({ totals, year, edit }: { totals: T; year: number; edit?: Edit }) {
   const [open, setOpen] = useState<Set<string>>(new Set())
   const toggle = (k: string) =>
     setOpen((prev) => {
@@ -113,6 +113,7 @@ export default function Totals({ totals, edit }: { totals: T; edit?: Edit }) {
     })
 
   const held = totals.stocks.filter((s) => s.heldQty > 0)
+  const [, month, day] = totals.asOf.split('-').map(Number)
 
   return (
     <article className="report totals" id="totals" tabIndex={-1}>
@@ -123,13 +124,18 @@ export default function Totals({ totals, edit }: { totals: T; edit?: Edit }) {
       <details>
         <summary>종목 {totals.stocks.length}개의 수량 · 평균 단가 · 손익 보기</summary>
         <p className="muted">
-          {YEAR}년에 사고판 것만 더했어요. 남은 수량과 평균 매수 단가는 그 전에 산 주식까지 넣어 계산해요. 증권사가 달라도 같은 종목은 한 줄로
+          {year}년에 사고판 것만 더했어요. 남은 수량과 평균 매수 단가는 그 전에 산 주식까지 넣어 계산해요. 증권사가 달라도 같은 종목은 한 줄로
           묶었고, 금액은 거래 통화 그대로예요.
         </p>
 
         {held.length > 0 && (
           <>
-            <h3>지금 들고 있는 주식</h3>
+            <h3>{totals.ended ? `${year}년 말에 들고 있던 주식` : '들고 있는 주식'}</h3>
+            {!totals.ended && (
+              <p className="muted">
+                {month}월 {day}일까지의 거래내역 기준이에요.
+              </p>
+            )}
             <ul className="stocks held">
               {held.map((s) => {
                 const avg = avgCost(s)
@@ -141,7 +147,7 @@ export default function Totals({ totals, edit }: { totals: T; edit?: Edit }) {
                         {s.name}
                       </strong>
                       <small>
-                        남은 수량 {qty(s.heldQty)}주{s.mismatch && ' (실제와 다를 수 있어요)'}
+                        남은 수량 {qty(s.heldQty)}주{(s.mismatch || s.unchecked) && ' (실제와 다를 수 있어요)'}
                       </small>
                     </span>
                     <span>

@@ -4,9 +4,8 @@ import { type Product, productOf } from './product.ts'
 import { type Known, stockKeys, unify } from './stock.ts'
 import { verify } from './verify.ts'
 
-// MVP는 이 해의 결산 보고서만 만든다. 보고서·합계·거래 표에는 이 해 거래만 나오고,
-// 그 전 거래는 이 해에 판 주식의 원가와 보유 기간을 아는 데만 쓴다.
-// 전체 기간 보고서는 buildReport(files)·buildTotals(files)로 그대로 만들 수 있다.
+// 첫 화면과 안내에 적는 해. 실제로 결산하는 해는 올린 거래에서 고른다 (defaultYear).
+// 결산에는 고른 해의 거래만 나오고, 그 전 거래는 그해에 판 주식의 원가와 보유 기간을 아는 데만 쓴다.
 export const YEAR = 2026
 
 // 유형 구간. 실제 내역서를 돌려 본 뒤 이 값만 고친다. [a, b] = a 이하 | b 이하 | 그 초과
@@ -73,12 +72,15 @@ export type Excluded = { name: string; reason: string }
 export type Matched = {
   closes: Close[]
   open: OpenLot[]
-  excluded: Excluded[] // 수량이 잔고와 어긋난 날부터 분석에서 뺀 종목
+  excluded: Excluded[] // 수량이 잔고와 어긋난 날부터 분석에서 뺀 종목. from 이후에 매매가 있거나 어긋난 것만
   addDown: number // 보유분 평균 단가보다 싸게 산 추가 매수 횟수
   addUp: number // 비싸게 산 추가 매수 횟수
   adds: Add[] // 추가 매수 하나하나 (addDown + addUp건)
   fresh: number // 들고 있지 않던 종목을 산 횟수 (다 팔고 다시 산 것 포함)
   reentries: Reentry[]
+  unknown: { buy: Trade; qty: number }[] // 잔고와 어긋난 뒤라 아직 들고 있는지 모르는 매수분 (from 이후에 산 것만)
+  unchecked: Trade[] // 기초 보유분을 확인하지 못한 계좌·종목의 첫 매매 (unsure). from 이후에 매매가 있는 것만
+  failed: Trade[] // 검산 오차로 from 이후 매도의 손익을 빠지게 한 매수
 }
 
 export type Metrics = {
@@ -92,7 +94,6 @@ export type Metrics = {
   currency: Currency // 금액의 통화 (첫 매매의 통화)
   byMonth: { month: string; buys: number; sells: number; buy: number; sell: number; netBuy: number }[] // 정산금액. netBuy = buy − sell
   holdMedian?: number // 매도 금액 가중 중앙값
-  holdMean?: number // 보유일을 아는 매도의 보유일 평균 (매도 금액 가중)
   // 꾸준히 산 종목: 가장 여러 달에 걸쳐 산 종목 (같으면 산 횟수, 산 금액 순). steadyMonths달 미만이면 없음
   steady?: { name: string; currency: Currency; months: number; count: number; amount: number }
   // 정산금액 합과 금액이 가장 큰 종목
@@ -105,7 +106,7 @@ export type Metrics = {
   best?: Close
   worst?: Close
   oldestOpen?: OpenLot
-  heldRatio: number // 매수 금액 중 아직 보유 중인 비율
+  heldRatio: number // 매수 금액 중 아직 보유 중인 비율. 들고 있는지 모르는 매수분은 뺀다
   cuts: number
   wins: number
   flats: number
@@ -174,6 +175,8 @@ export type Report = {
     sells: number // 매도 거래 수
     analyzed: number // 보유일을 계산한 매도 수
     excluded: Excluded[]
+    unchecked: { name: string; broker: Trade['broker'] }[] // 기초 보유분을 확인하지 못해 손익이 다를 수 있는 종목. 계산에서 빼지는 않는다
+    fails: number // 금액 검산이 맞지 않는 거래 수. 그해 거래와, 그해 매도의 손익을 빠지게 한 앞선 해의 매수
     years: number[] // 거래가 있는 해
     year?: number // 분석 중인 해. 없음 = 전체 기간
   }
@@ -239,27 +242,43 @@ function extreme<T>(xs: T[], value: (x: T) => number | undefined, sign: 1 | -1):
 
 // 여러 파일에 겹친 항목을 뺀다. 한 파일 안의 같은 키는 실제로 두 번 체결된 거래일 수 있어서,
 // 키마다 앞선 파일 중 한 파일에 가장 많이 나온 횟수까지만 뺀다. 앞 파일에 1건, 뒤 파일에 2건이면 2건이 남는다.
-export function overlap<T>(files: T[][], key: (x: T) => string): { kept: T[]; dropped: T[] } {
-  const seen = new Map<string, number>()
+// better(b, a) = 겹친 둘 중 나중에 나온 b를 남길지. 없으면 먼저 나온 것을 남긴다.
+export function overlap<T>(files: T[][], key: (x: T) => string, better?: (b: T, a: T) => boolean): { kept: T[]; dropped: T[] } {
+  const seen = new Map<string, number[]>() // 키 → kept에서의 위치
   const kept: T[] = []
   const dropped: T[] = []
   for (const file of files) {
     const count = new Map<string, number>()
     for (const x of file) {
       const k = key(x)
-      const n = (count.get(k) ?? 0) + 1
-      count.set(k, n)
-      ;(n <= (seen.get(k) ?? 0) ? dropped : kept).push(x)
+      const n = count.get(k) ?? 0
+      count.set(k, n + 1)
+      const at = seen.get(k) ?? []
+      if (n >= at.length) {
+        seen.set(k, [...at, kept.length])
+        kept.push(x)
+      } else if (better?.(x, kept[at[n]])) {
+        dropped.push(kept[at[n]])
+        kept[at[n]] = x
+      } else dropped.push(x)
     }
-    for (const [k, n] of count) seen.set(k, Math.max(n, seen.get(k) ?? 0))
   }
   return { kept, dropped }
 }
 
 export function dedupe(files: Trade[][]): { trades: Trade[]; duplicates: Trade[] } {
-  const { kept: trades, dropped: duplicates } = overlap(files, (t) =>
-    // 키움 잔고는 원본 값이 아니라 파일마다 거꾸로 센 값이라(없을 수도 있다) 비교하지 않는다.
-    [t.broker, t.accountMasked, t.tradeDate, t.ticker ?? t.name, t.side, t.qty, t.netAmount, t.broker === 'KIWOOM' ? '' : t.balanceQty].join('|'),
+  const { kept: trades, dropped: duplicates } = overlap(
+    files,
+    (t) =>
+      [
+        t.broker, t.accountMasked, t.tradeDate, t.ticker ?? t.name, t.side, t.qty,
+        // 토스는 원화+달러 서류에서만 배당의 세금을 알 수 있어, 배당은 세전 금액으로 비교한다.
+        t.side === 'DIVIDEND' ? r6(t.grossAmount) : t.netAmount,
+        // 키움 잔고는 원본 값이 아니라 파일마다 거꾸로 센 값이라(없을 수도 있다) 비교하지 않는다.
+        t.broker === 'KIWOOM' ? '' : t.balanceQty,
+      ].join('|'),
+    // 파일 순서와 상관없이 세금이나 잔고를 아는 쪽을 남긴다.
+    (b, a) => (b.side === 'DIVIDEND' ? b.tax > a.tax : a.balanceQty === undefined && b.balanceQty !== undefined),
   )
   trades.sort((a, b) => a.tradeDate.localeCompare(b.tradeDate)) // 안정 정렬: 같은 날은 파일·행 순서 유지
   return { trades, duplicates }
@@ -277,6 +296,21 @@ export function opening(group: Trade[]): number {
   return 0
 }
 
+// 잔고를 모르는 매매로 시작하는데 기초 보유분을 확인하지 못했는지. 수량이 바뀐 날(moved) 뒤의 잔고로는 그 앞을 확인할 수 없다.
+// 첫 잔고가 그때까지 사고판 것과 맞지 않으면 전에 산 주식인지, 서류가 없는 기간에 사고판 것인지 가릴 수 없다.
+export function unsure(group: Trade[]): boolean {
+  let net = 0
+  let blank = false
+  for (const t of group) {
+    if (t.moved) break
+    if (!isDeal(t)) continue
+    net += t.side === 'BUY' ? t.qty : -t.qty
+    if (t.balanceQty !== undefined) return blank && Math.abs(t.balanceQty - net) > EPS
+    blank = true
+  }
+  return blank
+}
+
 // from 이후의 매도·추가 매수·재진입만 기록한다. 그 전 거래는 취득일·원가를 알기 위해 짝짓기에만 쓴다.
 // 보유 중 매수분의 경과일은 asOf까지 센다. stock은 통합 종목 키다.
 export function match(
@@ -285,7 +319,7 @@ export function match(
   asOf = trades.reduce((d, t) => (t.tradeDate > d ? t.tradeDate : d), ''),
   stock = stockKeys(trades),
 ): Matched {
-  const out: Matched = { closes: [], open: [], excluded: [], addDown: 0, addUp: 0, adds: [], fresh: 0, reentries: [] }
+  const out: Matched = { closes: [], open: [], excluded: [], addDown: 0, addUp: 0, adds: [], fresh: 0, reentries: [], unknown: [], unchecked: [], failed: [] }
   const groups = new Map<string, Trade[]>()
   for (const t of trades.filter((t) => isDeal(t) || t.moved)) {
     const k = `${t.broker}|${t.accountMasked}|${stock(t)}`
@@ -293,6 +327,7 @@ export function match(
     groups.get(k)!.push(t)
   }
 
+  const failed = new Set<Trade>()
   for (const group of groups.values()) {
     const lots: Lot[] = []
     const closes: Close[] = []
@@ -300,18 +335,21 @@ export function match(
     if (held > 0) lots.push({ qty: held })
     let lastSell: Trade | undefined
     let mismatch = ''
+    let rest: Trade[] = [] // 어긋난 날부터의 거래
 
     const first = group[0]
 
-    for (const t of group) {
+    for (const [i, t] of group.entries()) {
       if (t.moved) {
         mismatch = `${t.tradeDate}에 액면분할·입출고로 수량이 바뀜`
+        rest = group.slice(i)
         break
       }
       // 액면분할·입출고처럼 내역에 없는 수량 변화. 이 거래부터는 짝을 믿을 수 없어 멈추고, 앞선 매도는 살린다.
       const after = t.side === 'BUY' ? r6(held + t.qty) : Math.max(0, r6(held - t.qty))
       if (t.balanceQty !== undefined && Math.abs(after - t.balanceQty) > EPS) {
         mismatch = `${t.tradeDate}부터 수량 불일치`
+        rest = group.slice(i)
         break
       }
       if (t.side === 'BUY') {
@@ -355,7 +393,10 @@ export function match(
               krwSum += k
               lot.costKrw -= k
             } else knowKrw = false
-          } else knowCost = false
+          } else {
+            knowCost = false
+            if (lot.buy && t.tradeDate >= from) failed.add(lot.buy)
+          }
           lot.qty = r6(lot.qty - take)
           left = r6(left - take)
           if (lot.qty <= EPS) lots.shift()
@@ -378,12 +419,18 @@ export function match(
     }
 
     out.closes.push(...closes)
+    // 어긋난 날부터는 손익을 계산하지 않으므로 그 앞의 매매만 본다
+    const deal = group.slice(0, group.length - rest.length).find((t) => isDeal(t) && t.tradeDate >= from)
+    if (deal && unsure(group)) out.unchecked.push(deal)
     if (mismatch) {
-      out.excluded.push({ name: first.name, reason: mismatch })
+      if (rest[0].tradeDate >= from || group.some((t) => isDeal(t) && t.tradeDate >= from)) out.excluded.push({ name: first.name, reason: mismatch })
+      for (const l of lots) if (l.buy && l.buy.tradeDate >= from) out.unknown.push({ buy: l.buy, qty: l.qty })
+      for (const t of rest) if (t.side === 'BUY' && t.tradeDate >= from) out.unknown.push({ buy: t, qty: t.qty })
       continue
     }
     for (const l of lots) if (l.buy) out.open.push({ buy: l.buy, qty: l.qty, heldDays: days(l.buy.tradeDate, asOf) })
   }
+  out.failed = [...failed]
   return out
 }
 
@@ -508,6 +555,8 @@ export function metrics(trades: Trade[], m: Matched, stock = stockKeys(trades), 
   // 연도를 고르면 m.open에 그해 전에 산 보유분도 있다. 비율은 이 기간에 산 것만 본다.
   const inScope = new Set(deals)
   const stillHeld = sum(m.open.filter((o) => inScope.has(o.buy)).map((o) => (o.buy.netAmount * o.qty) / o.buy.qty))
+  const unknown = new Map(m.unknown.map((u) => [u.buy, u.qty]))
+  const tracked = sum(deals.filter((t) => t.side === 'BUY').map((t) => (unknown.has(t) ? t.netAmount * (1 - unknown.get(t)! / t.qty) : t.netAmount)))
   const adds = m.addDown + m.addUp
 
   // 종목 분류는 종목 키마다 한 번. 이름이 여럿이면 그중 하나라도 표시가 있으면 된다.
@@ -589,7 +638,6 @@ export function metrics(trades: Trade[], m: Matched, stock = stockKeys(trades), 
     currency: deals[0]?.currency ?? 'KRW',
     byMonth,
     holdMedian: holdMedian(m.closes),
-    holdMean: wavg(timed, (c) => c.holdDays),
     steady: steady && steady.months >= RULES.steadyMonths ? steady : undefined,
     amount: {
       buy: sum(deals.filter((t) => t.side === 'BUY').map((t) => t.netAmount)),
@@ -605,7 +653,7 @@ export function metrics(trades: Trade[], m: Matched, stock = stockKeys(trades), 
     best: extreme(priced, (c) => c.returnPct, 1),
     worst: extreme(priced, (c) => c.returnPct, -1),
     oldestOpen: extreme(m.open, (o) => o.heldDays, 1),
-    heldRatio: bought ? stillHeld / bought : 0,
+    heldRatio: tracked ? stillHeld / tracked : 0,
     cuts: cutCloses.length,
     wins: winCloses.length,
     flats: priced.length - cutCloses.length - winCloses.length,
@@ -686,15 +734,17 @@ export function classify(x: Metrics, m: Matched): Axis[] {
   const wait = x.waitRatio === undefined ? undefined : Number(x.waitRatio.toFixed(2))
   const dayRate = x.byMonth.length ? x.tradingDays / x.byMonth.length : 0 // 한 달 평균 거래한 날 수
 
+  // 모으는지는 아직 들고 있는지 아는 거래로만 센다. closes에는 수량이 어긋난 뒤의 매도가 없다.
+  const knownBuys = buys - m.unknown.filter((u) => u.qty >= u.buy.qty - EPS).length
   const hold: Axis =
-    x.heldRatio >= RULES.accumulate && buys >= RULES.minDeals && sells <= buys * RULES.fewSells
+    x.heldRatio >= RULES.accumulate && knownBuys >= RULES.minDeals && m.closes.length <= knownBuys * RULES.fewSells
       ? {
           axis: '보유 기간',
           label: '모으는',
           lead: rate(x.heldRatio),
           basis: '산 금액 중 아직 들고 있는 비율이에요',
           value: rate(x.heldRatio),
-          sample: `산 ${buys}번`,
+          sample: `산 ${knownBuys}번`,
           say: '산 주식을 대부분 팔지 않고 모았어요',
           note: `산 금액의 ${whole(x.heldRatio)}를 아직 보유`,
         }
@@ -816,7 +866,7 @@ export function focusOf(x: Metrics): Proof | undefined {
   const top1 = Number((top.amount / x.amount.buy).toFixed(3))
   const top3 = Number(x.top3Share.toFixed(3))
   if (top1 >= RULES.top1) return { axis: '집중도', label: '집중', say: '산 금액의 절반 이상을 한 종목에 넣었어요', note: `${top.name} ${whole(top1)}` }
-  if (x.tickers <= 3) return { axis: '집중도', label: '집중', say: '몇 종목만 골라 거래했어요', note: `올해 거래한 종목 ${x.tickers}개` }
+  if (x.tickers <= 3) return { axis: '집중도', label: '집중', say: '몇 종목만 골라 거래했어요', note: `거래한 종목 ${x.tickers}개` }
   const note = `산 금액의 ${whole(top3)}가 상위 3종목`
   return top3 >= RULES.top3 ? { axis: '집중도', label: '집중', say: '몇몇 종목에 집중해서 샀어요', note } : { axis: '집중도', label: '분산', say: '여러 종목에 나눠 샀어요', note }
 }
@@ -838,6 +888,18 @@ export function splitMarkets(files: Trade[][], year: number): { currency: Curren
   }))
 }
 
+// 매매가 있는 해. 최신순
+export const yearsOf = (files: Trade[][]): number[] =>
+  [...new Set(files.flat().filter(isDeal).map((t) => Number(t.tradeDate.slice(0, 4))))].sort((a, b) => b - a)
+
+// 처음 보여 줄 해. 매매가 minDeals건 이상인 가장 최근 해, 없으면 매매가 가장 많은 해(같으면 최근).
+// 1월에 지난해 1월 1일부터 오늘까지의 내역서를 넣으면 새해 거래 몇 건 때문에 빈 결산이 나오지 않게 한다.
+export function defaultYear(files: Trade[][]): number | undefined {
+  const deals = dedupe(files).trades.filter(isDeal)
+  const counts = yearsOf(files).map((year) => ({ year, n: deals.filter((t) => t.tradeDate.startsWith(`${year}-`)).length }))
+  return (counts.find((c) => c.n >= RULES.minDeals) ?? extreme(counts, (c) => c.n, 1))?.year
+}
+
 // tickers = 종목 기준표 (src/tickers.ts). 없으면 같이 올린 거래의 이름이 같을 때만 다른 증권사의 종목을 합친다.
 // links = 사용자가 직접 이은 종목.
 export function buildReport(files: Trade[][], options: { year?: number } & Known = {}): Report | null {
@@ -847,8 +909,9 @@ export function buildReport(files: Trade[][], options: { year?: number } & Known
   const years = [...new Set(all.filter(isDeal).map((t) => Number(t.tradeDate.slice(0, 4))))]
   if (!years.length) return null
   const year = options.year !== undefined && years.includes(options.year) ? options.year : undefined
-  // 연도를 고르면 그해 말까지의 거래 전부로 짝을 지어 이전 해에 산 주식의 취득일·원가를 안다.
+  // 연도를 고르면 그해 말까지의 거래로 짝을 지어 이전 해에 산 주식의 취득일·원가를 안다.
   // 매도·추가 매수·재진입은 그해 것만 기록하고, 보유 중 매수분은 그해 말에 들고 있던 것이다.
+  // 그해 뒤의 거래는 잔고도 쓰지 않는다. 서류가 이어지는지 알 수 없어, 뒤의 해 파일을 더했을 때 지난 결산이 바뀌면 안 된다.
   // 경과일 기준일은 그해 마지막 날과 전체 마지막 거래일 중 이른 쪽이다.
   const end = `${year}-12-31`
   const last = all.at(-1)!.tradeDate // dedupe가 날짜순으로 정렬했다
@@ -870,6 +933,8 @@ export function buildReport(files: Trade[][], options: { year?: number } & Known
       sells: deals.filter((t) => t.side === 'SELL').length,
       analyzed: m.closes.filter((c) => c.holdDays !== undefined).length,
       excluded: m.excluded,
+      unchecked: [...new Map(m.unchecked.map((t) => [`${t.broker}|${t.name}`, { name: t.name, broker: t.broker }])).values()],
+      fails: new Set([...trades.filter((t) => verify(t).status === 'FAIL'), ...m.failed]).size,
       years,
       year,
     },

@@ -16,14 +16,24 @@ const MONEY = ['USD', 'KRW', 'JPY', 'HKD', 'CNY', 'EUR', 'RP']
 // 영문 서류에 쓰는 말. 붙여 쓰지 않으므로 낱말 하나가 통째로 같아야 한다.
 const ENGLISH =
   /^(?:account|no|number|name|date|period|type|description|transaction|transactions|trade|statement|history|details|overseas|domestic|foreign|stock|stocks|securities|buy|bought|purchase|purchased|sell|sold|sale|dividend|dividends|quantity|price|amount|fee|commission|tax|balance|currency|total|deposit|withdrawal|transfer|interest|exchange|rate|settlement|cancel|credit|debit|regular|f|input|dr|page|of|and)$/i
-const long = (a: string, b: string) => b.length - a.length
-const WORD = new RegExp(`^(?:(?:${[...FORM, ...MONEY].sort(long).join('|')})+|및)$`)
+const PARTS = new Set([...FORM, ...MONEY])
+const LONGEST = Math.max(...[...PARTS].map((w) => w.length))
+// 낱말이 양식에 쓰는 말들로만 나뉘는지 앞에서부터 한 번씩만 본다.
+// 정규식 (?:계좌|번호|계좌번호)+ 는 나누는 방법이 많아, 일부러 길게 만든 글자에 서버가 오래 묶인다.
+function isForm(word: string): boolean {
+  const ends = [true] // ends[i] = 앞의 i글자가 양식에 쓰는 말로 나뉜다
+  for (let i = 1; i <= word.length; i++) {
+    ends[i] = false
+    for (let n = 1; n <= Math.min(LONGEST, i) && !ends[i]; n++) ends[i] = ends[i - n] && PARTS.has(word.slice(i - n, i))
+  }
+  return ends[word.length]
+}
 // 증권사 이름은 '(주)'가 붙은 회사 표기만 남긴다. 이름만 있으면 그 회사 주식을 산 것일 수 있다.
 const FIRMS = [...Object.values(BROKER), ...OTHERS].join('|')
 // 영문 회사 이름도 Co., Ltd. 같은 말이 붙은 것만 남긴다. 슈퍼365와 ENTR은 메리츠 파서가 현금 이동을 가리는 표시다
 const KEEP = new RegExp(`((?:${FIRMS})(?:\\(주\\)|㈜)|(?:\\(주\\)|㈜)(?:${FIRMS})|(?:Kiwoom|Meritz) Securities,? (?:Co|Corp|Inc|Ltd)\\b|슈퍼 ?365|^Super ?365|^ENTR$)`)
 
-const known = (w: string) => WORD.test(w) || ENGLISH.test(w)
+const known = (w: string) => w === '및' || isForm(w) || ENGLISH.test(w)
 
 const hide = (s: string) =>
   s.replace(/[A-Z]/g, 'X').replace(/[a-z]/g, 'x').replace(/[^\p{Nd}\p{P}\p{S}\p{Z}\sXx]/gu, '○')

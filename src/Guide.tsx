@@ -89,7 +89,9 @@ export default function Guide() {
       <ul className="guide-tips">
         <li>원화든 달러든, 국문이든 영문이든 그대로 넣어 보세요. 읽지 못한 거래가 있으면 알려 드려요.</li>
         <li>
-          <strong>{YEAR - 1}년이나 그 전에 산 주식을 올해 팔았다면</strong> 산 해의 내역서도 함께 넣어 주세요. 산 가격을 알아야 수익을
+          <strong>
+            {YEAR - 1}년이나 그 전에 산 주식을 {YEAR}년에 팔았다면
+          </strong> 산 해의 내역서도 함께 넣어 주세요. 산 가격을 알아야 수익을
           계산할 수 있어요.
         </li>
       </ul>

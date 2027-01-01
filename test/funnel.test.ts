@@ -36,7 +36,7 @@ test('값이 있는 화면만 정해진 순서로 만든다', () => {
   assert.equal(step(f, 'best').rows[0].value, '가상주식')
   // 다시 사면 세 번 거래한 종목이 되어 최애가 되고, 효자와 같다고 알려 준다
   const again = funnel([t('2026-01-05', 'BUY', 10, 1000), t('2026-02-04', 'SELL', 10, 1200), t('2026-03-04', 'BUY', 10, 1100)])
-  assert.deepEqual(step(again, 'favorite').notes, ['올해 가장 자주 사고판 종목이에요.', '효자 종목과 같아요.'])
+  assert.deepEqual(step(again, 'favorite').notes, ['2026년에 가장 자주 사고판 종목이에요.', '효자 종목과 같아요.'])
   assert.equal(step(f, 'hold').rows[0].value, '30일')
   assert.equal(new Set(f.map((x) => x.id)).size, f.length)
   for (const x of f) assert.ok(x.faces.length && x.title && x.notes.length, x.id)
@@ -57,8 +57,8 @@ test('손실 종목이 있을 때만 눈물의 종목이 나온다', () => {
   assert.equal(step(f, 'best').rows[0].value, '가상주식')
   assert.equal(step(f, 'tears').rows[0].value, '다른주식')
   // 판 수량으로 나눈 평균 매수가와 매도가를 한 문장으로 덧붙인다
-  assert.deepEqual(step(f, 'best').notes, ['올해 가장 많이 번 종목이에요.', '평균 $100.00에 사서 $120.00에 팔았어요.'])
-  assert.deepEqual(step(f, 'tears').notes, ['올해 가장 많이 잃은 종목이에요.', '평균 $100.00에 사서 $70.00에 팔았어요.'])
+  assert.deepEqual(step(f, 'best').notes, ['2026년에 가장 많이 번 종목이에요.', '평균 $100.00에 사서 $120.00에 팔았어요.'])
+  assert.deepEqual(step(f, 'tears').notes, ['2026년에 가장 많이 잃은 종목이에요.', '평균 $100.00에 사서 $70.00에 팔았어요.'])
   assert.equal(step(f, 'tears').stats![0][1].value, '-30.0%')
 })
 
@@ -159,7 +159,7 @@ test('집중도는 한 종목, 적은 종목, 상위 3종목 순서로 본다', 
   const focus = (amounts: number[]) =>
     buildFunnel(buildReport([amounts.flatMap((a, i) => [1, 2].map((d) => t(`2026-01-0${d}`, 'BUY', 1, a / 2, `종목${i}`)))], { year: 2026 })!)[0].proofs!.at(-1)
   assert.deepEqual(focus([500, 200, 200, 100]), { axis: '집중도', label: '집중', say: '산 금액의 절반 이상을 한 종목에 넣었어요', note: '종목0 50%' })
-  assert.deepEqual(focus([400, 300, 300]), { axis: '집중도', label: '집중', say: '몇 종목만 골라 거래했어요', note: '올해 거래한 종목 3개' })
+  assert.deepEqual(focus([400, 300, 300]), { axis: '집중도', label: '집중', say: '몇 종목만 골라 거래했어요', note: '거래한 종목 3개' })
   assert.deepEqual(focus([300, 200, 200, 150, 150]), { axis: '집중도', label: '집중', say: '몇몇 종목에 집중해서 샀어요', note: '산 금액의 70%가 상위 3종목' })
   assert.equal(focus([250, 250, 190, 160, 150])?.label, '분산')
   // 수치의 소수점은 버린다: 78.8%는 78%
@@ -177,7 +177,7 @@ test('리포트 카드는 결과 하나와 설명 한 줄이고, 계산 기준�
   ])
   const faces = f.flatMap((x) => x.faces)
   const face = (title: string) => faces.find((x) => x.title === title)!
-  assert.deepEqual([face('올해의 매매').value, face('올해의 매매').note], ['18번', '매수 12번 · 매도 6번'])
+  assert.deepEqual([face('2026년의 매매').value, face('2026년의 매매').note], ['18번', '매수 12번 · 매도 6번'])
   assert.deepEqual([face('효자 종목').value, face('효자 종목').tone], ['가상주식', 'up'])
   assert.deepEqual([face('눈물의 종목').value, face('눈물의 종목').tone], ['다른주식', 'down'])
   assert.deepEqual([face('불타기 종목').note, face('물타기 종목').note], ['5번 더 샀어요', '1번 더 샀어요'])
@@ -185,4 +185,13 @@ test('리포트 카드는 결과 하나와 설명 한 줄이고, 계산 기준�
   const heads = parseMd(readFileSync(new URL('../docs/계산-방식.md', import.meta.url), 'utf8')).flatMap((b) => (b.type === 'h' ? [b.text] : []))
   assert.ok(f.some((x) => x.id === 'type'))
   for (const x of f) assert.ok(heads.includes(x.rule), x.rule)
+})
+
+test('고른 해를 문구에 쓰고, 해가 없으면 전체 기간이라고 쓴다', () => {
+  const trades = [t('2025-01-05', 'BUY', 10, 1000), t('2025-02-04', 'SELL', 10, 1200), t('2026-01-05', 'BUY', 1, 100)]
+  const last = buildFunnel(buildReport([trades], { year: 2025 })!)
+  assert.deepEqual([last[0].title, step(last, 'grade').rows[0].caption], ['2025년의 매매', '2025년 매도로 확정한 총 손익'])
+  const all = buildFunnel(buildReport([trades])!)
+  assert.equal(all[0].title, '전체 기간의 매매')
+  assert.doesNotMatch(JSON.stringify([last, all]), /올해/)
 })
